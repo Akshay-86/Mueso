@@ -8,13 +8,20 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [PlaylistEntity::class, PlaylistTrackCrossRef::class, OnlinePlaylistEntity::class, OnlinePlaylistTrackEntity::class],
-    version = 4,
+    entities = [
+        PlaylistEntity::class,
+        PlaylistTrackCrossRef::class,
+        OnlinePlaylistEntity::class,
+        OnlinePlaylistTrackEntity::class,
+        ListeningHistoryEntity::class
+    ],
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
     abstract fun onlinePlaylistDao(): OnlinePlaylistDao
+    abstract fun listeningHistoryDao(): ListeningHistoryDao
 
     companion object {
         @Volatile
@@ -73,6 +80,35 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `listening_history` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `trackId` TEXT NOT NULL,
+                        `videoId` TEXT,
+                        `title` TEXT NOT NULL,
+                        `artist` TEXT NOT NULL,
+                        `album` TEXT NOT NULL,
+                        `artworkUrl` TEXT,
+                        `durationMs` INTEGER NOT NULL,
+                        `playedMs` INTEGER NOT NULL,
+                        `isOnline` INTEGER NOT NULL,
+                        `completed` INTEGER NOT NULL,
+                        `skippedEarly` INTEGER NOT NULL,
+                        `playedAtMs` INTEGER NOT NULL,
+                        `filePath` TEXT
+                    )
+                """.trimIndent())
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_listening_history_playedAtMs` ON `listening_history` (`playedAtMs`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_listening_history_trackId` ON `listening_history` (`trackId`)"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -80,7 +116,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "mueso_database"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance

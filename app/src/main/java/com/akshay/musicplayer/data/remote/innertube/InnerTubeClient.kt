@@ -8,6 +8,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -15,19 +18,186 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+/**
+ * Thread-safe guest cookie jar for YouTube / YouTube Music session continuity.
+ * Persists only allowlisted anonymous guest cookies in a dedicated SharedPreferences file
+ * (`mueso_guest_cookies`), completely separate from `mueso_yt_auth.xml`.
+ *
+ * When [bypassForAuth] is true (authenticated session active), guest cookies are neither
+ * loaded onto requests (avoiding OkHttp BridgeInterceptor overwriting an explicit auth
+ * Cookie header) nor saved from responses.
+ */
+class GuestCookieJar(
+    private val prefsProvider: (() -> android.content.SharedPreferences?)? = {
+        try {
+            com.akshay.musicplayer.AppContainer.getContext()
+                .getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        } catch (_: Exception) {
+            null
+        }
+    }
+) : CookieJar {
+
+    companion object {
+        private const val TAG = "MUESO_COOKIE_JAR"
+        const val PREFS_NAME = "mueso_guest_cookies"
+        private const val KEY_COOKIES = "guest_cookies_json"
+        private val PERSISTED_GUEST_COOKIES = setOf(
+            "VISITOR_INFO1_LIVE",
+            "YSC",
+            "PREF",
+            "SOCS",
+            "CONSENT"
+        )
+    }
+
+    private val lock = Any()
+    private var loadedFromPrefs = false
+    private val cookies = mutableListOf<Cookie>()
+
+    @Volatile
+    var bypassForAuth: Boolean = false
+
+    private fun ensureLoadedLocked() {
+        if (loadedFromPrefs) return
+        loadedFromPrefs = true
+        val prefs = try { prefsProvider?.invoke() } catch (_: Exception) { null } ?: return
+        val raw = prefs.getString(KEY_COOKIES, null) ?: return
+        val now = System.currentTimeMillis()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val name = obj.optString("name").takeIf { it.isNotBlank() } ?: continue
+                if (name !in PERSISTED_GUEST_COOKIES) continue
+                val value = obj.optString("value")
+                val domain = obj.optString("domain").takeIf { it.isNotBlank() } ?: continue
+                val path = obj.optString("path").ifBlank { "/" }
+                val expiresAt = obj.optLong("expiresAt", Long.MAX_VALUE)
+                if (expiresAt <= now) continue
+                val hostOnly = obj.optBoolean("hostOnly", false)
+                val secure = obj.optBoolean("secure", false)
+                val httpOnly = obj.optBoolean("httpOnly", false)
+
+                val builder = Cookie.Builder()
+                    .name(name)
+                    .value(value)
+                    .path(path)
+                if (hostOnly) builder.hostOnlyDomain(domain) else builder.domain(domain)
+                if (expiresAt < Long.MAX_VALUE) builder.expiresAt(expiresAt)
+                if (secure) builder.secure()
+                if (httpOnly) builder.httpOnly()
+
+                cookies.add(builder.build())
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to restore guest cookies from prefs", e)
+        }
+    }
+
+    private fun persistLocked() {
+        val prefs = try { prefsProvider?.invoke() } catch (_: Exception) { null } ?: return
+        val now = System.currentTimeMillis()
+        try {
+            val arr = JSONArray()
+            for (cookie in cookies) {
+                if (cookie.name !in PERSISTED_GUEST_COOKIES) continue
+                if (cookie.expiresAt <= now) continue
+                val obj = JSONObject()
+                obj.put("name", cookie.name)
+                obj.put("value", cookie.value)
+                obj.put("domain", cookie.domain)
+                obj.put("path", cookie.path)
+                obj.put("expiresAt", cookie.expiresAt)
+                obj.put("hostOnly", cookie.hostOnly)
+                obj.put("secure", cookie.secure)
+                obj.put("httpOnly", cookie.httpOnly)
+                arr.put(obj)
+            }
+            prefs.edit().putString(KEY_COOKIES, arr.toString()).apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to persist guest cookies", e)
+        }
+    }
+
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        if (bypassForAuth || cookies.isEmpty()) return
+        val now = System.currentTimeMillis()
+        synchronized(lock) {
+            ensureLoadedLocked()
+            var changed = false
+            var persistNeeded = false
+            for (newCookie in cookies) {
+                // Never store non-allowlisted cookies if they look like auth cookies
+                val removed = this.cookies.removeAll { existing ->
+                    existing.name == newCookie.name &&
+                        existing.domain == newCookie.domain &&
+                        existing.path == newCookie.path
+                }
+                if (removed) {
+                    changed = true
+                    if (newCookie.name in PERSISTED_GUEST_COOKIES) persistNeeded = true
+                }
+                if (newCookie.expiresAt > now) {
+                    // Only keep allowlisted guest cookies in jar to avoid ever capturing auth cookies
+                    if (newCookie.name in PERSISTED_GUEST_COOKIES) {
+                        this.cookies.add(newCookie)
+                        changed = true
+                        persistNeeded = true
+                    }
+                }
+            }
+            if (changed && persistNeeded) {
+                persistLocked()
+            }
+        }
+    }
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        if (bypassForAuth) return emptyList()
+        val now = System.currentTimeMillis()
+        synchronized(lock) {
+            ensureLoadedLocked()
+            val removedExpired = cookies.removeAll { it.expiresAt <= now }
+            if (removedExpired) {
+                persistLocked()
+            }
+            return cookies.filter { it.matches(url) }
+        }
+    }
+
+    fun hasCookiesFor(url: HttpUrl): Boolean = loadForRequest(url).isNotEmpty()
+
+    fun clear() {
+        synchronized(lock) {
+            cookies.clear()
+            loadedFromPrefs = true
+            try {
+                prefsProvider?.invoke()?.edit()?.clear()?.apply()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to clear guest cookies prefs", e)
+            }
+        }
+    }
+}
 
 class InnerTubeClient(
     httpClient: OkHttpClient = OkHttpClient.Builder()
+        .cookieJar(GuestCookieJar())
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build(),
-    var settingsManager: SettingsManager? = null
+    var settingsManager: SettingsManager? = null,
+    val guestCookieJar: GuestCookieJar = (httpClient.cookieJar as? GuestCookieJar) ?: GuestCookieJar()
 ) {
     companion object {
         private const val TAG = "MUESO_INNERTUBE"
         private const val YTM_BASE_URL = "https://music.youtube.com/youtubei/v1"
+        private const val YTM_SW_JS_DATA_URL = "https://music.youtube.com/sw.js_data"
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
         private const val CLIENT_VERSION = "1.20261117.06.00"
         private const val CLIENT_NAME = "WEB_REMIX"
@@ -35,13 +205,37 @@ class InnerTubeClient(
         private const val PREFS_NAME = "mueso_prefs"
         private const val KEY_VISITOR_DATA = "visitor_data"
         private const val KEY_GUEST_PERSONALIZATION = "guest_personalization_enabled"
+        private const val MAX_PLAYBACK_TRACKING_CACHE = 20
 
         // Official LastWave InnerTube search filters (base64 protobuf)
         const val SONG_SEARCH_FILTER = "EgWKAQIIAWoKEAkQBRAKEAMQBA=="
         const val ARTIST_SEARCH_FILTER = "EgWKAQIgAWoKEAkQBRAKEAMQBA=="
         const val ALBUM_SEARCH_FILTER = "EgWKAQIYAWoKEAkQBRAKEAMQBA=="
         const val PLAYLIST_SEARCH_FILTER = "EgWKAQIoAWoKEAkQBRAKEAMQBA=="
+
+        private val CPN_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+        private val VISITOR_DATA_JSON_REGEX = Regex("\"visitorData\"\\s*:\\s*\"([^\"]+)\"")
+        private val VISITOR_DATA_TOKEN_REGEX = Regex("\"(Cgt[A-Za-z0-9_\\-=%+]{16,})\"")
     }
+
+    private data class PlaybackTrackingUrls(
+        val playbackBaseUrl: String?,
+        val watchtimeBaseUrl: String?,
+        val ei: String?,
+        val durationSec: Float
+    )
+
+    private val playbackTrackingCache = object : LinkedHashMap<String, PlaybackTrackingUrls>(
+        MAX_PLAYBACK_TRACKING_CACHE,
+        0.75f,
+        true
+    ) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PlaybackTrackingUrls>?): Boolean {
+            return size > MAX_PLAYBACK_TRACKING_CACHE
+        }
+    }
+
+    private fun trackingCacheKey(videoId: String, cpn: String): String = "$videoId|$cpn"
 
     @Volatile
     private var cachedVisitorData: String? = null
@@ -69,26 +263,41 @@ class InnerTubeClient(
     fun getVisitorData(): String? {
         // Always return visitorData when available — it's a session token needed
         // for continuation requests, not just a personalization feature.
-        val cached = cachedVisitorData
-        if (cached != null) return cached
-        val loaded = settingsManager?.getVisitorData()
-            ?: getFallbackPrefs()?.getString(KEY_VISITOR_DATA, null)
-        cachedVisitorData = loaded
-        return loaded
+        // Re-read SharedPreferences (in-memory map on Android) so updates/clears
+        // from other InnerTubeClient instances are observed immediately.
+        val sm = settingsManager
+        val fromPrefs = if (sm != null) {
+            sm.getVisitorData()
+        } else {
+            val prefs = getFallbackPrefs() ?: return cachedVisitorData
+            prefs.getString(KEY_VISITOR_DATA, null)
+        }
+        if (fromPrefs != cachedVisitorData) {
+            cachedVisitorData = fromPrefs
+        }
+        return fromPrefs
     }
 
     @Synchronized
     fun setVisitorData(visitorData: String?) {
-        cachedVisitorData = visitorData
-        settingsManager?.setVisitorData(visitorData)
-            ?: run {
-                val prefs = getFallbackPrefs()
-                if (visitorData.isNullOrBlank()) {
-                    prefs?.edit()?.remove(KEY_VISITOR_DATA)?.apply()
-                } else {
-                    prefs?.edit()?.putString(KEY_VISITOR_DATA, visitorData)?.apply()
-                }
+        val normalized = visitorData?.takeIf { it.isNotBlank() }
+        if (normalized == cachedVisitorData) {
+            val currentPref = settingsManager?.getVisitorData()
+                ?: getFallbackPrefs()?.getString(KEY_VISITOR_DATA, null)
+            if (currentPref == normalized) return
+        }
+        cachedVisitorData = normalized
+        val sm = settingsManager
+        if (sm != null) {
+            sm.setVisitorData(normalized)
+        } else {
+            val prefs = getFallbackPrefs()
+            if (normalized == null) {
+                prefs?.edit()?.remove(KEY_VISITOR_DATA)?.apply()
+            } else {
+                prefs?.edit()?.putString(KEY_VISITOR_DATA, normalized)?.apply()
             }
+        }
     }
 
     @Synchronized
@@ -96,7 +305,11 @@ class InnerTubeClient(
         cachedVisitorData = null
         settingsManager?.setVisitorData(null)
         getFallbackPrefs()?.edit()?.remove(KEY_VISITOR_DATA)?.apply()
-        Log.d(TAG, "Cleared anonymous guest session visitor token")
+        guestCookieJar.clear()
+        synchronized(playbackTrackingCache) {
+            playbackTrackingCache.clear()
+        }
+        Log.d(TAG, "Cleared anonymous guest session visitor token, cookies, and playback cache")
     }
 
     fun extractVisitorData(response: okhttp3.Response? = null, json: JSONObject? = null) {
@@ -105,13 +318,103 @@ class InnerTubeClient(
             ?: response?.header("x-goog-visitor-id")?.takeIf { it.isNotBlank() }
         val jsonToken = json?.optJSONObject("responseContext")?.optString("visitorData")?.takeIf { it.isNotBlank() }
         val token = headerToken ?: jsonToken
-        if (!token.isNullOrBlank() && token != cachedVisitorData) {
+        val current = getVisitorData()
+        if (!token.isNullOrBlank() && token != current) {
             setVisitorData(token)
             Log.d(TAG, "Captured guest session visitorData: $token")
         }
     }
 
+    /**
+     * Bootstraps an anonymous guest session token from `https://music.youtube.com/sw.js_data`
+     * when the current `visitorData` token is null or blank. Never overwrites an authenticated session.
+     */
+    suspend fun bootstrapVisitorSession(): String? = withContext(Dispatchers.IO) {
+        if (isLoggedIn()) {
+            return@withContext null
+        }
+        val existing = getVisitorData()
+        if (!existing.isNullOrBlank()) {
+            return@withContext existing
+        }
+
+        try {
+            val request = Request.Builder()
+                .url(YTM_SW_JS_DATA_URL)
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", "https://music.youtube.com")
+                .header("Referer", "https://music.youtube.com/")
+                .header("Accept", "*/*")
+                .get()
+                .build()
+
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "bootstrapVisitorSession failed: sw.js_data returned HTTP ${response.code}")
+                    return@withContext null
+                }
+                val rawBody = response.body?.string().orEmpty()
+                val headerToken = response.header("X-Goog-Visitor-Id")?.takeIf { it.isNotBlank() }
+                    ?: response.header("x-goog-visitor-id")?.takeIf { it.isNotBlank() }
+                val stripped = stripXssiPrefix(rawBody)
+                val bodyToken = extractVisitorDataFromSwJsData(stripped)
+                val token = bodyToken ?: headerToken
+                if (token.isNullOrBlank()) {
+                    Log.w(TAG, "bootstrapVisitorSession: HTTP ${response.code} but no visitorData found in sw.js_data")
+                    return@withContext null
+                }
+                if (isLoggedIn()) {
+                    return@withContext null
+                }
+                if (token != getVisitorData()) {
+                    setVisitorData(token)
+                }
+                Log.d(TAG, "bootstrapVisitorSession succeeded from sw.js_data (len=${token.length})")
+                return@withContext token
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "bootstrapVisitorSession failed", e)
+            return@withContext null
+        }
+    }
+
+    private fun stripXssiPrefix(raw: String): String {
+        val trimmed = raw.trimStart()
+        return when {
+            trimmed.startsWith(")]}'\r\n") -> trimmed.substring(6)
+            trimmed.startsWith(")]}'\n") -> trimmed.substring(5)
+            trimmed.startsWith(")]}'") -> trimmed.substring(4).trimStart('\r', '\n')
+            else -> trimmed
+        }
+    }
+
+    private fun extractVisitorDataFromSwJsData(body: String): String? {
+        if (body.isBlank()) return null
+        try {
+            if (body.startsWith("[")) {
+                val root = JSONArray(body)
+                val candidate = root.optJSONArray(0)
+                    ?.optJSONArray(2)
+                    ?.optJSONArray(0)
+                    ?.optJSONArray(0)
+                    ?.optString(13)
+                    ?.takeIf { it.isNotBlank() && it.startsWith("Cg") }
+                if (candidate != null) return candidate
+            }
+        } catch (_: Exception) {
+            // Fall through to regex extraction
+        }
+        return VISITOR_DATA_JSON_REGEX.find(body)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+            ?: VISITOR_DATA_TOKEN_REGEX.find(body)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
+
     private val httpClient: OkHttpClient = httpClient.newBuilder()
+        .apply {
+            if (httpClient.cookieJar === CookieJar.NO_COOKIES) {
+                cookieJar(guestCookieJar)
+            }
+        }
         .addInterceptor { chain ->
             val original = chain.request()
             val requestBuilder = original.newBuilder()
@@ -121,22 +424,39 @@ class InnerTubeClient(
                 requestBuilder.header("X-Goog-Visitor-Id", visitor)
             }
             val response = chain.proceed(requestBuilder.build())
-            // Always capture visitorData — continuations require it regardless of personalization
+            // Dedupe visitorData writes across concurrent responses
             val headerToken = response.header("X-Goog-Visitor-Id")?.takeIf { it.isNotBlank() }
                 ?: response.header("x-goog-visitor-id")?.takeIf { it.isNotBlank() }
-            if (!headerToken.isNullOrBlank()) {
+            if (!headerToken.isNullOrBlank() && headerToken != getVisitorData()) {
                 setVisitorData(headerToken)
             }
             response
         }
         .build()
 
-    suspend fun reportPlayback(videoId: String): Boolean = withContext(Dispatchers.IO) {
-        if (!isGuestPersonalizationEnabled || videoId.isBlank()) return@withContext false
+    /**
+     * Reports playback start via `/youtubei/v1/player` + `/api/stats/playback` and caches
+     * `videostatsWatchtimeUrl` under `videoId|cpn` for subsequent [reportWatchtime] calls.
+     *
+     * Returns the `cpn` used on real HTTP 2xx success, or `null` if skipped or failed.
+     */
+    suspend fun reportPlaybackStart(
+        videoId: String,
+        cpn: String = generateCpn()
+    ): String? = withContext(Dispatchers.IO) {
+        if (!isGuestPersonalizationEnabled || isLoggedIn() || videoId.isBlank() || cpn.isBlank()) {
+            return@withContext null
+        }
         try {
+            if (getVisitorData().isNullOrBlank()) {
+                bootstrapVisitorSession()
+            }
             val payload = JSONObject().apply {
                 put("context", buildContext())
                 put("videoId", videoId)
+                put("cpn", cpn)
+                put("contentCheckOk", true)
+                put("racyCheckOk", true)
                 put("playbackContext", JSONObject().apply {
                     put("contentPlaybackContext", JSONObject().apply {
                         put("signatureTimestamp", System.currentTimeMillis() / 86_400_000L - 1L)
@@ -144,61 +464,219 @@ class InnerTubeClient(
                 })
             }
             val request = buildBaseRequest("player", payload)
-            httpClient.newCall(request).execute().use { response ->
+            val tracking = httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    Log.w(TAG, "reportPlayback player request failed with code: ${response.code}")
-                    return@withContext false
+                    Log.w(TAG, "reportPlaybackStart /player failed for $videoId with HTTP ${response.code}")
+                    return@withContext null
                 }
-                val bodyStr = response.body?.string() ?: return@withContext false
+                val bodyStr = response.body?.string() ?: run {
+                    Log.w(TAG, "reportPlaybackStart /player empty body for $videoId (HTTP ${response.code})")
+                    return@withContext null
+                }
                 val json = JSONObject(bodyStr)
                 extractVisitorData(response, json)
 
-                val videostatsUrl = json.optJSONObject("playbackTracking")
+                val playbackTracking = json.optJSONObject("playbackTracking")
+                val playbackBaseUrl = playbackTracking
                     ?.optJSONObject("videostatsPlaybackUrl")
                     ?.optString("baseUrl")
+                    ?.takeIf { it.isNotBlank() }
+                val watchtimeBaseUrl = playbackTracking
+                    ?.optJSONObject("videostatsWatchtimeUrl")
+                    ?.optString("baseUrl")
+                    ?.takeIf { it.isNotBlank() }
+                val ei = playbackBaseUrl?.toHttpUrlOrNull()?.queryParameter("ei")?.takeIf { it.isNotBlank() }
+                    ?: watchtimeBaseUrl?.toHttpUrlOrNull()?.queryParameter("ei")?.takeIf { it.isNotBlank() }
+                    ?: json.optJSONObject("responseContext")?.optString("eventId")?.takeIf { it.isNotBlank() }
+                val durationSec = json.optJSONObject("videoDetails")
+                    ?.optString("lengthSeconds")
+                    ?.toFloatOrNull()
+                    ?: 0f
 
-                if (!videostatsUrl.isNullOrBlank()) {
-                    sendPlaybackStatsPing(videostatsUrl, videoId)
-                }
-                Log.d(TAG, "Anonymous guest playback reported for videoId: $videoId")
-                return@withContext true
+                PlaybackTrackingUrls(
+                    playbackBaseUrl = playbackBaseUrl,
+                    watchtimeBaseUrl = watchtimeBaseUrl,
+                    ei = ei,
+                    durationSec = durationSec
+                )
             }
+
+            val playbackUrl = tracking.playbackBaseUrl
+            if (playbackUrl.isNullOrBlank()) {
+                Log.w(TAG, "reportPlaybackStart: missing videostatsPlaybackUrl for $videoId (hasWatchtime=${!tracking.watchtimeBaseUrl.isNullOrBlank()})")
+                return@withContext null
+            }
+
+            val ok = sendPlaybackStatsPing(playbackUrl, videoId, cpn, tracking.ei)
+            if (!ok) {
+                return@withContext null
+            }
+
+            if (!tracking.watchtimeBaseUrl.isNullOrBlank()) {
+                synchronized(playbackTrackingCache) {
+                    playbackTrackingCache[trackingCacheKey(videoId, cpn)] = tracking
+                }
+            } else {
+                Log.w(TAG, "reportPlaybackStart: missing videostatsWatchtimeUrl for $videoId")
+            }
+
+            Log.d(TAG, "Anonymous guest playback start reported for videoId=$videoId cpn=$cpn")
+            return@withContext cpn
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.w(TAG, "Failed to report anonymous guest playback for videoId: $videoId", e)
+            Log.w(TAG, "reportPlaybackStart failed for videoId=$videoId", e)
+            return@withContext null
+        }
+    }
+
+    /**
+     * Reports periodic or final watchtime via the cached `videostatsWatchtimeUrl` for `videoId|cpn`
+     * without re-calling `/youtubei/v1/player`.
+     */
+    suspend fun reportWatchtime(
+        videoId: String,
+        cpn: String,
+        cmtSec: Float,
+        stSec: Float,
+        etSec: Float,
+        lenSec: Float,
+        state: String,
+        isFinal: Boolean = false
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!isGuestPersonalizationEnabled || isLoggedIn() || videoId.isBlank() || cpn.isBlank()) {
+            return@withContext false
+        }
+        val key = trackingCacheKey(videoId, cpn)
+        val tracking = synchronized(playbackTrackingCache) { playbackTrackingCache[key] }
+        val watchtimeBaseUrl = tracking?.watchtimeBaseUrl
+        if (watchtimeBaseUrl.isNullOrBlank()) {
+            Log.w(TAG, "reportWatchtime: no cached videostatsWatchtimeUrl for videoId=$videoId cpn=$cpn")
+            return@withContext false
+        }
+
+        try {
+            val base = watchtimeBaseUrl.toHttpUrlOrNull() ?: run {
+                Log.w(TAG, "reportWatchtime: invalid watchtimeBaseUrl for videoId=$videoId")
+                return@withContext false
+            }
+            val effectiveLen = if (lenSec > 0f) lenSec else tracking.durationSec
+            val urlBuilder = base.newBuilder()
+                .setQueryParameter("ver", "2")
+                .setQueryParameter("c", CLIENT_NAME)
+                .setQueryParameter("cpn", cpn)
+                .setQueryParameter("cmt", formatSeconds(cmtSec))
+                .setQueryParameter("st", formatSeconds(stSec))
+                .setQueryParameter("et", formatSeconds(etSec))
+                .setQueryParameter("state", state.ifBlank { "playing" })
+
+            if (effectiveLen > 0f) {
+                urlBuilder.setQueryParameter("len", formatSeconds(effectiveLen))
+            }
+            if (isFinal) {
+                urlBuilder.setQueryParameter("final", "1")
+            }
+            if (!tracking.ei.isNullOrBlank() && base.queryParameter("ei").isNullOrBlank()) {
+                urlBuilder.setQueryParameter("ei", tracking.ei)
+            }
+
+            val visitor = getVisitorData()
+            val preliminaryUrl = urlBuilder.build()
+            val hasCookies = guestCookieJar.hasCookiesFor(preliminaryUrl)
+            if (hasCookies) {
+                urlBuilder.removeAllQueryParameters("visitor_data")
+            } else if (!visitor.isNullOrBlank() && preliminaryUrl.queryParameter("visitor_data").isNullOrBlank()) {
+                urlBuilder.setQueryParameter("visitor_data", visitor)
+            }
+
+            val requestBuilder = Request.Builder()
+                .url(urlBuilder.build())
+                .header("User-Agent", USER_AGENT)
+                .header("Origin", "https://music.youtube.com")
+                .header("Referer", "https://music.youtube.com/")
+                .get()
+            if (!visitor.isNullOrBlank()) {
+                requestBuilder.header("X-Goog-Visitor-Id", visitor)
+            }
+
+            val ok = httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                if (response.isSuccessful) {
+                    Log.d(TAG, "reportWatchtime OK (HTTP ${response.code}) for $videoId cpn=$cpn state=$state cmt=${formatSeconds(cmtSec)} final=$isFinal")
+                } else {
+                    Log.w(TAG, "reportWatchtime FAILED (HTTP ${response.code}) for $videoId cpn=$cpn state=$state final=$isFinal")
+                }
+                response.isSuccessful
+            }
+            if (isFinal) {
+                synchronized(playbackTrackingCache) {
+                    playbackTrackingCache.remove(key)
+                }
+            }
+            return@withContext ok
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Log.w(TAG, "reportWatchtime exception for videoId=$videoId cpn=$cpn", e)
             return@withContext false
         }
     }
 
-    private fun generateCpn(): String {
-        val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
-        return (1..16).map { chars.random() }.joinToString("")
+    suspend fun reportPlayback(videoId: String): Boolean = reportPlaybackStart(videoId) != null
+
+    private fun formatSeconds(value: Float): String {
+        val safe = if (value.isFinite() && value >= 0f) value else 0f
+        return String.format(Locale.US, "%.3f", safe)
     }
 
-    private fun sendPlaybackStatsPing(baseUrl: String, videoId: String) {
-        try {
-            val base = baseUrl.toHttpUrlOrNull() ?: return
+    private fun generateCpn(): String {
+        return (1..16).map { CPN_CHARS.random() }.joinToString("")
+    }
+
+    private fun sendPlaybackStatsPing(
+        baseUrl: String,
+        videoId: String,
+        cpn: String,
+        ei: String?
+    ): Boolean {
+        return try {
+            val base = baseUrl.toHttpUrlOrNull() ?: run {
+                Log.w(TAG, "sendPlaybackStatsPing: invalid baseUrl for $videoId")
+                return false
+            }
             val urlBuilder = base.newBuilder()
                 .setQueryParameter("ver", "2")
                 .setQueryParameter("c", CLIENT_NAME)
-                .setQueryParameter("cpn", generateCpn())
+                .setQueryParameter("cpn", cpn)
+            if (!ei.isNullOrBlank() && base.queryParameter("ei").isNullOrBlank()) {
+                urlBuilder.setQueryParameter("ei", ei)
+            }
             val visitor = getVisitorData()
-            if (!visitor.isNullOrBlank()) {
+            val preliminaryUrl = urlBuilder.build()
+            val hasCookies = guestCookieJar.hasCookiesFor(preliminaryUrl)
+            if (hasCookies) {
+                urlBuilder.removeAllQueryParameters("visitor_data")
+            } else if (!visitor.isNullOrBlank() && preliminaryUrl.queryParameter("visitor_data").isNullOrBlank()) {
                 urlBuilder.setQueryParameter("visitor_data", visitor)
             }
             val requestBuilder = Request.Builder()
                 .url(urlBuilder.build())
                 .header("User-Agent", USER_AGENT)
+                .header("Origin", "https://music.youtube.com")
+                .header("Referer", "https://music.youtube.com/")
                 .get()
             if (!visitor.isNullOrBlank()) {
                 requestBuilder.header("X-Goog-Visitor-Id", visitor)
             }
-            httpClient.newCall(requestBuilder.build()).execute().use {
-                // Ping response consumed and auto-closed
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                if (response.isSuccessful) {
+                    Log.d(TAG, "Playback stats ping OK (HTTP ${response.code}) for $videoId cpn=$cpn hasCookies=$hasCookies")
+                } else {
+                    Log.w(TAG, "Playback stats ping FAILED (HTTP ${response.code}) for $videoId cpn=$cpn hasCookies=$hasCookies")
+                }
+                response.isSuccessful
             }
-            Log.d(TAG, "Sent anonymous playback stats ping for $videoId")
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Log.w(TAG, "Failed to ping playback tracking URL for $videoId", e)
+            false
         }
     }
 
@@ -207,6 +685,7 @@ class InnerTubeClient(
 
     fun setAuthCookie(cookie: String?) {
         this.authCookie = cookie
+        guestCookieJar.bypassForAuth = !cookie.isNullOrBlank()
     }
 
     fun getAuthCookie(): String? = authCookie
@@ -657,13 +1136,24 @@ class InnerTubeClient(
             val request = buildBaseRequest("browse", payload)
             val initialResult = httpClient.newCall(request).execute().use { response ->
                 ensureActive()
-                if (!response.isSuccessful) return@use null
-                val json = JSONObject(response.body?.string() ?: return@use null)
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "getHomeFeedResult: FEmusic_home returned HTTP ${response.code}, falling back to FEmusic_explore")
+                    return@use null
+                }
+                val bodyStr = response.body?.string()
+                if (bodyStr.isNullOrBlank()) {
+                    Log.w(TAG, "getHomeFeedResult: FEmusic_home returned empty body (HTTP ${response.code}), falling back to FEmusic_explore")
+                    return@use null
+                }
+                val json = JSONObject(bodyStr)
                 extractVisitorData(response, json)
                 parseBrowseResult(json)
             }
             if (initialResult != null && initialResult.shelves.isNotEmpty()) {
                 return@withContext autoHydrateShelves(initialResult)
+            }
+            if (initialResult != null) {
+                Log.w(TAG, "getHomeFeedResult: FEmusic_home parsed 0 shelves (hasVisitor=${!getVisitorData().isNullOrBlank()}, loggedIn=${isLoggedIn()}), falling back to FEmusic_explore")
             }
             return@withContext getExploreResult()
         } catch (e: Exception) {
@@ -793,6 +1283,7 @@ class InnerTubeClient(
                 ensureActive()
                 if (response.isSuccessful) {
                     val json = JSONObject(response.body?.string() ?: "")
+                    extractVisitorData(response, json)
                     val shelves = parseBrowseShelves(json)
                     val audioShelves = shelves.filterNot { isVideoShelf(it.title, it.subtitle) }
                         .map { shelf ->
@@ -912,6 +1403,7 @@ class InnerTubeClient(
                 ensureActive()
                 if (!response.isSuccessful) return@withContext emptyList()
                 val json = JSONObject(response.body?.string() ?: return@withContext emptyList())
+                extractVisitorData(response, json)
                 return@withContext parseSearchPlaylists(json)
             }
         } catch (e: Exception) {
@@ -938,6 +1430,7 @@ class InnerTubeClient(
                 if (!response.isSuccessful) return@withContext null
                 val body = response.body?.string() ?: return@withContext null
                 val json = JSONObject(body)
+                extractVisitorData(response, json)
                 val cardPlaylist = parseMusicCardShelfPlaylist(json)
                 if (cardPlaylist != null) return@withContext cardPlaylist
 
@@ -980,6 +1473,7 @@ class InnerTubeClient(
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext emptyList()
                 val json = JSONObject(response.body?.string() ?: return@withContext emptyList())
+                extractVisitorData(response, json)
                 return@withContext parseSearchArtists(json)
             }
         } catch (e: Exception) {
@@ -1117,6 +1611,7 @@ class InnerTubeClient(
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext null
                 val json = JSONObject(response.body?.string() ?: return@withContext null)
+                extractVisitorData(response, json)
                 return@withContext parseArtistPage(browseId, json)
             }
         } catch (e: Exception) {
@@ -1732,7 +2227,7 @@ class InnerTubeClient(
     suspend fun getShelvesForMood(mood: String): List<InnerTubeShelf> = withContext(Dispatchers.IO) {
         val normalized = mood.trim().lowercase()
         if (normalized == "all") {
-            return@withContext if (isLoggedIn()) getHomeFeedShelves() else getExploreShelves()
+            return@withContext if (isLoggedIn() || isGuestPersonalizationEnabled) getHomeFeedShelves() else getExploreShelves()
         }
 
         try {
@@ -1754,6 +2249,7 @@ class InnerTubeClient(
                 httpClient.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
                         val json = JSONObject(response.body?.string() ?: "")
+                        extractVisitorData(response, json)
                         val shelves = parseBrowseShelves(json)
                         if (shelves.isNotEmpty()) {
                             Log.d(TAG, "getShelvesForMood parsed ${shelves.size} shelves for $mood")
@@ -1806,6 +2302,7 @@ class InnerTubeClient(
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext emptyMap()
                 val json = JSONObject(response.body?.string() ?: return@withContext emptyMap())
+                extractVisitorData(response, json)
                 val sections = json.optJSONObject("contents")
                     ?.optJSONObject("singleColumnBrowseResultsRenderer")
                     ?.optJSONArray("tabs")?.optJSONObject(0)
@@ -2188,6 +2685,7 @@ class InnerTubeClient(
                     return@use null
                 }
                 val json = JSONObject(response.body?.string() ?: return@use null)
+                extractVisitorData(response, json)
                 val parsed = parsePlaylistTracks(json)
                 val desc = parsePlaylistDescription(json)
                 if (!desc.isNullOrBlank()) {
@@ -2292,6 +2790,7 @@ class InnerTubeClient(
                 if (!response.isSuccessful) return@withContext null
                 val bodyStr = response.body?.string() ?: return@withContext null
                 val json = JSONObject(bodyStr)
+                extractVisitorData(response, json)
                 val desc = parsePlaylistDescription(json)
                 if (!desc.isNullOrBlank()) {
                     playlistDescriptions[cleanId] = desc
