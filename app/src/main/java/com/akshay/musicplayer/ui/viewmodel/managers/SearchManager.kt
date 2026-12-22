@@ -38,14 +38,46 @@ class SearchManager(
     private val _playlistResults = MutableStateFlow<List<InnerTubePlaylist>>(emptyList())
     val playlistResults: StateFlow<List<InnerTubePlaylist>> = _playlistResults.asStateFlow()
 
+    companion object {
+        private const val SEARCH_CACHE_TTL_MS = 5 * 60_000L
+    }
+
     private data class CachedCategoryResult(
         val tracks: List<TrackEntity> = emptyList(),
         val artists: List<InnerTubeArtist> = emptyList(),
-        val playlists: List<InnerTubePlaylist> = emptyList()
+        val playlists: List<InnerTubePlaylist> = emptyList(),
+        val cachedAtMs: Long = System.currentTimeMillis()
     )
 
     private val searchCache = java.util.concurrent.ConcurrentHashMap<String, CachedCategoryResult>()
     private var searchJob: Job? = null
+
+    private fun getFreshCachedResult(cacheKey: String): CachedCategoryResult? {
+        val cached = searchCache[cacheKey] ?: return null
+        return if ((System.currentTimeMillis() - cached.cachedAtMs) < SEARCH_CACHE_TTL_MS) {
+            cached
+        } else {
+            searchCache.remove(cacheKey)
+            null
+        }
+    }
+
+    private fun mergeAndRankTracks(
+        localMatches: List<TrackEntity>,
+        onlineResults: List<TrackEntity>,
+        query: String
+    ): List<TrackEntity> {
+        val seenIds = mutableSetOf<Long>()
+        val combined = buildList {
+            for (track in localMatches) {
+                if (seenIds.add(track.id)) add(track)
+            }
+            for (track in onlineResults) {
+                if (seenIds.add(track.id)) add(track)
+            }
+        }
+        return OnlineMusicRepository.rankTracks(combined, query)
+    }
 
     fun setSearchCategory(category: String) {
         if (_searchCategory.value == category) return
@@ -70,13 +102,16 @@ class SearchManager(
         }
 
         val cacheKey = "$q#${category.trim().lowercase()}"
-        val cached = searchCache[cacheKey]
+        val cached = getFreshCachedResult(cacheKey)
 
         val currentTracks = getCurrentTracks()
         val localMatches = if (category.equals("All", ignoreCase = true) || category.equals("Songs", ignoreCase = true)) {
-            currentTracks.filter {
-                OnlineMusicRepository.isQueryMatch(it.title, it.artist, q)
-            }
+            OnlineMusicRepository.rankTracks(
+                currentTracks.filter {
+                    OnlineMusicRepository.isQueryMatch(it.title, it.artist, q)
+                },
+                query.trim()
+            )
         } else {
             emptyList()
         }
@@ -111,7 +146,9 @@ class SearchManager(
                         _searchResults.value = emptyList()
                         _playlistResults.value = emptyList()
                         _artistResults.value = artists
-                        searchCache[cacheKey] = CachedCategoryResult(artists = artists)
+                        if (artists.isNotEmpty()) {
+                            searchCache[cacheKey] = CachedCategoryResult(artists = artists)
+                        }
                     }
                     "albums", "album" -> {
                         val albums = onlineRepository.searchAlbums(query.trim())
@@ -119,7 +156,9 @@ class SearchManager(
                         _searchResults.value = emptyList()
                         _artistResults.value = emptyList()
                         _playlistResults.value = albums
-                        searchCache[cacheKey] = CachedCategoryResult(playlists = albums)
+                        if (albums.isNotEmpty()) {
+                            searchCache[cacheKey] = CachedCategoryResult(playlists = albums)
+                        }
                     }
                     "playlists", "playlist" -> {
                         val playlists = onlineRepository.searchPlaylists(query.trim(), com.akshay.musicplayer.data.remote.innertube.InnerTubeClient.PLAYLIST_SEARCH_FILTER)
@@ -127,16 +166,17 @@ class SearchManager(
                         _searchResults.value = emptyList()
                         _artistResults.value = emptyList()
                         _playlistResults.value = playlists
-                        searchCache[cacheKey] = CachedCategoryResult(playlists = playlists)
+                        if (playlists.isNotEmpty()) {
+                            searchCache[cacheKey] = CachedCategoryResult(playlists = playlists)
+                        }
                     }
                     "all" -> {
                         val tracksDeferred = async { onlineRepository.searchOnlineTracks(query.trim(), "All") }
                         val artistsDeferred = async { onlineRepository.searchArtists(query.trim()) }
                         val albumsDeferred = async { onlineRepository.searchAlbums(query.trim()) }
 
-                        val onlineResults = OnlineMusicRepository.rankTracks(tracksDeferred.await(), query.trim())
-                        val localIds = localMatches.map { it.id }.toSet()
-                        val combinedTracks = localMatches + onlineResults.filter { it.id !in localIds }
+                        val rawOnlineTracks = tracksDeferred.await()
+                        val combinedTracks = mergeAndRankTracks(localMatches, rawOnlineTracks, query.trim())
                         val artists = artistsDeferred.await().take(4)
                         val albums = albumsDeferred.await().take(4)
 
@@ -145,22 +185,24 @@ class SearchManager(
                         _artistResults.value = artists
                         _playlistResults.value = albums
 
-                        searchCache[cacheKey] = CachedCategoryResult(
-                            tracks = combinedTracks,
-                            artists = artists,
-                            playlists = albums
-                        )
+                        if (rawOnlineTracks.isNotEmpty() || artists.isNotEmpty() || albums.isNotEmpty()) {
+                            searchCache[cacheKey] = CachedCategoryResult(
+                                tracks = combinedTracks,
+                                artists = artists,
+                                playlists = albums
+                            )
+                        }
                     }
                     else -> {
                         val rawTracks = onlineRepository.searchOnlineTracks(query.trim(), category)
-                        val onlineResults = OnlineMusicRepository.rankTracks(rawTracks, query.trim())
-                        val localIds = localMatches.map { it.id }.toSet()
-                        val combinedTracks = localMatches + onlineResults.filter { it.id !in localIds }
+                        val combinedTracks = mergeAndRankTracks(localMatches, rawTracks, query.trim())
                         if (!isActive) return@launch
                         _artistResults.value = emptyList()
                         _playlistResults.value = emptyList()
                         _searchResults.value = combinedTracks
-                        searchCache[cacheKey] = CachedCategoryResult(tracks = combinedTracks)
+                        if (rawTracks.isNotEmpty()) {
+                            searchCache[cacheKey] = CachedCategoryResult(tracks = combinedTracks)
+                        }
                     }
                 }
             } catch (e: CancellationException) {

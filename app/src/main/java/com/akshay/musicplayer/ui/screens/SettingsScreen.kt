@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,11 +26,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -50,22 +51,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.data.backup.GoogleDriveBackupRepository
 import com.akshay.musicplayer.domain.models.SupportedLanguages
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
 import com.akshay.musicplayer.ui.components.LanguageBadge
 import com.akshay.musicplayer.ui.components.LanguageSelectorBottomSheet
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalAccentColor
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
 import com.akshay.musicplayer.ui.theme.ThemePresets
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import com.akshay.musicplayer.util.BatteryOptimizationHelper
 import com.akshay.musicplayer.util.PermissionHelper
@@ -80,6 +91,9 @@ import kotlinx.coroutines.launch
 private val AccentOrange: Color
     @Composable
     get() = LocalAccentColor.current
+
+private fun settingsOnColor(background: Color): Color =
+    if (background.luminance() > 0.56f) Color(0xFF141218) else Color.White
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,14 +153,40 @@ fun SettingsScreen(
     var showResetGuestDialog by remember { mutableStateOf(false) }
 
     val accentColor = LocalAccentColor.current
+    val onAccentColor = settingsOnColor(accentColor)
     val isPureBlack = LocalIsPureBlack.current
 
-    val bgColor = if (isPureBlack) Color(0xFF000000) else if (isDarkMode) Color(0xFF0C0C0E) else Color(0xFFF2F2F7)
-    val cardBg = if (isPureBlack) Color(0xFF0D0D0D) else if (isDarkMode) Color(0xFF18181A) else Color(0xFFFFFFFF)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF6E6E73)
-    val dividerColor = if (isPureBlack) Color.White.copy(alpha = 0.05f) else if (isDarkMode) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
-    val cardCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
+    val bgColor = when {
+        isPureBlack -> Color(0xFF000000)
+        isDarkMode -> Color(0xFF0E0D11)
+        else -> Color(0xFFF3F1F6)
+    }
+    val cardBg = when {
+        isPureBlack -> Color(0xFF111114)
+        isDarkMode -> Color(0xFF19181F)
+        else -> Color(0xFFFFFFFF)
+    }
+    val tonalChipBg = when {
+        isPureBlack -> Color(0xFF1E1E24)
+        isDarkMode -> Color(0xFF26252F)
+        else -> Color(0xFFECE9F1)
+    }
+    val textPrimary = when {
+        isPureBlack -> Color.White
+        isDarkMode -> Color(0xFFF6F4FA)
+        else -> Color(0xFF1B1B1F)
+    }
+    val textSub = when {
+        isPureBlack -> Color.White.copy(alpha = 0.66f)
+        isDarkMode -> Color.White.copy(alpha = 0.64f)
+        else -> Color(0xFF636169)
+    }
+    val dividerColor = when {
+        isPureBlack -> Color.White.copy(alpha = 0.06f)
+        isDarkMode -> Color.White.copy(alpha = 0.06f)
+        else -> Color.Black.copy(alpha = 0.055f)
+    }
+    val cardCorner = 24.dp
 
     var isAudioGranted by remember { mutableStateOf(PermissionHelper.isAudioPermissionGranted(context)) }
     var isNotificationGranted by remember { mutableStateOf(PermissionHelper.isNotificationPermissionGranted(context)) }
@@ -244,10 +284,35 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showRestoreConfirmDialog = false },
             title = {
-                Text("Restore Playlists from Cloud?", fontWeight = FontWeight.Bold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.CloudDownload,
+                        contentDescription = null,
+                        containerColor = accentColor.copy(alpha = 0.16f),
+                        contentColor = accentColor,
+                        shape = ExpressiveCookie9Shape,
+                        size = 40.dp,
+                        iconSize = 20.dp
+                    )
+                    Text(
+                        "Restore Playlists from Cloud?",
+                        color = textPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 19.sp,
+                        letterSpacing = (-0.4).sp
+                    )
+                }
             },
             text = {
-                Text("Restoring from Google Drive will merge cloud playlists with your local library. Any conflicting playlists will be updated to match the cloud version. Continue?")
+                Text(
+                    "Restoring from Google Drive will merge cloud playlists with your local library. Any conflicting playlists will be updated to match the cloud version. Continue?",
+                    color = textSub,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp
+                )
             },
             confirmButton = {
                 Button(
@@ -257,19 +322,28 @@ fun SettingsScreen(
                             android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                    shape = RoundedCornerShape(12.dp)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = onAccentColor
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                    shape = ExpressivePillShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Restore Now", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Restore Now", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRestoreConfirmDialog = false }) {
-                    Text("Cancel", color = textSub)
+                TextButton(
+                    onClick = { showRestoreConfirmDialog = false },
+                    shape = ExpressivePillShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = textSub, fontWeight = FontWeight.SemiBold)
                 }
             },
             containerColor = cardBg,
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(28.dp)
         )
     }
 
@@ -298,13 +372,39 @@ fun SettingsScreen(
     }
 
     if (showResetGuestDialog) {
+        val errorColor = Color(0xFFFF453A)
         AlertDialog(
             onDismissRequest = { showResetGuestDialog = false },
             title = {
-                Text("Reset Guest Taste Profile?", fontWeight = FontWeight.Bold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        containerColor = errorColor.copy(alpha = 0.16f),
+                        contentColor = errorColor,
+                        shape = ExpressiveClover4Shape,
+                        size = 40.dp,
+                        iconSize = 20.dp
+                    )
+                    Text(
+                        "Reset Guest Taste Profile?",
+                        color = textPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 19.sp,
+                        letterSpacing = (-0.4).sp
+                    )
+                }
             },
             text = {
-                Text("This will wipe your anonymous guest token and clear recommendation history. Recommendations without sign-in will adapt anew. Continue?")
+                Text(
+                    "This will wipe your anonymous guest token and clear recommendation history. Recommendations without sign-in will adapt anew. Continue?",
+                    color = textSub,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp
+                )
             },
             confirmButton = {
                 Button(
@@ -313,19 +413,28 @@ fun SettingsScreen(
                         viewModel.resetGuestPersonalization()
                         android.widget.Toast.makeText(context, "Guest taste profile reset", android.widget.Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF453A)),
-                    shape = RoundedCornerShape(12.dp)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = errorColor,
+                        contentColor = Color.White
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                    shape = ExpressivePillShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Reset Profile", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Reset Profile", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetGuestDialog = false }) {
-                    Text("Cancel", color = textSub)
+                TextButton(
+                    onClick = { showResetGuestDialog = false },
+                    shape = ExpressivePillShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = textSub, fontWeight = FontWeight.SemiBold)
                 }
             },
             containerColor = cardBg,
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(28.dp)
         )
     }
 
@@ -337,14 +446,23 @@ fun SettingsScreen(
                         Text(
                             "Settings",
                             color = textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 24.sp,
+                            letterSpacing = (-0.6).sp
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = textPrimary)
-                        }
+                        ExpressiveIconBadge(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            containerColor = tonalChipBg,
+                            contentColor = textPrimary,
+                            shape = ExpressiveSquircleShape,
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            modifier = Modifier.padding(start = 8.dp),
+                            onClick = onBackClick
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = bgColor)
                 )
@@ -455,13 +573,14 @@ fun SettingsScreen(
                                 viewModel.setLyricsFontSizeOption(key)
                             }
                         )
-                        HorizontalDivider(color = dividerColor)
+                        HorizontalDivider(color = dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
                         // Music & Content Language
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 60.dp)
                                 .clickable { showLanguageSheet = true }
-                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -470,36 +589,52 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                LanguageBadge(
-                                    script = SupportedLanguages.getNativeScript(preferredLanguage),
-                                    size = 32.dp,
-                                    fontSize = 14.sp,
-                                    accentColor = accentColor
-                                )
-                                Column {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(ExpressiveCookie9Shape)
+                                        .background(accentColor.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    LanguageBadge(
+                                        script = SupportedLanguages.getNativeScript(preferredLanguage),
+                                        size = 32.dp,
+                                        fontSize = 14.sp,
+                                        accentColor = accentColor
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         text = "Music & Content Language",
                                         color = textPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = 14.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = "$preferredLanguage (${SupportedLanguages.getNativeName(preferredLanguage)}) • Curates online library & lyrics",
                                         color = textSub,
-                                        fontSize = 11.sp
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp
                                     )
                                 }
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = preferredLanguage,
-                                    color = accentColor,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(ExpressivePillShape)
+                                        .background(accentColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = preferredLanguage,
+                                        color = accentColor,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 Icon(
                                     imageVector = Icons.Default.ChevronRight,
                                     contentDescription = null,
@@ -789,6 +924,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 64.dp)
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -798,26 +934,26 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.CloudUpload, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
-                                }
-                                Column {
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.Default.CloudUpload,
+                                    contentDescription = null,
+                                    containerColor = accentColor.copy(alpha = 0.16f),
+                                    contentColor = accentColor,
+                                    shape = ExpressiveCookie9Shape,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         text = googleAccount?.displayName ?: googleAccountEmail ?: googleAccount?.email ?: "Google Drive",
                                         color = textPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = 14.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = if (!googleAccountEmail.isNullOrBlank() || googleAccount != null) "Cloud backup connected" else "Sign in to backup playlists",
                                         color = textSub,
-                                        fontSize = 11.sp
+                                        fontSize = 11.5.sp
                                     )
                                 }
                             }
@@ -825,8 +961,12 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
 
                             if (!googleAccountEmail.isNullOrBlank() || googleAccount != null) {
-                                TextButton(onClick = { viewModel.signOutGoogle(context) }) {
-                                    Text("Sign Out", color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                TextButton(
+                                    onClick = { viewModel.signOutGoogle(context) },
+                                    shape = ExpressivePillShape,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Sign Out", color = accentColor, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 Button(
@@ -834,22 +974,27 @@ fun SettingsScreen(
                                         val repo = GoogleDriveBackupRepository(context)
                                         googleSignInLauncher.launch(repo.getSignInIntent(context))
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accentColor,
+                                        contentColor = onAccentColor
+                                    ),
+                                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                    shape = ExpressivePillShape,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                                 ) {
-                                    Text("Sign In", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Sign In", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
 
                         // Google Drive Connected Options
                         if (!googleAccountEmail.isNullOrBlank() || googleAccount != null) {
-                            HorizontalDivider(color = dividerColor)
+                            HorizontalDivider(color = dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 val lastTimeStr = if (lastBackupTimestamp > 0) {
@@ -859,6 +1004,7 @@ fun SettingsScreen(
                                     val kb = lastBackupSizeBytes / 1024.0
                                     if (kb < 1024) String.format(Locale.getDefault(), "%.1f KB", kb) else String.format(Locale.getDefault(), "%.2f MB", kb / 1024.0)
                                 } else "0 KB"
+                                val syncGreen = if (isDarkMode) Color(0xFF34D399) else Color(0xFF059669)
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -866,23 +1012,32 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
+                                        modifier = Modifier
+                                            .clip(ExpressivePillShape)
+                                            .background((if (hasUnbackedUpChanges) accentColor else syncGreen).copy(alpha = 0.14f))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(8.dp)
+                                                .size(7.dp)
                                                 .clip(CircleShape)
-                                                .background(if (hasUnbackedUpChanges) accentColor else Color(0xFF4CAF50))
+                                                .background(if (hasUnbackedUpChanges) accentColor else syncGreen)
                                         )
                                         Text(
                                             text = if (hasUnbackedUpChanges) "Pending Changes" else "Synced",
-                                            color = if (hasUnbackedUpChanges) accentColor else Color(0xFF4CAF50),
-                                            fontSize = 12.sp,
+                                            color = if (hasUnbackedUpChanges) accentColor else syncGreen,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    Text("Last sync: $lastTimeStr • $sizeStr", color = textSub, fontSize = 11.sp)
+                                    Text(
+                                        "Last sync: $lastTimeStr • $sizeStr",
+                                        color = textSub,
+                                        fontSize = 11.sp,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
                                 }
 
                                 Row(
@@ -896,67 +1051,76 @@ fun SettingsScreen(
                                             }
                                         },
                                         enabled = !isBackupInProgress && !isRestoreInProgress,
-                                        colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accentColor,
+                                            contentColor = onAccentColor
+                                        ),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                        shape = ExpressivePillShape,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .defaultMinSize(minHeight = 44.dp),
+                                            .defaultMinSize(minHeight = 48.dp),
                                         contentPadding = PaddingValues(vertical = 10.dp)
                                     ) {
                                         if (isBackupInProgress) {
-                                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                            CircularProgressIndicator(color = onAccentColor, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                             Spacer(modifier = Modifier.width(6.dp))
                                         }
-                                        Text("Backup Now", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text("Backup Now", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
 
-                                    OutlinedButton(
+                                    Button(
                                         onClick = {
                                             showRestoreConfirmDialog = true
                                         },
                                         enabled = !isBackupInProgress && !isRestoreInProgress,
-                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = tonalChipBg,
+                                            contentColor = textPrimary
+                                        ),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                        shape = ExpressivePillShape,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .defaultMinSize(minHeight = 44.dp),
+                                            .defaultMinSize(minHeight = 48.dp),
                                         contentPadding = PaddingValues(vertical = 10.dp)
                                     ) {
                                         if (isRestoreInProgress) {
                                             CircularProgressIndicator(color = accentColor, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                             Spacer(modifier = Modifier.width(6.dp))
                                         }
-                                        Text("Restore", color = textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Restore", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
-                                OutlinedButton(
+                                Button(
                                     onClick = {
                                         showClearBackupConfirmDialog = true
                                     },
                                     enabled = !isBackupInProgress && !isRestoreInProgress,
-                                    colors = ButtonDefaults.outlinedButtonColors(
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFF453A).copy(alpha = if (isDarkMode) 0.16f else 0.12f),
                                         contentColor = Color(0xFFFF453A)
                                     ),
-                                    border = BorderStroke(1.dp, Color(0xFFFF453A).copy(alpha = 0.5f)),
-                                    shape = RoundedCornerShape(12.dp),
+                                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                    shape = ExpressivePillShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 44.dp),
+                                        .defaultMinSize(minHeight = 48.dp),
                                     contentPadding = PaddingValues(vertical = 10.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = Color(0xFFFF453A)
+                                        modifier = Modifier.size(17.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Clear Cloud Backup", color = Color(0xFFFF453A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Clear Cloud Backup", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
 
-                        HorizontalDivider(color = dividerColor)
+                        HorizontalDivider(color = dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
 
                         // Local Playlists (JSON)
                         val jsonPickerLauncher = rememberLauncherForActivityResult(
@@ -984,6 +1148,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 64.dp)
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -993,14 +1158,23 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = textSub, modifier = Modifier.size(20.dp))
-                                Column {
-                                    Text("Local JSON Playlists", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Export or restore playlists locally", color = textSub, fontSize = 11.sp)
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                    contentDescription = null,
+                                    containerColor = tonalChipBg,
+                                    contentColor = textPrimary,
+                                    shape = ExpressiveSquircleShape,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Local JSON Playlists", color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Export or restore playlists locally", color = textSub, fontSize = 11.5.sp)
                                 }
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedButton(
+                                Button(
                                     onClick = {
                                         coroutineScope.launch {
                                             val path = viewModel.exportPlaylistsToJson(context)
@@ -1011,27 +1185,40 @@ fun SettingsScreen(
                                             }
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = tonalChipBg,
+                                        contentColor = textPrimary
+                                    ),
+                                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                    shape = ExpressivePillShape,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
-                                    Text("Export", color = textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Export", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                 }
-                                OutlinedButton(
+                                Button(
                                     onClick = { jsonPickerLauncher.launch("*/*") },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accentColor.copy(alpha = 0.16f),
+                                        contentColor = accentColor
+                                    ),
+                                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                    shape = ExpressivePillShape,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
-                                    Text("Import", color = textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Import", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
 
-                        HorizontalDivider(color = dividerColor)
+                        HorizontalDivider(color = dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
 
                         // Spotify Import Row
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 60.dp)
                                 .clickable {
                                     showSpotifyImport = true
                                     viewModel.setSpotifyImportOpen(true)
@@ -1045,18 +1232,18 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF1DB954).copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = Color(0xFF1DB954), modifier = Modifier.size(20.dp))
-                                }
-                                Column {
-                                    Text("Import from Spotify", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Import public Spotify playlist via link", color = textSub, fontSize = 11.sp)
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                    contentDescription = null,
+                                    containerColor = Color(0xFF1DB954).copy(alpha = 0.16f),
+                                    contentColor = Color(0xFF1DB954),
+                                    shape = ExpressiveClover4Shape,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Import from Spotify", color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Import public Spotify playlist via link", color = textSub, fontSize = 11.5.sp)
                                 }
                             }
                             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = textSub, modifier = Modifier.size(18.dp))
@@ -1084,9 +1271,15 @@ fun SettingsScreen(
                             .padding(vertical = 4.dp)
                     ) {
                         // Check for Updates Row
+                        val updateGreen = if (isDarkMode) Color(0xFF34D399) else Color(0xFF16A34A)
+                        val isGreenAction = isUpdateDownloaded || updateInfo?.isNewVersionAvailable == true
+                        val updateBtnBg = if (isGreenAction) updateGreen else accentColor
+                        val updateBtnInk = settingsOnColor(updateBtnBg)
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 64.dp)
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1096,58 +1289,68 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
-                                }
-                                Column {
-                                    Text("Check for Updates", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.Default.SystemUpdate,
+                                    contentDescription = null,
+                                    containerColor = accentColor.copy(alpha = 0.16f),
+                                    contentColor = accentColor,
+                                    shape = ExpressiveSoftBurstShape,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Check for Updates", color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         text = updateStatusMessage ?: "Version $appVersionName",
                                         color = textSub,
-                                        fontSize = 11.sp
+                                        fontSize = 11.5.sp,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                 }
                             }
+
+                            Spacer(modifier = Modifier.width(8.dp))
 
                             Button(
                                 onClick = { viewModel.handleUpdateAction(context) },
                                 enabled = !isCheckingUpdate && updateDownloadProgress == null,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isUpdateDownloaded) Color(0xFF34C759) else if (updateInfo?.isNewVersionAvailable == true) Color(0xFF34C759) else accentColor
+                                    containerColor = updateBtnBg,
+                                    contentColor = updateBtnInk
                                 ),
-                                shape = RoundedCornerShape(cardCorner.coerceAtMost(12.dp)),
-                                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                shape = ExpressivePillShape,
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 if (isCheckingUpdate) {
-                                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
+                                    CircularProgressIndicator(color = updateBtnInk, modifier = Modifier.size(13.dp), strokeWidth = 2.dp)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Checking...", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Checking...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 } else if (updateDownloadProgress != null) {
-                                    Text("${(updateDownloadProgress!! * 100).toInt()}%", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "${(updateDownloadProgress!! * 100).toInt()}%",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
                                 } else if (isUpdateDownloaded) {
-                                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Install", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Install", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 } else if (updateInfo?.isNewVersionAvailable == true) {
-                                    Icon(Icons.Default.DownloadForOffline, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.DownloadForOffline, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Download", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Download", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 } else {
-                                    Text("Check", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Check", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
 
                         // Update Available Banner
                         if (updateInfo?.isNewVersionAvailable == true) {
-                            HorizontalDivider(color = dividerColor)
+                            HorizontalDivider(color = dividerColor, modifier = Modifier.padding(horizontal = 16.dp))
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1158,8 +1361,8 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(Icons.Default.NewReleases, contentDescription = null, tint = Color(0xFF34C759), modifier = Modifier.size(18.dp))
-                                    Text("Update Available: ${updateInfo!!.tagName}", color = Color(0xFF34C759), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Icon(Icons.Default.NewReleases, contentDescription = null, tint = updateGreen, modifier = Modifier.size(18.dp))
+                                    Text("Update Available: ${updateInfo!!.tagName}", color = updateGreen, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                                 }
 
                                 if (!updateInfo!!.releaseNotes.isNullOrBlank()) {
@@ -1167,15 +1370,15 @@ fun SettingsScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
-                                            .padding(10.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(tonalChipBg)
+                                            .padding(12.dp)
                                     ) {
                                         Text(
                                             text = "What's New in ${updateInfo!!.tagName}:",
                                             color = textPrimary,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Box(
@@ -1191,7 +1394,7 @@ fun SettingsScreen(
                                             Text(
                                                 text = updateInfo!!.releaseNotes!!.trim(),
                                                 color = textSub,
-                                                fontSize = 11.sp,
+                                                fontSize = 11.5.sp,
                                                 lineHeight = 16.sp,
                                                 maxLines = if (isNotesExpanded) Int.MAX_VALUE else 4,
                                                 overflow = if (isNotesExpanded) TextOverflow.Clip else TextOverflow.Ellipsis
@@ -1202,11 +1405,11 @@ fun SettingsScreen(
                                             Text(
                                                 text = if (isNotesExpanded) "Show Less" else "Show Full Description",
                                                 color = accentColor,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
                                                 modifier = Modifier
                                                     .clickable { isNotesExpanded = !isNotesExpanded }
-                                                    .padding(vertical = 2.dp)
+                                                    .padding(vertical = 4.dp)
                                             )
                                         }
                                     }
@@ -1219,39 +1422,54 @@ fun SettingsScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text("Downloading update...", color = textSub, fontSize = 11.sp)
-                                            Text("${(prog * 100).toInt()}%", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("Downloading update...", color = textSub, fontSize = 11.5.sp)
+                                            Text(
+                                                "${(prog * 100).toInt()}%",
+                                                color = accentColor,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
                                         }
                                         LinearProgressIndicator(
                                             progress = { prog },
-                                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                                            color = accentColor
+                                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(ExpressivePillShape),
+                                            color = accentColor,
+                                            trackColor = tonalChipBg
                                         )
                                     }
                                 } else if (isUpdateDownloaded) {
                                     Button(
                                         onClick = { viewModel.installDownloadedUpdate(context) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34C759)),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentPadding = PaddingValues(vertical = 8.dp)
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = updateGreen,
+                                            contentColor = settingsOnColor(updateGreen)
+                                        ),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                        shape = ExpressivePillShape,
+                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                                        contentPadding = PaddingValues(vertical = 10.dp)
                                     ) {
-                                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Install Update", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("Install Update", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 } else {
                                     Button(
                                         onClick = { viewModel.downloadUpdate(context) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34C759)),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        contentPadding = PaddingValues(vertical = 8.dp)
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = updateGreen,
+                                            contentColor = settingsOnColor(updateGreen)
+                                        ),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                        shape = ExpressivePillShape,
+                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                                        contentPadding = PaddingValues(vertical = 10.dp)
                                     ) {
-                                        Icon(Icons.Default.DownloadForOffline, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.DownloadForOffline, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         val sizeStr = updateInfo!!.apkSizeString?.let { " ($it)" } ?: ""
-                                        Text("Download Update$sizeStr", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("Download Update$sizeStr", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1287,6 +1505,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 64.dp)
                                 .clickable { isExperimentalExpanded = !isExperimentalExpanded }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1297,31 +1516,26 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.Tune,
-                                        contentDescription = null,
-                                        tint = accentColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    containerColor = accentColor.copy(alpha = 0.16f),
+                                    contentColor = accentColor,
+                                    shape = ExpressiveSoftBurstShape,
+                                    size = 40.dp,
+                                    iconSize = 20.dp
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         "Experimental Audio & DSP",
                                         color = textPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = 14.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = if (isExperimentalExpanded) "Tap to collapse" else "Equalizer, Bit-Perfect, Studio Clarity & Crossfade",
                                         color = textSub,
-                                        fontSize = 11.sp
+                                        fontSize = 11.5.sp
                                     )
                                 }
                             }
@@ -1329,7 +1543,7 @@ fun SettingsScreen(
                                 imageVector = if (isExperimentalExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = if (isExperimentalExpanded) "Collapse" else "Expand",
                                 tint = textSub,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
 
@@ -1385,7 +1599,13 @@ fun SettingsScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text("Transition Duration", color = textSub, fontSize = 12.sp)
-                                            Text("${crossfadeSeconds}s", color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "${crossfadeSeconds}s",
+                                                color = accentColor,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
                                         }
                                         Slider(
                                             value = crossfadeSeconds.toFloat(),
@@ -1422,19 +1642,29 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         AnimatedVisibility(visible = showPreBuildOption) {
+                            val preBuildGreen = if (isDarkMode) Color(0xFF34D399) else Color(0xFF16A34A)
+                            val preBuildBtnBg = if (isPreBuildDownloaded) preBuildGreen else accentColor
+                            val preBuildBtnInk = settingsOnColor(preBuildBtnBg)
+
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(cardCorner))
+                                    .clip(RoundedCornerShape(24.dp))
                                     .background(cardBg)
-                                    .padding(14.dp),
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Developer Pre-Builds", color = accentColor, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Developer Pre-Builds",
+                                    color = accentColor,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.3).sp
+                                )
                                 Text(
                                     text = preBuildStatusMessage ?: "Install testing release from GitHub tag 'Pre_Builds'",
                                     color = textSub,
-                                    fontSize = 11.sp
+                                    fontSize = 11.5.sp
                                 )
 
                                 if (!preBuildUpdateInfo?.releaseNotes.isNullOrBlank()) {
@@ -1442,15 +1672,15 @@ fun SettingsScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
-                                            .padding(10.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(tonalChipBg)
+                                            .padding(12.dp)
                                     ) {
                                         Text(
                                             text = "Pre-Build Details:",
                                             color = textPrimary,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Box(
@@ -1466,7 +1696,7 @@ fun SettingsScreen(
                                             Text(
                                                 text = preBuildUpdateInfo!!.releaseNotes!!.trim(),
                                                 color = textSub,
-                                                fontSize = 11.sp,
+                                                fontSize = 11.5.sp,
                                                 lineHeight = 16.sp,
                                                 maxLines = if (isPreBuildNotesExpanded) Int.MAX_VALUE else 4,
                                                 overflow = if (isPreBuildNotesExpanded) TextOverflow.Clip else TextOverflow.Ellipsis
@@ -1477,11 +1707,11 @@ fun SettingsScreen(
                                             Text(
                                                 text = if (isPreBuildNotesExpanded) "Show Less" else "Show Full Description",
                                                 color = accentColor,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
                                                 modifier = Modifier
                                                     .clickable { isPreBuildNotesExpanded = !isPreBuildNotesExpanded }
-                                                    .padding(vertical = 2.dp)
+                                                    .padding(vertical = 4.dp)
                                             )
                                         }
                                     }
@@ -1494,13 +1724,20 @@ fun SettingsScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text("Downloading Pre-Build...", color = textSub, fontSize = 11.sp)
-                                            Text("${(prog * 100).toInt()}%", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("Downloading Pre-Build...", color = textSub, fontSize = 11.5.sp)
+                                            Text(
+                                                "${(prog * 100).toInt()}%",
+                                                color = accentColor,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
                                         }
                                         LinearProgressIndicator(
                                             progress = { prog },
-                                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                                            color = accentColor
+                                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(ExpressivePillShape),
+                                            color = accentColor,
+                                            trackColor = tonalChipBg
                                         )
                                     }
                                 } else {
@@ -1508,28 +1745,30 @@ fun SettingsScreen(
                                         onClick = { viewModel.handlePreBuildAction(context) },
                                         enabled = !isCheckingPreBuild,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (isPreBuildDownloaded) Color(0xFF34C759) else accentColor
+                                            containerColor = preBuildBtnBg,
+                                            contentColor = preBuildBtnInk
                                         ),
-                                        shape = RoundedCornerShape(cardCorner.coerceAtMost(12.dp)),
-                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp)
+                                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                                        shape = ExpressivePillShape,
+                                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
                                     ) {
                                         if (isCheckingPreBuild) {
-                                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                            CircularProgressIndicator(color = preBuildBtnInk, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Checking Pre-Build...", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("Checking Pre-Build...", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                         } else if (isPreBuildDownloaded) {
-                                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Install Pre-Build", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("Install Pre-Build", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                         } else if (preBuildUpdateInfo?.isNewVersionAvailable == true) {
-                                            Icon(Icons.Default.DownloadForOffline, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.DownloadForOffline, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
                                             val sizeStr = preBuildUpdateInfo?.apkSizeString?.let { " ($it)" } ?: ""
-                                            Text("Download Pre-Build$sizeStr", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("Download Pre-Build$sizeStr", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                         } else {
-                                            Icon(Icons.Default.Build, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Check for Pre-Build", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("Check for Pre-Build", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -1539,7 +1778,8 @@ fun SettingsScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(cardCorner))
+                                .defaultMinSize(minHeight = 52.dp)
+                                .clip(ExpressivePillShape)
                                 .background(cardBg)
                                 .pointerInput(Unit) {
                                     detectTapGestures(
@@ -1551,21 +1791,24 @@ fun SettingsScreen(
                                         }
                                     )
                                 }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, tint = textPrimary, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Rescan Songs & Refresh Library", color = textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
+                                Text("Rescan Songs & Refresh Library", color = textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
                         Text(
                             text = "Mueso Player $appVersionName • Open Source MIT",
-                            color = textSub.copy(alpha = 0.6f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
+                            color = textSub.copy(alpha = 0.72f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
                 }
@@ -1623,18 +1866,38 @@ fun SettingsScreen(
 // COMPACT REUSABLE SETTINGS COMPONENTS
 // ═══════════════════════════════════════════════════════════════════════════
 
+private fun settingsBadgeShapeFor(icon: ImageVector): Shape = when (icon) {
+    Icons.Default.Shield,
+    Icons.Default.Tune,
+    Icons.Default.Campaign,
+    Icons.Default.ThumbUp,
+    Icons.Default.ChatBubble -> ExpressiveClover4Shape
+    Icons.Default.Bolt,
+    Icons.Default.Speed,
+    Icons.Default.Headphones,
+    Icons.Default.Shuffle,
+    Icons.Default.GraphicEq -> ExpressiveSoftBurstShape
+    Icons.Default.Info,
+    Icons.Default.History,
+    Icons.Default.Refresh,
+    Icons.Default.MusicNote,
+    Icons.Default.Notifications,
+    Icons.Default.PlayCircle -> ExpressiveCookie9Shape
+    else -> ExpressiveSquircleShape
+}
+
 @Composable
 private fun SettingsSectionHeader(
     title: String,
     color: Color = AccentOrange
 ) {
     Text(
-        text = title.uppercase(Locale.getDefault()),
+        text = title,
         color = color,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp,
-        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+        fontSize = 14.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = (-0.3).sp,
+        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
     )
 }
 
@@ -1646,12 +1909,14 @@ private fun SettingsClickableItem(
     isDarkMode: Boolean,
     onClick: () -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val accentColor = LocalAccentColor.current
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1662,21 +1927,24 @@ private fun SettingsClickableItem(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Icon(
+            ExpressiveIconBadge(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isDarkMode) Color.White.copy(alpha = 0.7f) else Color(0xFF555555),
-                modifier = Modifier.size(20.dp)
+                containerColor = accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f),
+                contentColor = accentColor,
+                shape = settingsBadgeShapeFor(icon),
+                size = 40.dp,
+                iconSize = 20.dp
             )
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
                     color = textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 if (subtitle != null) {
-                    Text(text = subtitle, color = textSub, fontSize = 11.sp, lineHeight = 15.sp)
+                    Text(text = subtitle, color = textSub, fontSize = 11.5.sp, lineHeight = 15.sp)
                 }
             }
         }
@@ -1699,23 +1967,31 @@ private fun SettingsToggleItem(
     accentColor: Color = AccentOrange,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF6E6E73)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
+    val onAccentColor = settingsOnColor(accentColor)
 
+    val badgeContainer by animateColorAsState(
+        targetValue = if (checked) accentColor.copy(alpha = if (isDarkMode) 0.22f else 0.16f)
+        else if (isDarkMode) Color(0xFF26252F) else Color(0xFFECE9F1),
+        animationSpec = ExpressiveMotion.effectsSpring(),
+        label = "badgeContainer"
+    )
     val iconTint by animateColorAsState(
-        targetValue = if (checked) accentColor else (if (isDarkMode) Color.White.copy(alpha = 0.45f) else Color(0xFF8E8E93)),
-        animationSpec = tween(200),
+        targetValue = if (checked) accentColor else textSub,
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "iconTint"
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (checked) 1.15f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
+        targetValue = if (checked) 1.06f else 1f,
+        animationSpec = ExpressiveMotion.spatialSpring(),
         label = "iconScale"
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1726,20 +2002,22 @@ private fun SettingsToggleItem(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                icon,
+            ExpressiveIconBadge(
+                imageVector = icon,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    }
+                containerColor = badgeContainer,
+                contentColor = iconTint,
+                shape = settingsBadgeShapeFor(icon),
+                size = 40.dp,
+                iconSize = 20.dp,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
             )
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = textSub, fontSize = 11.sp, lineHeight = 15.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = textSub, fontSize = 11.5.sp, lineHeight = 15.sp)
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
@@ -1767,18 +2045,19 @@ private fun SettingsToggleItem(
                             imageVector = Icons.Default.Close,
                             contentDescription = null,
                             modifier = Modifier.size(SwitchDefaults.IconSize),
-                            tint = Color.DarkGray
+                            tint = if (isDarkMode) Color(0xFF26252F) else Color(0xFF636169)
                         )
                     }
                 }
             },
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = onAccentColor,
                 checkedTrackColor = accentColor,
-                uncheckedThumbColor = Color(0xFFE0E0E0),
-                uncheckedTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)
-            ),
-            modifier = Modifier.graphicsLayer(scaleX = 0.88f, scaleY = 0.88f)
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = if (isDarkMode) Color(0xFFE0DDE6) else Color.White,
+                uncheckedTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f),
+                uncheckedBorderColor = Color.Transparent
+            )
         )
     }
 }
@@ -1796,12 +2075,14 @@ private fun SettingsSelectorItem(
 ) {
     var showDialog by remember { mutableStateOf(false) }
     val isPureBlack = LocalIsPureBlack.current
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
+    val tonalChipBg = if (isPureBlack) Color(0xFF1E1E24) else if (isDarkMode) Color(0xFF26252F) else Color(0xFFECE9F1)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
             .clickable { showDialog = true }
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1812,16 +2093,19 @@ private fun SettingsSelectorItem(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            ExpressiveIconBadge(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isDarkMode) Color.White.copy(alpha = 0.7f) else Color(0xFF555555),
-                modifier = Modifier.size(20.dp)
+                containerColor = accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f),
+                contentColor = accentColor,
+                shape = settingsBadgeShapeFor(icon),
+                size = 40.dp,
+                iconSize = 20.dp
             )
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                 if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, color = textSub, fontSize = 11.sp, lineHeight = 15.sp)
+                    Text(subtitle, color = textSub, fontSize = 11.5.sp, lineHeight = 15.sp)
                 }
             }
         }
@@ -1830,19 +2114,20 @@ private fun SettingsSelectorItem(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f))
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                    .clip(ExpressivePillShape)
+                    .background(tonalChipBg)
+                    .padding(horizontal = 11.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = currentValue,
                     color = accentColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1857,22 +2142,38 @@ private fun SettingsSelectorItem(
     }
 
     if (showDialog) {
+        val dialogBg = if (isPureBlack) Color(0xFF111114) else if (isDarkMode) Color(0xFF1B1A22) else Color.White
         AlertDialog(
             onDismissRequest = { showDialog = false },
             title = {
-                Text(
-                    text = title,
-                    color = textPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveIconBadge(
+                        imageVector = icon,
+                        contentDescription = null,
+                        containerColor = accentColor.copy(alpha = 0.16f),
+                        contentColor = accentColor,
+                        shape = settingsBadgeShapeFor(icon),
+                        size = 40.dp,
+                        iconSize = 20.dp
+                    )
+                    Text(
+                        text = title,
+                        color = textPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp
+                    )
+                }
             },
             text = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     options.forEach { option ->
                         val isSelected = option.equals(currentValue, ignoreCase = true) ||
@@ -1887,13 +2188,14 @@ private fun SettingsSelectorItem(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isSelected) accentColor.copy(alpha = 0.12f) else Color.Transparent)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isSelected) accentColor.copy(alpha = if (isDarkMode) 0.20f else 0.14f) else tonalChipBg.copy(alpha = 0.45f))
                                 .clickable {
                                     onSelect(option)
                                     showDialog = false
                                 }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -1901,15 +2203,24 @@ private fun SettingsSelectorItem(
                                 text = option,
                                 color = if (isSelected) accentColor else textPrimary,
                                 fontSize = 14.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                style = TextStyle(fontFeatureSettings = "tnum")
                             )
                             if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = accentColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(accentColor),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = settingsOnColor(accentColor),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1917,12 +2228,16 @@ private fun SettingsSelectorItem(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text("Cancel", color = textSub, fontSize = 13.sp)
+                TextButton(
+                    onClick = { showDialog = false },
+                    shape = ExpressivePillShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = textSub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             },
-            containerColor = if (isPureBlack) Color(0xFF121212) else if (isDarkMode) Color(0xFF1E1E22) else Color.White,
-            shape = RoundedCornerShape(20.dp)
+            containerColor = dialogBg,
+            shape = RoundedCornerShape(28.dp)
         )
     }
 }
@@ -1935,8 +2250,8 @@ private fun PlayerLayoutStyleSection(
     accentColor: Color,
     onSelectLayout: (String) -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
 
     val isReelSwiperActive = playerLayoutStyle == "reels" || playerLayoutStyle == "dual"
     val isClassicActive = playerLayoutStyle == "classic"
@@ -1944,8 +2259,8 @@ private fun PlayerLayoutStyleSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1957,23 +2272,26 @@ private fun PlayerLayoutStyleSection(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
+                ExpressiveIconBadge(
                     imageVector = Icons.Default.ViewCarousel,
                     contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(20.dp)
+                    containerColor = accentColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
+                    contentColor = accentColor,
+                    shape = ExpressiveCookie9Shape,
+                    size = 40.dp,
+                    iconSize = 20.dp
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "Player Layout Style",
                         color = textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Choose your playback interface",
                         color = textSub,
-                        fontSize = 11.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
@@ -1982,13 +2300,20 @@ private fun PlayerLayoutStyleSection(
                 "dual" -> "Dual Realm"
                 else -> "Reel Swiper"
             }
-            Text(
-                text = activeBadge,
-                color = accentColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
+            Box(
+                modifier = Modifier
+                    .clip(ExpressivePillShape)
+                    .background(accentColor.copy(alpha = 0.14f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = activeBadge,
+                    color = accentColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
         }
 
         // 2 Primary Layout Options in a Row (weight 1f each)
@@ -2001,6 +2326,7 @@ private fun PlayerLayoutStyleSection(
                 title = "Reel Swiper",
                 subtitle = "Full-screen vertical swipe player",
                 icon = Icons.Default.ViewCarousel,
+                badgeShape = ExpressiveCookie9Shape,
                 isSelected = isReelSwiperActive,
                 isDarkMode = isDarkMode,
                 isPureBlack = isPureBlack,
@@ -2018,6 +2344,7 @@ private fun PlayerLayoutStyleSection(
                 title = "Classic Player",
                 subtitle = "Bottom docked mini-player",
                 icon = Icons.Default.Dashboard,
+                badgeShape = ExpressiveSoftBurstShape,
                 isSelected = isClassicActive,
                 isDarkMode = isDarkMode,
                 isPureBlack = isPureBlack,
@@ -2034,8 +2361,8 @@ private fun PlayerLayoutStyleSection(
         // Animated Dual Realm Mode toggle directly underneath
         AnimatedVisibility(
             visible = playerLayoutStyle != "classic",
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
+            enter = fadeIn(ExpressiveMotion.effectsSpring()) + expandVertically(ExpressiveMotion.spatialSpring()),
+            exit = fadeOut(ExpressiveMotion.effectsSpring()) + shrinkVertically(ExpressiveMotion.spatialSpring())
         ) {
             DualRealmToggleSettingCard(
                 isEnabled = playerLayoutStyle == "dual",
@@ -2055,6 +2382,7 @@ private fun PrimaryLayoutCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
+    badgeShape: Shape,
     isSelected: Boolean,
     isDarkMode: Boolean,
     isPureBlack: Boolean,
@@ -2062,39 +2390,39 @@ private fun PrimaryLayoutCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF6E6E73)
-    val subtleBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
+    val onAccentColor = settingsOnColor(accentColor)
+    val tonalSubtle = if (isPureBlack && isDarkMode) Color(0xFF1C1C22)
+    else if (isDarkMode) Color(0xFF24232D)
+    else Color(0xFFECE9F1)
 
-    val unselectedBg = if (isPureBlack && isDarkMode) Color(0xFF000000)
-                       else if (isDarkMode) Color.White.copy(alpha = 0.04f)
-                       else Color.Black.copy(alpha = 0.03f)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     val animatedBg by animateColorAsState(
-        targetValue = if (isSelected) accentColor.copy(alpha = if (isDarkMode) 0.12f else 0.08f) else unselectedBg,
-        animationSpec = tween(200),
+        targetValue = if (isSelected) accentColor.copy(alpha = if (isDarkMode) 0.22f else 0.16f) else tonalSubtle.copy(alpha = if (isDarkMode) 0.85f else 0.72f),
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "primary_layout_bg"
     )
-    val animatedBorderColor by animateColorAsState(
-        targetValue = if (isSelected) accentColor else subtleBorderColor,
-        animationSpec = tween(200),
-        label = "primary_layout_border"
+    val animatedCorner by animateDpAsState(
+        targetValue = if (isSelected) 24.dp else 18.dp,
+        animationSpec = ExpressiveMotion.spatialSpring(),
+        label = "primary_layout_corner"
     )
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 98.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .expressivePressScale(isPressed, pressedScale = 0.96f)
+            .defaultMinSize(minHeight = 108.dp)
+            .clip(RoundedCornerShape(animatedCorner))
             .background(animatedBg)
-            .border(
-                BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = animatedBorderColor
-                ),
-                shape = RoundedCornerShape(14.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                onClick = onClick
             )
-            .clickable(onClick = onClick)
-            .padding(12.dp)
+            .padding(14.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -2105,43 +2433,29 @@ private fun PrimaryLayoutCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (isSelected) accentColor.copy(alpha = 0.20f)
-                            else if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                            else Color.Black.copy(alpha = 0.05f)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (isSelected) accentColor else textSub,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+                ExpressiveIconBadge(
+                    imageVector = icon,
+                    contentDescription = null,
+                    containerColor = if (isSelected) accentColor else tonalSubtle,
+                    contentColor = if (isSelected) onAccentColor else textSub,
+                    shape = badgeShape,
+                    size = 38.dp,
+                    iconSize = 19.dp
+                )
 
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
-                        .background(if (isSelected) accentColor else Color.Transparent)
-                        .border(
-                            width = if (isSelected) 0.dp else 1.5.dp,
-                            color = if (isSelected) Color.Transparent else textSub.copy(alpha = 0.35f),
-                            shape = CircleShape
-                        ),
+                        .background(if (isSelected) accentColor else if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Selected",
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                            tint = onAccentColor,
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                 }
@@ -2151,15 +2465,16 @@ private fun PrimaryLayoutCard(
                 Text(
                     text = title,
                     color = textPrimary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     color = textSub,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -2177,57 +2492,39 @@ private fun DualRealmToggleSettingCard(
     accentColor: Color,
     onToggle: (Boolean) -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF6E6E73)
-    val subtleBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-
-    val unselectedBg = if (isPureBlack && isDarkMode) Color(0xFF000000)
-                       else if (isDarkMode) Color.White.copy(alpha = 0.04f)
-                       else Color.Black.copy(alpha = 0.03f)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
+    val onAccentColor = settingsOnColor(accentColor)
+    val tonalSubtle = if (isPureBlack && isDarkMode) Color(0xFF1C1C22)
+    else if (isDarkMode) Color(0xFF24232D)
+    else Color(0xFFECE9F1)
 
     val animatedBg by animateColorAsState(
-        targetValue = if (isEnabled) accentColor.copy(alpha = if (isDarkMode) 0.10f else 0.06f) else unselectedBg,
-        animationSpec = tween(200),
+        targetValue = if (isEnabled) accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f) else tonalSubtle.copy(alpha = if (isDarkMode) 0.85f else 0.72f),
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "dual_realm_setting_bg"
-    )
-    val animatedBorderColor by animateColorAsState(
-        targetValue = if (isEnabled) accentColor.copy(alpha = 0.5f) else subtleBorderColor,
-        animationSpec = tween(200),
-        label = "dual_realm_setting_border"
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .defaultMinSize(minHeight = 64.dp)
+            .clip(RoundedCornerShape(20.dp))
             .background(animatedBg)
-            .border(
-                BorderStroke(width = 1.dp, color = animatedBorderColor),
-                shape = RoundedCornerShape(14.dp)
-            )
             .clickable { onToggle(!isEnabled) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(
-                    if (isEnabled) accentColor.copy(alpha = if (isDarkMode) 0.20f else 0.14f)
-                    else if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                    else Color.Black.copy(alpha = 0.05f)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Layers,
-                contentDescription = null,
-                tint = if (isEnabled) accentColor else textSub,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        ExpressiveIconBadge(
+            imageVector = Icons.Default.Layers,
+            contentDescription = null,
+            containerColor = if (isEnabled) accentColor else tonalSubtle,
+            contentColor = if (isEnabled) onAccentColor else textSub,
+            shape = ExpressiveClover4Shape,
+            size = 40.dp,
+            iconSize = 20.dp
+        )
 
         Column(
             modifier = Modifier.weight(1f),
@@ -2240,15 +2537,15 @@ private fun DualRealmToggleSettingCard(
                 Text(
                     text = "Dual Realm Mode",
                     color = textPrimary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 if (isEnabled) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(accentColor.copy(alpha = 0.15f))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                            .clip(ExpressivePillShape)
+                            .background(accentColor.copy(alpha = 0.20f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "4-Page Swipe",
@@ -2263,7 +2560,7 @@ private fun DualRealmToggleSettingCard(
             Text(
                 text = "Separate offline & online decks with 4-page swipe",
                 color = textSub,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 lineHeight = 15.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -2274,11 +2571,11 @@ private fun DualRealmToggleSettingCard(
             checked = isEnabled,
             onCheckedChange = { onToggle(it) },
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = onAccentColor,
                 checkedTrackColor = accentColor,
                 checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = if (isDarkMode) Color.LightGray else Color.White,
-                uncheckedTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f),
+                uncheckedTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f),
                 uncheckedBorderColor = Color.Transparent
             )
         )
@@ -2292,11 +2589,11 @@ private fun ThemeModeSelectorItem(
     accentColor: Color,
     onModeSelect: (String) -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
-    val containerBg = if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
-    val containerShape = RoundedCornerShape(10.dp)
-    val pillShape = RoundedCornerShape(8.dp)
+    val isPureBlack = LocalIsPureBlack.current
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
+    val onAccentColor = settingsOnColor(accentColor)
+    val containerBg = if (isPureBlack) Color(0xFF1C1C22) else if (isDarkMode) Color(0xFF24232D) else Color(0xFFECE9F1)
 
     val modes = listOf(
         Triple(com.akshay.musicplayer.ui.theme.ThemeMode.SYSTEM.id, "System", Icons.Default.BrightnessAuto),
@@ -2313,61 +2610,70 @@ private fun ThemeModeSelectorItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Palette, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
-            Column {
-                Text("App Theme", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Select theme color mode", color = textSub, fontSize = 11.sp)
+            ExpressiveIconBadge(
+                imageVector = Icons.Default.Palette,
+                contentDescription = null,
+                containerColor = accentColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
+                contentColor = accentColor,
+                shape = ExpressiveSquircleShape,
+                size = 40.dp,
+                iconSize = 20.dp
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("App Theme", color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("Select theme color mode", color = textSub, fontSize = 11.5.sp)
             }
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(containerShape)
+                .clip(ExpressivePillShape)
                 .background(containerBg)
-                .padding(3.dp),
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             modes.forEach { (id, label, icon) ->
                 val isSelected = effectiveMode.equals(id, ignoreCase = true)
                 val bgColor by animateColorAsState(
                     targetValue = if (isSelected) accentColor else Color.Transparent,
-                    animationSpec = tween(200),
+                    animationSpec = ExpressiveMotion.effectsSpring(),
                     label = "themeModeBg"
                 )
                 val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) Color.White else textSub,
-                    animationSpec = tween(200),
+                    targetValue = if (isSelected) onAccentColor else textSub,
+                    animationSpec = ExpressiveMotion.effectsSpring(),
                     label = "themeModeText"
                 )
 
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(pillShape)
+                        .defaultMinSize(minHeight = 44.dp)
+                        .clip(ExpressivePillShape)
                         .background(bgColor)
                         .clickable { onModeSelect(id) }
-                        .padding(vertical = 7.dp),
+                        .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(15.dp))
+                        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
                         Text(
                             text = label,
                             color = contentColor,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2384,9 +2690,11 @@ private fun AccentColorPickerItem(
     isDarkMode: Boolean,
     onAccentSelect: (String) -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
     val activeAccent = LocalAccentColor.current
+    val isPureBlack = LocalIsPureBlack.current
+    val tonalChipBg = if (isPureBlack) Color(0xFF1E1E24) else if (isDarkMode) Color(0xFF26252F) else Color(0xFFECE9F1)
     val isCustomSelected = currentAccentId.startsWith("custom_")
     var showCustomDialog by remember { mutableStateOf(false) }
 
@@ -2404,8 +2712,8 @@ private fun AccentColorPickerItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
             modifier = Modifier
@@ -2419,15 +2727,30 @@ private fun AccentColorPickerItem(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.ColorLens, contentDescription = null, tint = activeAccent, modifier = Modifier.size(20.dp))
-                Column {
-                    Text("Accent Color Palette", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Highlight color across the player", color = textSub, fontSize = 11.sp)
+                ExpressiveIconBadge(
+                    imageVector = Icons.Default.ColorLens,
+                    contentDescription = null,
+                    containerColor = activeAccent.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
+                    contentColor = activeAccent,
+                    shape = ExpressiveSoftBurstShape,
+                    size = 40.dp,
+                    iconSize = 20.dp
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Accent Color Palette", color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Highlight color across the player", color = textSub, fontSize = 11.5.sp)
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
             val activeName = ThemePresets.getPalette(currentAccentId).name
-            Text(activeName, color = activeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Box(
+                modifier = Modifier
+                    .clip(ExpressivePillShape)
+                    .background(activeAccent.copy(alpha = 0.14f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(activeName, color = activeAccent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
         }
 
         LazyRow(
@@ -2440,15 +2763,14 @@ private fun AccentColorPickerItem(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .clickable { showCustomDialog = true }
-                            .padding(vertical = 4.dp, horizontal = 4.dp)
+                            .padding(vertical = 4.dp, horizontal = 2.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 64.dp, height = 44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(2.5.dp, Color.White, RoundedCornerShape(14.dp)),
+                                .size(width = 66.dp, height = 46.dp)
+                                .clip(ExpressiveSquircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(modifier = Modifier.fillMaxSize()) {
@@ -2467,8 +2789,9 @@ private fun AccentColorPickerItem(
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.45f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -2479,7 +2802,7 @@ private fun AccentColorPickerItem(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(5.dp))
                         Text(
                             text = "Custom",
                             color = activeAccent,
@@ -2493,8 +2816,8 @@ private fun AccentColorPickerItem(
             items(ThemePresets.AllPalettes) { palette ->
                 val isSelected = currentAccentId.equals(palette.id, ignoreCase = true)
                 val swatchScale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.05f else 1.0f,
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+                    targetValue = if (isSelected) 1.07f else 1.0f,
+                    animationSpec = ExpressiveMotion.spatialSpring(),
                     label = "SwatchScale"
                 )
 
@@ -2505,19 +2828,14 @@ private fun AccentColorPickerItem(
                             scaleX = swatchScale
                             scaleY = swatchScale
                         }
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable { onAccentSelect(palette.id) }
-                        .padding(vertical = 4.dp, horizontal = 4.dp)
+                        .padding(vertical = 4.dp, horizontal = 2.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(width = 64.dp, height = 44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(
-                                width = if (isSelected) 2.5.dp else 1.dp,
-                                color = if (isSelected) Color.White else (if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)),
-                                shape = RoundedCornerShape(14.dp)
-                            ),
+                            .size(width = 66.dp, height = 46.dp)
+                            .clip(ExpressiveSquircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
@@ -2537,8 +2855,9 @@ private fun AccentColorPickerItem(
                         if (isSelected) {
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .background(Color.Black.copy(alpha = 0.45f), CircleShape),
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.45f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -2550,12 +2869,12 @@ private fun AccentColorPickerItem(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     Text(
                         text = palette.name,
                         color = if (isSelected) activeAccent else textSub,
                         fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2567,31 +2886,30 @@ private fun AccentColorPickerItem(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable { showCustomDialog = true }
                         .padding(vertical = 4.dp, horizontal = 2.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
-                            .border(1.dp, textSub.copy(alpha = 0.2f), CircleShape),
+                            .size(46.dp)
+                            .clip(ExpressiveCookie9Shape)
+                            .background(tonalChipBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Default.Add,
                             contentDescription = "Custom Color",
                             tint = activeAccent,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     Text(
                         text = "Custom",
                         color = textSub,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Normal
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -2607,7 +2925,6 @@ private fun CustomColorPickerDialog(
     onColorSelected: (String) -> Unit
 ) {
     val isPureBlack = LocalIsPureBlack.current
-    val dialogBg = if (isDarkMode) (if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF16161A)) else Color(0xFFFFFFFF)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
     val textSub = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF6E6E73)
 
@@ -2637,12 +2954,26 @@ private fun CustomColorPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = dialogBg,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = if (isPureBlack) Color(0xFF111114) else if (isDarkMode) Color(0xFF1B1A22) else Color.White,
         title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Palette, contentDescription = null, tint = currentColor)
-                Text("Custom Accent Color", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ExpressiveIconBadge(
+                    imageVector = Icons.Default.Palette,
+                    contentDescription = null,
+                    containerColor = currentColor.copy(alpha = 0.18f),
+                    contentColor = currentColor,
+                    shape = ExpressiveCookie9Shape,
+                    size = 40.dp,
+                    iconSize = 20.dp
+                )
+                Text(
+                    "Custom Accent Color",
+                    color = textPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 19.sp,
+                    letterSpacing = (-0.4).sp
+                )
             }
         },
         text = {
@@ -2653,17 +2984,18 @@ private fun CustomColorPickerDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(currentColor),
                     contentAlignment = Alignment.Center
                 ) {
                     val luminance = (red * 0.299 + green * 0.587 + blue * 0.114)
                     Text(
                         text = "#$currentHex",
-                        color = if (luminance > 160) Color.Black else Color.White,
+                        color = if (luminance > 160) Color(0xFF141218) else Color.White,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
+                        fontSize = 18.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum")
                     )
                 }
 
@@ -2676,19 +3008,27 @@ private fun CustomColorPickerDialog(
                         val isSelected = currentColorInt == c.toArgb()
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
+                                .size(34.dp)
+                                .clip(if (isSelected) ExpressiveCookie9Shape else ExpressiveSquircleShape)
                                 .background(c)
                                 .clickable {
                                     red = (c.red * 255f)
                                     green = (c.green * 255f)
                                     blue = (c.blue * 255f)
                                     hexInputText = String.format(Locale.US, "%02X%02X%02X", red.toInt().coerceIn(0, 255), green.toInt().coerceIn(0, 255), blue.toInt().coerceIn(0, 255))
-                                }
-                                .then(
-                                    if (isSelected) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                val cLum = c.luminance()
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = "Selected",
+                                    tint = if (cLum > 0.56f) Color(0xFF141218) else Color.White,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                        )
+                            }
+                        }
                     }
                 }
 
@@ -2697,9 +3037,9 @@ private fun CustomColorPickerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Red: ${red.toInt()}", color = Color(0xFFFF5252), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Green: ${green.toInt()}", color = Color(0xFF69F0AE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Blue: ${blue.toInt()}", color = Color(0xFF448AFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Red: ${red.toInt()}", color = Color(0xFFFF5252), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+                        Text("Green: ${green.toInt()}", color = Color(0xFF69F0AE), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+                        Text("Blue: ${blue.toInt()}", color = Color(0xFF448AFF), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
                     }
                     Slider(
                         value = red,
@@ -2747,10 +3087,12 @@ private fun CustomColorPickerDialog(
                     prefix = { Text("#", color = currentColor, fontWeight = FontWeight.Bold) },
                     label = { Text("Hex Color Code") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = currentColor,
-                        unfocusedBorderColor = textSub.copy(alpha = 0.3f),
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = if (isDarkMode) Color(0xFF26252F) else Color(0xFFECE9F1),
+                        unfocusedContainerColor = if (isDarkMode) Color(0xFF26252F) else Color(0xFFECE9F1),
                         cursorColor = currentColor,
                         focusedLabelColor = currentColor,
                         unfocusedLabelColor = textSub,
@@ -2768,15 +3110,24 @@ private fun CustomColorPickerDialog(
                     onColorSelected("custom_$currentHex")
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = currentColor),
-                shape = RoundedCornerShape(12.dp)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = currentColor,
+                    contentColor = if (luminance > 160) Color(0xFF141218) else Color.White
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                shape = ExpressivePillShape,
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Apply Color", color = if (luminance > 160) Color.Black else Color.White, fontWeight = FontWeight.Bold)
+                Text("Apply Color", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSub)
+            TextButton(
+                onClick = onDismiss,
+                shape = ExpressivePillShape,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", color = textSub, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -2827,9 +3178,12 @@ private fun SettingsFolderSelectorItem(
         else -> currentFolder
     }
 
+    val tonalChipBg = if (isPureBlack) Color(0xFF1E1E24) else if (isDarkMode) Color(0xFF26252F) else Color(0xFFECE9F1)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
             .clickable { showDialog = true }
             .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2840,10 +3194,18 @@ private fun SettingsFolderSelectorItem(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            Icon(icon, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = textSub, fontSize = 11.sp)
+            ExpressiveIconBadge(
+                imageVector = icon,
+                contentDescription = null,
+                containerColor = AccentOrange.copy(alpha = if (isDarkMode) 0.16f else 0.12f),
+                contentColor = AccentOrange,
+                shape = ExpressiveSquircleShape,
+                size = 40.dp,
+                iconSize = 20.dp
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = textSub, fontSize = 11.5.sp)
             }
         }
 
@@ -2851,13 +3213,13 @@ private fun SettingsFolderSelectorItem(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f))
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                    .clip(ExpressivePillShape)
+                    .background(tonalChipBg)
+                    .padding(horizontal = 11.dp, vertical = 5.dp)
             ) {
                 Text(
                     text = displayFolder,
@@ -2875,54 +3237,98 @@ private fun SettingsFolderSelectorItem(
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            shape = RoundedCornerShape(20.dp),
-            containerColor = if (isPureBlack) Color(0xFF121212) else if (isDarkMode) Color(0xFF1E1E22) else Color.White,
-            title = { Text("Choose Download Location", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = if (isPureBlack) Color(0xFF111114) else if (isDarkMode) Color(0xFF1B1A22) else Color.White,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Folder,
+                        contentDescription = null,
+                        containerColor = AccentOrange.copy(alpha = 0.16f),
+                        contentColor = AccentOrange,
+                        shape = ExpressiveSquircleShape,
+                        size = 40.dp,
+                        iconSize = 20.dp
+                    )
+                    Text(
+                        "Choose Download Location",
+                        color = textPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 19.sp,
+                        letterSpacing = (-0.4).sp
+                    )
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val isPublicDefault = currentFolder == "Music/Mueso" || currentFolder == "Music"
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isPublicDefault) AccentOrange.copy(alpha = 0.12f) else if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
+                            .defaultMinSize(minHeight = 60.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (isPublicDefault) AccentOrange.copy(alpha = if (isDarkMode) 0.18f else 0.12f) else tonalChipBg)
                             .clickable {
                                 onFolderSelect("Music/Mueso")
                                 showDialog = false
                             }
-                            .padding(12.dp),
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.FolderSpecial, contentDescription = null, tint = if (isPublicDefault) AccentOrange else textSub)
-                        Column(modifier = Modifier.weight(1f)) {
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.FolderSpecial,
+                            contentDescription = null,
+                            containerColor = if (isPublicDefault) AccentOrange else tonalChipBg,
+                            contentColor = if (isPublicDefault) settingsOnColor(AccentOrange) else textSub,
+                            shape = ExpressiveCookie9Shape,
+                            size = 38.dp,
+                            iconSize = 19.dp
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Music/Mueso (Recommended)", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Public music directory. Visible to all media players & file managers.", color = textSub, fontSize = 11.sp)
+                            Text("Public music directory. Visible to all media players & file managers.", color = textSub, fontSize = 11.5.sp, lineHeight = 15.sp)
                         }
                     }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
+                            .defaultMinSize(minHeight = 60.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(tonalChipBg)
                             .clickable { folderPickerLauncher.launch(null) }
-                            .padding(12.dp),
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.CreateNewFolder, contentDescription = null, tint = AccentOrange)
-                        Column(modifier = Modifier.weight(1f)) {
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.CreateNewFolder,
+                            contentDescription = null,
+                            containerColor = AccentOrange.copy(alpha = 0.16f),
+                            contentColor = AccentOrange,
+                            shape = ExpressiveClover4Shape,
+                            size = 38.dp,
+                            iconSize = 19.dp
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Choose Custom Directory...", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Pick any folder on internal storage or SD card via system file picker.", color = textSub, fontSize = 11.sp)
+                            Text("Pick any folder on internal storage or SD card via system file picker.", color = textSub, fontSize = 11.5.sp, lineHeight = 15.sp)
                         }
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text("Cancel", color = textSub)
+                TextButton(
+                    onClick = { showDialog = false },
+                    shape = ExpressivePillShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = textSub, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -2937,12 +3343,15 @@ private fun SettingsBatteryItem(
     var isIgnoring by remember {
         mutableStateOf(com.akshay.musicplayer.util.BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
     }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
+    val successColor = if (isDarkMode) Color(0xFF34D399) else Color(0xFF059669)
+    val badgeColor = if (isIgnoring) successColor else AccentOrange
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
             .clickable {
                 com.akshay.musicplayer.util.BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context)
             }
@@ -2955,18 +3364,21 @@ private fun SettingsBatteryItem(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            ExpressiveIconBadge(
                 imageVector = Icons.Default.Bolt,
                 contentDescription = null,
-                tint = if (isIgnoring) Color(0xFF4CAF50) else AccentOrange,
-                modifier = Modifier.size(20.dp)
+                containerColor = badgeColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
+                contentColor = badgeColor,
+                shape = ExpressiveSoftBurstShape,
+                size = 40.dp,
+                iconSize = 20.dp
             )
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Background Playback", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Background Playback", color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = if (isIgnoring) "Unrestricted • Playback stays active when screen is off" else "Optimized • Tap to allow unrestricted playback",
                     color = textSub,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     lineHeight = 15.sp
                 )
             }
@@ -2976,13 +3388,13 @@ private fun SettingsBatteryItem(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (isIgnoring) Color(0xFF4CAF50).copy(alpha = 0.15f) else AccentOrange.copy(alpha = 0.15f))
-                .padding(horizontal = 7.dp, vertical = 3.dp)
+                .clip(ExpressivePillShape)
+                .background(badgeColor.copy(alpha = 0.16f))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Text(
                 text = if (isIgnoring) "UNRESTRICTED" else "OPTIMIZED",
-                color = if (isIgnoring) Color(0xFF4CAF50) else AccentOrange,
+                color = badgeColor,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -3002,13 +3414,15 @@ private fun SettingsPermissionItem(
     accentColor: Color,
     onClick: () -> Unit
 ) {
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
-    val successColor = Color(0xFF4CAF50)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
+    val successColor = if (isDarkMode) Color(0xFF34D399) else Color(0xFF059669)
+    val stateColor = if (isGranted) successColor else accentColor
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -3019,18 +3433,21 @@ private fun SettingsPermissionItem(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
+            ExpressiveIconBadge(
+                imageVector = if (isGranted) Icons.Default.Check else icon,
                 contentDescription = null,
-                tint = if (isGranted) successColor else accentColor,
-                modifier = Modifier.size(20.dp)
+                containerColor = stateColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
+                contentColor = stateColor,
+                shape = settingsBadgeShapeFor(icon),
+                size = 40.dp,
+                iconSize = 20.dp
             )
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = subtitle,
                     color = textSub,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     lineHeight = 15.sp
                 )
             }
@@ -3040,13 +3457,13 @@ private fun SettingsPermissionItem(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (isGranted) successColor.copy(alpha = 0.15f) else accentColor.copy(alpha = 0.15f))
-                .padding(horizontal = 7.dp, vertical = 3.dp)
+                .clip(ExpressivePillShape)
+                .background(stateColor.copy(alpha = if (isGranted) 0.16f else 0.18f))
+                .padding(horizontal = 10.dp, vertical = 5.dp)
         ) {
             Text(
                 text = if (isGranted) grantedLabel else actionLabel,
-                color = if (isGranted) successColor else accentColor,
+                color = stateColor,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -3061,39 +3478,68 @@ fun ConfirmClearBackupDialog(
     isDarkMode: Boolean = true
 ) {
     val isPureBlack = LocalIsPureBlack.current
-    val cardBg = if (isPureBlack) Color(0xFF0D0D0D) else if (isDarkMode) Color(0xFF18181A) else Color(0xFFFFFFFF)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF6E6E73)
+    val cardBg = if (isPureBlack) Color(0xFF111114) else if (isDarkMode) Color(0xFF1B1A22) else Color(0xFFFFFFFF)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.64f) else Color(0xFF636169)
     val errorColor = Color(0xFFFF453A)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Clear Cloud Backup?", color = textPrimary, fontWeight = FontWeight.Bold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ExpressiveIconBadge(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    containerColor = errorColor.copy(alpha = 0.16f),
+                    contentColor = errorColor,
+                    shape = ExpressiveClover4Shape,
+                    size = 40.dp,
+                    iconSize = 20.dp
+                )
+                Text(
+                    "Clear Cloud Backup?",
+                    color = textPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 19.sp,
+                    letterSpacing = (-0.4).sp
+                )
+            }
         },
         text = {
             Text(
                 "This will permanently delete your playlist, settings, and lyrics backup from Google Drive. Your local playlists and device settings will not be affected.\n\nAre you sure you want to proceed?",
                 color = textSub,
-                fontSize = 13.sp,
-                lineHeight = 18.sp
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = errorColor),
-                shape = RoundedCornerShape(12.dp)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = errorColor,
+                    contentColor = Color.White
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                shape = ExpressivePillShape,
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Clear Backup", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Clear Backup", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSub)
+            TextButton(
+                onClick = onDismiss,
+                shape = ExpressivePillShape,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", color = textSub, fontWeight = FontWeight.SemiBold)
             }
         },
         containerColor = cardBg,
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(28.dp)
     )
 }

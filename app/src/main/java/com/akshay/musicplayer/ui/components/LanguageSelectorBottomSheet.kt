@@ -1,25 +1,51 @@
 package com.akshay.musicplayer.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -28,8 +54,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.MusicLanguage
 import com.akshay.musicplayer.domain.models.SupportedLanguages
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie12Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalAccentColor
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 
 @Composable
 fun LanguageBadge(
@@ -40,24 +73,20 @@ fun LanguageBadge(
     fontSize: TextUnit = 12.sp,
     accentColor: Color = LocalAccentColor.current
 ) {
+    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.28f))
+            .clip(ExpressiveSquircleShape)
             .background(
                 if (isSelected) accentColor
                 else accentColor.copy(alpha = 0.16f)
-            )
-            .border(
-                width = 1.dp,
-                color = if (isSelected) accentColor else accentColor.copy(alpha = 0.32f),
-                shape = RoundedCornerShape(size * 0.28f)
             ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = script,
-            color = if (isSelected) Color.White else accentColor,
+            color = if (isSelected) onAccent else accentColor,
             fontSize = fontSize,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1
@@ -76,12 +105,21 @@ fun LanguageSelectorBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isPureBlack = LocalIsPureBlack.current
     val accentColor = LocalAccentColor.current
+    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
 
-    val sheetBg = if (isPureBlack) Color(0xFF000000) else if (isDarkMode) Color(0xFF161618) else Color(0xFFFFFFFF)
-    val cardBg = if (isPureBlack) Color(0xFF0E0E10) else if (isDarkMode) Color(0xFF1F1F23) else Color(0xFFF2F2F7)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF6E6E73)
-    val dividerColor = if (isPureBlack) Color.White.copy(alpha = 0.08f) else if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+    val sheetBg = when {
+        isPureBlack -> Color(0xFF0A0A0D)
+        isDarkMode -> Color(0xFF16161F)
+        else -> Color(0xFFFBFBFF)
+    }
+    val cardBg = when {
+        isPureBlack -> Color(0xFF15151B)
+        isDarkMode -> Color(0xFF21212E)
+        else -> Color(0xFFF0F0F6)
+    }
+    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6A)
+    val closeBtnBg = if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
 
     var searchQuery by remember { mutableStateOf("") }
 
@@ -92,9 +130,9 @@ fun LanguageSelectorBottomSheet(
             val q = searchQuery.trim().lowercase()
             SupportedLanguages.ALL.filter {
                 it.name.lowercase().contains(q) ||
-                it.nativeName.lowercase().contains(q) ||
-                it.sampleArtists.lowercase().contains(q) ||
-                it.nativeScript.lowercase().contains(q)
+                    it.nativeName.lowercase().contains(q) ||
+                    it.sampleArtists.lowercase().contains(q) ||
+                    it.nativeScript.lowercase().contains(q)
             }
         }
     }
@@ -103,10 +141,22 @@ fun LanguageSelectorBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                color = if (isDarkMode) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.25f)
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(ExpressivePillShape)
+                        .background(if (isDarkMode) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.20f))
+                )
+            }
         }
     ) {
         Column(
@@ -119,7 +169,7 @@ fun LanguageSelectorBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
+                    .padding(bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -128,25 +178,21 @@ fun LanguageSelectorBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(accentColor.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Translate,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Translate,
+                        contentDescription = null,
+                        containerColor = accentColor.copy(alpha = 0.18f),
+                        contentColor = accentColor,
+                        shape = ExpressiveCookie9Shape,
+                        size = 44.dp,
+                        iconSize = 22.dp
+                    )
                     Column {
                         Text(
                             text = "Music & Content Language",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.4).sp,
                             color = textPrimary
                         )
                         Text(
@@ -157,23 +203,19 @@ fun LanguageSelectorBottomSheet(
                     }
                 }
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                ExpressiveIconBadge(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close",
+                    containerColor = closeBtnBg,
+                    contentColor = textPrimary,
+                    shape = ExpressiveSquircleShape,
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    onClick = onDismiss
+                )
             }
 
-            // Search Filter Box
+            // Borderless Tonal Search Filter Box
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -199,20 +241,21 @@ fun LanguageSelectorBottomSheet(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear search",
                                 tint = textSub,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = accentColor,
-                    unfocusedBorderColor = dividerColor,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
                     focusedContainerColor = cardBg,
                     unfocusedContainerColor = cardBg,
                     focusedTextColor = textPrimary,
-                    unfocusedTextColor = textPrimary
+                    unfocusedTextColor = textPrimary,
+                    cursorColor = accentColor
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -230,23 +273,24 @@ fun LanguageSelectorBottomSheet(
                 items(filteredLanguages, key = { it.code }) { lang: MusicLanguage ->
                     val isSelected = lang.name.equals(selectedLanguage, ignoreCase = true)
                     val itemBg by animateColorAsState(
-                        targetValue = if (isSelected) accentColor.copy(alpha = 0.14f) else cardBg,
-                        animationSpec = tween(200),
+                        targetValue = if (isSelected) accentColor.copy(alpha = 0.18f) else cardBg,
+                        animationSpec = ExpressiveMotion.effectsSpring(),
                         label = "ItemBg"
                     )
-                    val itemBorder by animateColorAsState(
-                        targetValue = if (isSelected) accentColor.copy(alpha = 0.60f) else Color.Transparent,
-                        animationSpec = tween(200),
-                        label = "ItemBorder"
-                    )
+                    val interaction = remember { MutableInteractionSource() }
+                    val isPressed by interaction.collectIsPressedAsState()
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = itemBg,
-                        border = BorderStroke(1.dp, itemBorder),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .heightIn(min = 60.dp)
+                            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null
+                            ) {
                                 onLanguageSelected(lang.name)
                                 onDismiss()
                             }
@@ -263,10 +307,9 @@ fun LanguageSelectorBottomSheet(
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                // Native Script Badge
                                 LanguageBadge(
                                     script = lang.nativeScript,
-                                    size = 40.dp,
+                                    size = 42.dp,
                                     fontSize = 17.sp,
                                     isSelected = isSelected,
                                     accentColor = accentColor
@@ -280,7 +323,7 @@ fun LanguageSelectorBottomSheet(
                                         Text(
                                             text = lang.name,
                                             fontSize = 15.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
                                             color = textPrimary
                                         )
                                         Text(
@@ -304,26 +347,21 @@ fun LanguageSelectorBottomSheet(
                             }
 
                             if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Selected",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Selected",
+                                    containerColor = accentColor,
+                                    contentColor = onAccent,
+                                    shape = ExpressiveCookie12Shape,
+                                    size = 28.dp,
+                                    iconSize = 16.dp
+                                )
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(20.dp)
-                                        .clip(CircleShape)
-                                        .border(1.5.dp, textSub.copy(alpha = 0.35f), CircleShape)
+                                        .size(22.dp)
+                                        .clip(ExpressiveSquircleShape)
+                                        .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f))
                                 )
                             }
                         }
@@ -338,17 +376,23 @@ fun LanguageSelectorBottomSheet(
                                 .padding(vertical = 32.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                ExpressiveIconBadge(
                                     imageVector = Icons.Default.SearchOff,
                                     contentDescription = null,
-                                    tint = textSub,
-                                    modifier = Modifier.size(36.dp)
+                                    containerColor = accentColor.copy(alpha = 0.14f),
+                                    contentColor = accentColor,
+                                    shape = ExpressiveSoftBurstShape,
+                                    size = 56.dp,
+                                    iconSize = 26.dp
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "No languages matching \"$searchQuery\"",
                                     fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = textSub
                                 )
                             }

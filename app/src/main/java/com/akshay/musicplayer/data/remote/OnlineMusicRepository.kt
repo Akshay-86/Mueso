@@ -183,6 +183,71 @@ class OnlineMusicRepository {
             }
         }
 
+        private val REMIX_REGEX = Regex("(?i)\\bremix\\b")
+        private val DERIVATIVE_KEYWORD_REGEXES: List<Pair<String, Regex>> = listOf(
+            "sped up",
+            "speed up",
+            "slowed",
+            "reverb",
+            "lyric video",
+            "lyrics",
+            "karaoke",
+            "8d",
+            "lo-fi",
+            "lofi",
+            "nightcore",
+            "bass boosted",
+            "piano cover",
+            "guitar cover",
+            "status",
+            "ringtone",
+            "whatsapp"
+        ).map { kw -> kw to Regex("(?i)\\b${Regex.escape(kw)}\\b") }
+
+        fun computeTrackRelevanceScore(title: String, artist: String, query: String): Int {
+            val q = query.trim().lowercase().replace(Regex("\\s+"), " ")
+            if (q.isBlank()) return 0
+            val t = title.trim().lowercase().replace(Regex("\\s+"), " ")
+            val a = artist.trim().lowercase().replace(Regex("\\s+"), " ")
+
+            val baseTitle = t
+                .replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ")
+                .substringBefore("|")
+                .substringBefore(" - ")
+                .substringBefore(" — ")
+                .replace(Regex("\\s+"), " ")
+                .trim(' ', '-', '—', '|', ':', ',', '!', '?')
+
+            val unrequestedSpamCount = DERIVATIVE_KEYWORD_REGEXES.count { (kw, regex) ->
+                !q.contains(kw) && regex.containsMatchIn(t)
+            }
+            val hasSpam = unrequestedSpamCount > 0
+            val hasRemix = REMIX_REGEX.containsMatchIn(t)
+
+            val queryWordBoundary = Regex("(?i)(?:\\b|^)${Regex.escape(q)}(?:\\b|$)")
+            val queryStartBoundary = Regex("(?i)^${Regex.escape(q)}(?:\\b|$)")
+
+            var score = 0
+            when {
+                t == q -> score += 1000
+                !hasSpam && baseTitle == q -> score += 850
+                queryStartBoundary.containsMatchIn(t) -> score += 550
+                t.startsWith(q) -> score += 450
+                queryWordBoundary.containsMatchIn(t) -> score += 250
+                t.contains(q) -> score += 150
+                queryWordBoundary.containsMatchIn(a) || a.contains(q) -> score += 100
+            }
+
+            if (hasRemix && !hasSpam) {
+                score += 80
+            }
+            if (hasSpam) {
+                score -= 500 * unrequestedSpamCount
+            }
+
+            return score
+        }
+
         fun rankTracks(tracks: List<TrackEntity>, query: String): List<TrackEntity> {
             if (tracks.isEmpty() || query.isBlank()) return tracks
             val matchingSongs = mutableListOf<TrackEntity>()
@@ -200,7 +265,14 @@ class OnlineMusicRepository {
                     else -> alikeVideos.add(track)
                 }
             }
-            return matchingSongs + matchingVideos + alikeSongs + alikeVideos
+
+            val rankComparator = compareByDescending<TrackEntity> {
+                computeTrackRelevanceScore(it.title, it.artist, query)
+            }
+            return matchingSongs.sortedWith(rankComparator) +
+                matchingVideos.sortedWith(rankComparator) +
+                alikeSongs.sortedWith(rankComparator) +
+                alikeVideos.sortedWith(rankComparator)
         }
 
         fun findBestTrackMatch(

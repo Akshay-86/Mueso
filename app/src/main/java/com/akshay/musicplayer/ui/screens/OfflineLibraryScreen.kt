@@ -14,9 +14,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,6 +48,8 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -56,6 +58,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.components.EqualizerBarsAnimation
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.data.db.PlaylistEntity
 import com.akshay.musicplayer.ui.state.PlayerUiState
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
@@ -77,7 +87,31 @@ private val AccentGradient: Brush
 
 private val SurfaceDark: Color
     @Composable
-    get() = if (com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current) Color(0xFF0D0D0D) else Color(0xFF1A1A2E)
+    get() = if (com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current) Color(0xFF121216) else Color(0xFF1E1E28)
+
+@Composable
+private fun expressiveOnAccent(accent: Color): Color =
+    if (accent.luminance() > 0.55f) Color(0xFF141418) else Color.White
+
+@Composable
+private fun offlineTonalSurface(isDarkMode: Boolean): Color {
+    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
+    return when {
+        isPureBlack -> Color(0xFF141418)
+        isDarkMode -> Color(0xFF212129)
+        else -> Color(0xFFEEEEF4)
+    }
+}
+
+@Composable
+private fun offlineMenuSurface(isDarkMode: Boolean): Color {
+    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
+    return when {
+        isPureBlack -> Color(0xFF16161B)
+        isDarkMode -> Color(0xFF22222B)
+        else -> Color(0xFFFFFFFF)
+    }
+}
 
 @Composable
 fun OfflineLibraryScreen(
@@ -104,6 +138,9 @@ fun OfflineLibraryScreen(
     val playbackState by viewModel.playbackState.collectAsState()
     val isClassic = playerLayoutStyle == "classic"
     val hasTrackPlaying = playbackState.currentTrackId != 0L
+    val accent = AccentOrange
+    val onAccent = expressiveOnAccent(accent)
+    val tonalSurface = offlineTonalSurface(isDarkMode)
 
     Box(
         modifier = Modifier
@@ -120,45 +157,51 @@ fun OfflineLibraryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 6.dp),
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .clip(ExpressivePillShape)
+                        .background(tonalSurface)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf("Playlists" to 0, "All Songs" to 1).forEach { (title, index) ->
                         val isSelected = selectedTab == index
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isPressed by interactionSource.collectIsPressedAsState()
                         val bgColor by animateColorAsState(
-                            if (isSelected) AccentOrange else Color.Transparent,
-                            animationSpec = tween(250),
+                            if (isSelected) accent else Color.Transparent,
+                            animationSpec = ExpressiveMotion.effectsSpring(),
                             label = "tabBg"
                         )
                         val textColor by animateColorAsState(
-                            if (isSelected) Color.White else (if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)),
-                            animationSpec = tween(250),
+                            if (isSelected) onAccent else (if (isDarkMode) Color.White.copy(alpha = 0.65f) else Color(0xFF55555C)),
+                            animationSpec = ExpressiveMotion.effectsSpring(),
                             label = "tabText"
                         )
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
+                                .expressivePressScale(pressed = isPressed)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(ExpressivePillShape)
                                 .background(bgColor)
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
+                                    interactionSource = interactionSource,
                                     indication = null
                                 ) { viewModel.setOfflineLibraryTab(index) }
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                                .padding(horizontal = 22.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = title,
                                 color = textColor,
-                                fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                fontSize = 13.5.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp
                             )
                         }
                     }
@@ -175,25 +218,25 @@ fun OfflineLibraryScreen(
                 transitionSpec = {
                     if (targetState > initialState) {
                         (slideInHorizontally(
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            animationSpec = ExpressiveMotion.spatialSpring(),
                             initialOffsetX = { it }
-                        ) + fadeIn(tween(200)))
+                        ) + fadeIn(ExpressiveMotion.effectsSpring()))
                             .togetherWith(
                                 slideOutHorizontally(
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                    animationSpec = ExpressiveMotion.spatialSpring(),
                                     targetOffsetX = { -it / 3 }
-                                ) + fadeOut(tween(150))
+                                ) + fadeOut(ExpressiveMotion.effectsSpring())
                             )
                     } else {
                         (slideInHorizontally(
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            animationSpec = ExpressiveMotion.spatialSpring(),
                             initialOffsetX = { -it }
-                        ) + fadeIn(tween(200)))
+                        ) + fadeIn(ExpressiveMotion.effectsSpring()))
                             .togetherWith(
                                 slideOutHorizontally(
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                    animationSpec = ExpressiveMotion.spatialSpring(),
                                     targetOffsetX = { it / 3 }
-                                ) + fadeOut(tween(150))
+                                ) + fadeOut(ExpressiveMotion.effectsSpring())
                             )
                     }
                 },
@@ -320,35 +363,38 @@ private fun AllSongsTab(
 
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
+                val accent = AccentOrange
+                val onAccent = expressiveOnAccent(accent)
+                val tonalSurface = offlineTonalSurface(isDarkMode)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                        .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "${tracks.size} tracks",
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold,
+                        style = TextStyle(fontFeatureSettings = "tnum")
                     )
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = onRefresh,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = "Refresh Offline Library",
-                                tint = AccentOrange,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh Offline Library",
+                            containerColor = tonalSurface,
+                            contentColor = accent,
+                            shape = ExpressiveCookie9Shape,
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            onClick = onRefresh
+                        )
                         SortChip(
                             currentSort = sortOption,
                             isDarkMode = isDarkMode,
@@ -370,43 +416,51 @@ private fun AllSongsTab(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(AccentOrange.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.MusicNote,
+                                Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(116.dp)
+                                            .clip(ExpressiveSoftBurstShape)
+                                            .background(accent.copy(alpha = 0.12f))
+                                    )
+                                    ExpressiveIconBadge(
+                                        imageVector = Icons.Default.MusicNote,
                                         contentDescription = null,
-                                        tint = AccentOrange,
-                                        modifier = Modifier.size(36.dp)
+                                        containerColor = accent.copy(alpha = 0.2f),
+                                        contentColor = accent,
+                                        shape = ExpressiveCookie9Shape,
+                                        size = 72.dp,
+                                        iconSize = 34.dp
                                     )
                                 }
                                 Text(
                                     text = "Audio Permission Required",
                                     color = MaterialTheme.colorScheme.onBackground,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp
                                 )
                                 Text(
                                     text = "Mueso needs audio access permission to discover and play your local MP3s and downloaded music.",
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
+                                    fontSize = 13.5.sp,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                                 Button(
                                     onClick = {
                                         audioPermissionLauncher.launch(PermissionHelper.getAudioPermission())
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accent,
+                                        contentColor = onAccent
+                                    ),
+                                    shape = ExpressivePillShape,
                                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                                 ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Grant Music Permission", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Grant Music Permission", fontWeight = FontWeight.ExtraBold)
                                 }
                             }
                         } else {
@@ -414,41 +468,49 @@ private fun AllSongsTab(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(AccentOrange.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.MusicNote,
+                                Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(116.dp)
+                                            .clip(ExpressiveSoftBurstShape)
+                                            .background(accent.copy(alpha = 0.12f))
+                                    )
+                                    ExpressiveIconBadge(
+                                        imageVector = Icons.Default.MusicNote,
                                         contentDescription = null,
-                                        tint = AccentOrange,
-                                        modifier = Modifier.size(36.dp)
+                                        containerColor = accent.copy(alpha = 0.2f),
+                                        contentColor = accent,
+                                        shape = ExpressiveCookie9Shape,
+                                        size = 72.dp,
+                                        iconSize = 34.dp
                                     )
                                 }
                                 Text(
                                     text = "No Offline Songs Found",
                                     color = MaterialTheme.colorScheme.onBackground,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp
                                 )
                                 Text(
                                     text = "Downloaded songs and local MP3s will appear here. Tap below after downloading.",
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
+                                    fontSize = 13.5.sp,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                                 Button(
                                     onClick = onRefresh,
-                                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                                    shape = RoundedCornerShape(24.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accent,
+                                        contentColor = onAccent
+                                    ),
+                                    shape = ExpressivePillShape,
                                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Rescan & Refresh Library", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Rescan & Refresh Library", fontWeight = FontWeight.ExtraBold)
                                 }
                             }
                         }
@@ -486,6 +548,8 @@ private fun AllSongsTab(
             }
         }
         is PlayerUiState.Empty, is PlayerUiState.Error -> {
+            val accent = AccentOrange
+            val onAccent = expressiveOnAccent(accent)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -497,41 +561,49 @@ private fun AllSongsTab(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(AccentOrange.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.MusicNote,
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(116.dp)
+                                .clip(ExpressiveSoftBurstShape)
+                                .background(accent.copy(alpha = 0.12f))
+                        )
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.MusicNote,
                             contentDescription = null,
-                            tint = AccentOrange,
-                            modifier = Modifier.size(36.dp)
+                            containerColor = accent.copy(alpha = 0.2f),
+                            contentColor = accent,
+                            shape = ExpressiveCookie9Shape,
+                            size = 72.dp,
+                            iconSize = 34.dp
                         )
                     }
                     Text(
                         text = "No Offline Songs Found",
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp
                     )
                     Text(
                         text = "Downloaded songs and local MP3s will appear here.\nTap below to scan your device.",
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
+                        fontSize = 13.5.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Button(
                         onClick = onRefresh,
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent,
+                            contentColor = onAccent
+                        ),
+                        shape = ExpressivePillShape,
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Rescan & Refresh Library", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Rescan & Refresh Library", fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -548,22 +620,21 @@ private fun SortChip(
     onSortChange: (SortOption) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val menuCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
-    val chipBg = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-    val textTint = if (isDarkMode) Color.White.copy(alpha = 0.7f) else Color(0xFF3A3A3C)
-    val menuBg = if (isPureBlack) Color(0xFF141414) else if (isDarkMode) Color(0xFF1E1E22) else Color(0xFFFFFFFF)
-    val menuBorderColor = if (isPureBlack) Color.White.copy(alpha = 0.14f) else if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+    val chipBg = offlineTonalSurface(isDarkMode)
+    val textTint = if (isDarkMode) Color.White.copy(alpha = 0.85f) else Color(0xFF2C2C32)
+    val menuBg = offlineMenuSurface(isDarkMode)
     val itemTextColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.70f) else Color(0xFF6E6E73)
+    val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.72f) else Color(0xFF5E5E66)
+    val accent = AccentOrange
 
     Box {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(ExpressivePillShape)
                 .background(chipBg)
                 .clickable { expanded = true }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -574,8 +645,8 @@ private fun SortChip(
                     SortOption.ARTIST -> Icons.Default.Person
                 },
                 contentDescription = null,
-                tint = textTint,
-                modifier = Modifier.size(16.dp)
+                tint = accent,
+                modifier = Modifier.size(17.dp)
             )
             Text(
                 text = when (currentSort) {
@@ -585,119 +656,62 @@ private fun SortChip(
                     SortOption.ARTIST -> "Artist"
                 },
                 color = textTint,
-                fontSize = 13.sp
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
             )
         }
 
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            offset = DpOffset(0.dp, 4.dp),
-            modifier = Modifier.border(1.dp, menuBorderColor, RoundedCornerShape(menuCorner)),
-            shape = RoundedCornerShape(menuCorner),
+            offset = DpOffset(0.dp, 6.dp),
+            shape = RoundedCornerShape(22.dp),
             containerColor = menuBg,
-            shadowElevation = 10.dp
+            shadowElevation = 12.dp
         ) {
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Schedule,
-                            null,
-                            tint = if (currentSort == SortOption.DATE_ADDED) AccentOrange else itemIconTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text("Recently Added", color = itemTextColor)
+            listOf(
+                Triple(SortOption.DATE_ADDED, "Recently Added", Icons.Default.Schedule),
+                Triple(SortOption.A_Z, "Title (A–Z)", Icons.Default.SortByAlpha),
+                Triple(SortOption.Z_A, "Title (Z–A)", Icons.Default.SortByAlpha),
+                Triple(SortOption.ARTIST, "Artist", Icons.Default.Person)
+            ).forEach { (option, label, icon) ->
+                val isSelected = currentSort == option
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                icon,
+                                null,
+                                tint = if (isSelected) accent else itemIconTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                label,
+                                color = if (isSelected) accent else itemTextColor,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    },
+                    onClick = { onSortChange(option); expanded = false },
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isSelected) accent.copy(alpha = 0.14f) else Color.Transparent),
+                    trailingIcon = {
+                        if (isSelected) {
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(accent)
+                            )
+                        }
                     }
-                },
-                onClick = { onSortChange(SortOption.DATE_ADDED); expanded = false },
-                modifier = Modifier.padding(horizontal = 4.dp),
-                trailingIcon = {
-                    if (currentSort == SortOption.DATE_ADDED) {
-                        Box(
-                            Modifier.size(8.dp).clip(CircleShape).background(AccentOrange)
-                        )
-                    }
-                }
-            )
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.SortByAlpha,
-                            null,
-                            tint = if (currentSort == SortOption.A_Z) AccentOrange else itemIconTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text("Title (A–Z)", color = itemTextColor)
-                    }
-                },
-                onClick = { onSortChange(SortOption.A_Z); expanded = false },
-                modifier = Modifier.padding(horizontal = 4.dp),
-                trailingIcon = {
-                    if (currentSort == SortOption.A_Z) {
-                        Box(
-                            Modifier.size(8.dp).clip(CircleShape).background(AccentOrange)
-                        )
-                    }
-                }
-            )
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.SortByAlpha,
-                            null,
-                            tint = if (currentSort == SortOption.Z_A) AccentOrange else itemIconTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text("Title (Z–A)", color = itemTextColor)
-                    }
-                },
-                onClick = { onSortChange(SortOption.Z_A); expanded = false },
-                modifier = Modifier.padding(horizontal = 4.dp),
-                trailingIcon = {
-                    if (currentSort == SortOption.Z_A) {
-                        Box(
-                            Modifier.size(8.dp).clip(CircleShape).background(AccentOrange)
-                        )
-                    }
-                }
-            )
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Person,
-                            null,
-                            tint = if (currentSort == SortOption.ARTIST) AccentOrange else itemIconTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text("Artist", color = itemTextColor)
-                    }
-                },
-                onClick = { onSortChange(SortOption.ARTIST); expanded = false },
-                modifier = Modifier.padding(horizontal = 4.dp),
-                trailingIcon = {
-                    if (currentSort == SortOption.ARTIST) {
-                        Box(
-                            Modifier.size(8.dp).clip(CircleShape).background(AccentOrange)
-                        )
-                    }
-                }
-            )
+                )
+            }
         }
     }
 }
@@ -718,18 +732,19 @@ fun TrackListItem(
     val minutes = (track.duration / 1000) / 60
     val seconds = (track.duration / 1000) % 60
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val itemMenuCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
-    val iconTint = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF3A3A3C)
-    val menuBg = if (isPureBlack) Color(0xFF141414) else if (isDarkMode) Color(0xFF1E1E22) else Color(0xFFFFFFFF)
-    val menuBorderColor = if (isPureBlack) Color.White.copy(alpha = 0.14f) else if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+    val iconTint = if (isDarkMode) Color.White.copy(alpha = 0.65f) else Color(0xFF3A3A3C)
+    val menuBg = offlineMenuSurface(isDarkMode)
     val itemTextColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.70f) else Color(0xFF6E6E73)
+    val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.72f) else Color(0xFF5E5E66)
+    val accent = AccentOrange
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isPlaying) accent.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 10.dp),
+            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -747,14 +762,9 @@ fun TrackListItem(
         }
         Box(
             modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (isDarkMode)
-                        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.04f)))
-                    else
-                        Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.03f)))
-                ),
+                .size(48.dp)
+                .clip(ExpressiveSquircleShape)
+                .background(offlineTonalSurface(isDarkMode)),
             contentAlignment = Alignment.Center
         ) {
             // Fallback icon always drawn behind — only visible if art fails
@@ -790,9 +800,9 @@ fun TrackListItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
-                color = if (isPlaying) AccentOrange else MaterialTheme.colorScheme.onBackground,
+                color = if (isPlaying) accent else MaterialTheme.colorScheme.onBackground,
                 fontSize = 15.sp,
-                fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isPlaying) FontWeight.ExtraBold else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -803,7 +813,7 @@ fun TrackListItem(
             ) {
                 Text(
                     text = track.artist,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.62f),
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -811,13 +821,15 @@ fun TrackListItem(
                 )
                 Text(
                     text = "·",
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.42f),
                     fontSize = 13.sp
                 )
                 Text(
                     text = "%d:%02d".format(minutes, seconds),
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                    fontSize = 13.sp
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.50f),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
         }
@@ -826,7 +838,7 @@ fun TrackListItem(
         Box {
             IconButton(
                 onClick = { showMenu = true },
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     Icons.Default.MoreVert,
@@ -840,10 +852,9 @@ fun TrackListItem(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
                 offset = DpOffset((-8).dp, 0.dp),
-                modifier = Modifier.border(1.dp, menuBorderColor, RoundedCornerShape(itemMenuCorner)),
-                shape = RoundedCornerShape(itemMenuCorner),
+                shape = RoundedCornerShape(22.dp),
                 containerColor = menuBg,
-                shadowElevation = 10.dp
+                shadowElevation = 12.dp
             ) {
                 DropdownMenuItem(
                     text = {
@@ -857,14 +868,16 @@ fun TrackListItem(
                                 tint = itemIconTint,
                                 modifier = Modifier.size(20.dp)
                             )
-                            Text("Add to Playlist", color = itemTextColor)
+                            Text("Add to Playlist", color = itemTextColor, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showMenu = false
                         onAddToPlaylist()
                     },
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
 
                 DropdownMenuItem(
@@ -879,14 +892,16 @@ fun TrackListItem(
                                 tint = itemIconTint,
                                 modifier = Modifier.size(20.dp)
                             )
-                            Text("Rename Song", color = itemTextColor)
+                            Text("Rename Song", color = itemTextColor, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showMenu = false
                         onRename()
                     },
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
 
                 DropdownMenuItem(
@@ -901,14 +916,16 @@ fun TrackListItem(
                                 tint = Color(0xFFEF5350),
                                 modifier = Modifier.size(20.dp)
                             )
-                            Text("Delete Song", color = Color(0xFFEF5350))
+                            Text("Delete Song", color = Color(0xFFEF5350), fontWeight = FontWeight.SemiBold)
                         }
                     },
                     onClick = {
                         showMenu = false
                         onDelete()
                     },
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
             }
         }
@@ -951,6 +968,9 @@ private fun PlaylistsTab(
         )
     }
 
+    val accent = AccentOrange
+    val onAccent = expressiveOnAccent(accent)
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (playlists.isEmpty()) {
             // Empty state
@@ -961,33 +981,43 @@ private fun PlaylistsTab(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(AccentOrange.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.LibraryMusic,
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(116.dp)
+                            .clip(ExpressiveSoftBurstShape)
+                            .background(accent.copy(alpha = 0.12f))
+                    )
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.LibraryMusic,
                         contentDescription = null,
-                        tint = AccentOrange.copy(alpha = 0.6f),
-                        modifier = Modifier.size(36.dp)
+                        containerColor = accent.copy(alpha = 0.2f),
+                        contentColor = accent,
+                        shape = ExpressiveClover4Shape,
+                        size = 72.dp,
+                        iconSize = 34.dp
                     )
                 }
                 Text(
                     "No playlists yet",
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    fontSize = 16.sp
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp
                 )
                 Button(
                     onClick = { showCreateDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = onAccent
+                    ),
+                    shape = ExpressivePillShape,
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                 ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Create Playlist", fontWeight = FontWeight.SemiBold)
+                    Text("Create Playlist", fontWeight = FontWeight.ExtraBold)
                 }
             }
         } else {
@@ -995,28 +1025,33 @@ private fun PlaylistsTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                        .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "${playlists.size} playlists",
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                        fontSize = 14.sp
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        style = TextStyle(fontFeatureSettings = "tnum")
                     )
-                    IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = "New Playlist",
-                            tint = AccentOrange
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "New Playlist",
+                        containerColor = accent,
+                        contentColor = onAccent,
+                        shape = ExpressiveCookie9Shape,
+                        size = 42.dp,
+                        iconSize = 22.dp,
+                        onClick = { showCreateDialog = true }
+                    )
                 }
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = bottomPadding),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(items = playlists, key = { it.id }) { playlist ->
                         PlaylistItem(
@@ -1042,75 +1077,70 @@ private fun PlaylistItem(
     onDelete: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val menuCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
-    val itemBg = if (isDarkMode) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.04f)
+    val itemBg = offlineTonalSurface(isDarkMode)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.35f) else Color(0xFF6E6E73)
-    val iconTint = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF3A3A3C)
-    val menuBg = if (isPureBlack) Color(0xFF141414) else if (isDarkMode) Color(0xFF1E1E22) else Color(0xFFFFFFFF)
-    val menuBorderColor = if (isPureBlack) Color.White.copy(alpha = 0.14f) else if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
-    val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.70f) else Color(0xFF6E6E73)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.55f) else Color(0xFF66666E)
+    val iconTint = if (isDarkMode) Color.White.copy(alpha = 0.65f) else Color(0xFF3A3A3C)
+    val menuBg = offlineMenuSurface(isDarkMode)
+    val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.72f) else Color(0xFF5E5E66)
+    val accent = AccentOrange
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(itemBg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(AccentOrange.copy(alpha = 0.2f), Color(0xFFDD2476).copy(alpha = 0.15f))
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.QueueMusic,
-                contentDescription = null,
-                tint = AccentOrange.copy(alpha = 0.8f),
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        ExpressiveIconBadge(
+            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+            contentDescription = null,
+            containerColor = accent.copy(alpha = 0.18f),
+            contentColor = accent,
+            shape = ExpressiveClover4Shape,
+            size = 50.dp,
+            iconSize = 24.dp
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = playlist.name,
                 color = textPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.2).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "Playlist",
                 color = textSecondary,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
             )
         }
-        
+
         Box {
-            IconButton(onClick = { showMenu = true }) {
+            IconButton(
+                onClick = { showMenu = true },
+                modifier = Modifier.size(48.dp)
+            ) {
                 Icon(
                     Icons.Default.MoreVert,
                     contentDescription = "Options",
                     tint = iconTint
                 )
             }
-            
+
             DropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
-                modifier = Modifier.border(1.dp, menuBorderColor, RoundedCornerShape(menuCorner)),
-                shape = RoundedCornerShape(menuCorner),
+                shape = RoundedCornerShape(22.dp),
                 containerColor = menuBg,
-                shadowElevation = 10.dp
+                shadowElevation = 12.dp
             ) {
                 DropdownMenuItem(
                     text = {
@@ -1124,14 +1154,16 @@ private fun PlaylistItem(
                                 tint = itemIconTint,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("Rename", color = textPrimary)
+                            Text("Rename", color = textPrimary, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showMenu = false
                         onRename()
                     },
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
                 DropdownMenuItem(
                     text = {
@@ -1145,14 +1177,16 @@ private fun PlaylistItem(
                                 tint = Color(0xFFEF5350),
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("Delete", color = Color(0xFFEF5350))
+                            Text("Delete", color = Color(0xFFEF5350), fontWeight = FontWeight.SemiBold)
                         }
                     },
                     onClick = {
                         showMenu = false
                         onDelete()
                     },
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
             }
         }
@@ -1167,20 +1201,24 @@ private fun RenamePlaylistDialog(
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
-    val dialogBg = if (isDarkMode) SurfaceDark else Color(0xFFFFFFFF)
+    val dialogBg = offlineMenuSurface(isDarkMode)
+    val fieldBg = offlineTonalSurface(isDarkMode)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
     val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF6E6E73)
+    val accent = AccentOrange
+    val onAccent = expressiveOnAccent(accent)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         containerColor = dialogBg,
         title = {
             Text(
                 "Rename Playlist",
                 color = textPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 21.sp,
+                letterSpacing = (-0.4).sp
             )
         },
         text = {
@@ -1188,29 +1226,44 @@ private fun RenamePlaylistDialog(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Playlist name", color = textSecondary.copy(alpha = 0.5f)) },
+                placeholder = { Text("Playlist name", color = textSecondary.copy(alpha = 0.65f)) },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentOrange,
-                    unfocusedBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.15f),
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = fieldBg,
+                    unfocusedContainerColor = fieldBg,
                     focusedTextColor = textPrimary,
                     unfocusedTextColor = textPrimary,
-                    cursorColor = AccentOrange
+                    cursorColor = accent
                 )
             )
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     if (name.isNotBlank()) onConfirm(name.trim())
-                }
+                },
+                enabled = name.isNotBlank(),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = onAccent,
+                    disabledContainerColor = fieldBg
+                ),
+                shape = ExpressivePillShape
             ) {
-                Text("Rename", color = AccentOrange, fontWeight = FontWeight.Bold)
+                Text("Rename", fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSecondary)
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                shape = ExpressivePillShape
+            ) {
+                Text("Cancel", color = textSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1225,20 +1278,24 @@ fun CreatePlaylistDialog(
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    val dialogBg = if (isDarkMode) SurfaceDark else Color(0xFFFFFFFF)
+    val dialogBg = offlineMenuSurface(isDarkMode)
+    val fieldBg = offlineTonalSurface(isDarkMode)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.58f) else Color(0xFF6E6E73)
+    val accent = AccentOrange
+    val onAccent = expressiveOnAccent(accent)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         containerColor = dialogBg,
         title = {
             Text(
                 "New Playlist",
                 color = textPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 21.sp,
+                letterSpacing = (-0.4).sp
             )
         },
         text = {
@@ -1247,12 +1304,14 @@ fun CreatePlaylistDialog(
                 onValueChange = { name = it },
                 label = { Text("Playlist name") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentOrange,
-                    unfocusedBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.15f),
-                    cursorColor = AccentOrange,
-                    focusedLabelColor = AccentOrange,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = fieldBg,
+                    unfocusedContainerColor = fieldBg,
+                    cursorColor = accent,
+                    focusedLabelColor = accent,
                     unfocusedLabelColor = textSecondary,
                     focusedTextColor = textPrimary,
                     unfocusedTextColor = textPrimary
@@ -1264,18 +1323,24 @@ fun CreatePlaylistDialog(
             Button(
                 onClick = { if (name.isNotBlank()) onConfirm(name) },
                 enabled = name.isNotBlank(),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentOrange,
-                    disabledContainerColor = if (isDarkMode) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.08f)
+                    containerColor = accent,
+                    contentColor = onAccent,
+                    disabledContainerColor = fieldBg
                 ),
-                shape = RoundedCornerShape(12.dp)
+                shape = ExpressivePillShape
             ) {
-                Text("Create", fontWeight = FontWeight.SemiBold, color = Color.White)
+                Text("Create", fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSecondary)
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                shape = ExpressivePillShape
+            ) {
+                Text("Cancel", color = textSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1297,10 +1362,12 @@ fun AddToPlaylistDialog(
     val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
 
-    val sheetBg = if (isDarkMode) Color(0xFF1A1A2E) else Color(0xFFFFFFFF)
+    val sheetBg = offlineMenuSurface(isDarkMode)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
-    val cardBg = if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.58f) else Color(0xFF6E6E73)
+    val cardBg = offlineTonalSurface(isDarkMode)
+    val accent = AccentOrange
+    val onAccent = expressiveOnAccent(accent)
 
     if (showCreateDialog) {
         CreatePlaylistDialog(
@@ -1324,7 +1391,7 @@ fun AddToPlaylistDialog(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1335,23 +1402,24 @@ fun AddToPlaylistDialog(
                     modifier = Modifier
                         .width(40.dp)
                         .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(ExpressivePillShape)
                         .background(if (isDarkMode) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.2f))
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = "Add to Playlist",
                     color = textPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp
                 )
                 if (trackToAdd != null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = trackToAdd.title,
-                        color = AccentOrange,
+                        color = accent,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -1371,33 +1439,33 @@ fun AddToPlaylistDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AccentOrange.copy(alpha = 0.15f))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(accent.copy(alpha = 0.14f))
                     .clickable { showCreateDialog = true }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(AccentOrange),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
-                }
+                ExpressiveIconBadge(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    containerColor = accent,
+                    contentColor = onAccent,
+                    shape = ExpressiveCookie9Shape,
+                    size = 40.dp,
+                    iconSize = 22.dp
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Create New Playlist",
                         color = textPrimary,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         text = "Specify playlist name",
                         color = textSecondary,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -1422,8 +1490,8 @@ fun AddToPlaylistDialog(
                     text = "Select Playlist",
                     color = textSecondary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
                 )
 
                 LazyColumn(
@@ -1441,7 +1509,7 @@ fun AddToPlaylistDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(cardBg)
                                 .clickable {
                                     onPlaylistSelected(playlist.id)
@@ -1449,19 +1517,19 @@ fun AddToPlaylistDialog(
                                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     onDismiss()
                                 }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(AccentGradient),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = Color.White)
-                            }
+                            ExpressiveIconBadge(
+                                imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                contentDescription = null,
+                                containerColor = accent.copy(alpha = 0.2f),
+                                contentColor = accent,
+                                shape = ExpressiveSquircleShape,
+                                size = 42.dp,
+                                iconSize = 22.dp
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1471,7 +1539,7 @@ fun AddToPlaylistDialog(
                                         text = playlist.name,
                                         color = textPrimary,
                                         fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1480,7 +1548,7 @@ fun AddToPlaylistDialog(
                                             text = "(Already added)",
                                             color = Color(0xFF34C759),
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
@@ -1488,6 +1556,8 @@ fun AddToPlaylistDialog(
                                     text = "${playlistTracks.size} tracks",
                                     color = textSecondary,
                                     fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1524,30 +1594,41 @@ private fun RenameTrackDialog(
     onDismiss: () -> Unit
 ) {
     var nameInput by remember { mutableStateOf(track.title) }
-    val dialogBg = if (isDarkMode) SurfaceDark else Color(0xFFFFFFFF)
+    val dialogBg = offlineMenuSurface(isDarkMode)
+    val fieldBg = offlineTonalSurface(isDarkMode)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.58f) else Color(0xFF6E6E73)
+    val accent = AccentOrange
+    val onAccent = expressiveOnAccent(accent)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         containerColor = dialogBg,
         title = {
-            Text("Rename Song", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(
+                "Rename Song",
+                color = textPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 21.sp,
+                letterSpacing = (-0.4).sp
+            )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Enter a new title for this song:", color = textSecondary, fontSize = 13.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Enter a new title for this song:", color = textSecondary, fontSize = 13.5.sp)
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentOrange,
-                        unfocusedBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.15f),
-                        cursorColor = AccentOrange,
-                        focusedLabelColor = AccentOrange,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = fieldBg,
+                        unfocusedContainerColor = fieldBg,
+                        cursorColor = accent,
+                        focusedLabelColor = accent,
                         unfocusedLabelColor = textSecondary,
                         focusedTextColor = textPrimary,
                         unfocusedTextColor = textPrimary
@@ -1561,15 +1642,25 @@ private fun RenameTrackDialog(
                 onClick = {
                     if (nameInput.isNotBlank()) onConfirm(nameInput.trim())
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                shape = RoundedCornerShape(12.dp)
+                enabled = nameInput.isNotBlank(),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = onAccent,
+                    disabledContainerColor = fieldBg
+                ),
+                shape = ExpressivePillShape
             ) {
-                Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Save", fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSecondary)
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                shape = ExpressivePillShape
+            ) {
+                Text("Cancel", color = textSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1582,16 +1673,22 @@ private fun DeleteTrackConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val dialogBg = if (isDarkMode) SurfaceDark else Color(0xFFFFFFFF)
+    val dialogBg = offlineMenuSurface(isDarkMode)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF6E6E73)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         containerColor = dialogBg,
         title = {
-            Text("Delete Song?", color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(
+                "Delete Song?",
+                color = textPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 21.sp,
+                letterSpacing = (-0.4).sp
+            )
         },
         text = {
             Text(
@@ -1603,15 +1700,20 @@ private fun DeleteTrackConfirmationDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF5350)),
-                shape = RoundedCornerShape(12.dp)
+                shape = ExpressivePillShape
             ) {
-                Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Delete", color = Color.White, fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSecondary)
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                shape = ExpressivePillShape
+            ) {
+                Text("Cancel", color = textSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     )

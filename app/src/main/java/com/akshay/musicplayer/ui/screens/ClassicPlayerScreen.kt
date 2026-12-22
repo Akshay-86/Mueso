@@ -19,7 +19,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -28,6 +27,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,12 +38,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -69,8 +70,6 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -86,27 +85,32 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.components.AddToPlaylistBottomSheet
 import com.akshay.musicplayer.ui.components.AudioQualityCapsule
 import com.akshay.musicplayer.ui.components.ClassicFullScreenLyricsView
 import com.akshay.musicplayer.ui.components.EqualizerBottomSheet
-import com.akshay.musicplayer.ui.components.LyricsView
 import com.akshay.musicplayer.ui.components.QueueBottomSheet
 import com.akshay.musicplayer.ui.components.SleepTimerBottomSheet
 import com.akshay.musicplayer.ui.components.SleepTimerMode
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
 import com.akshay.musicplayer.ui.components.TrackMenuBottomSheet
-import com.akshay.musicplayer.ui.state.PlaybackState
+import com.akshay.musicplayer.ui.components.WavyProgressBar
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalAccentColor
 import com.akshay.musicplayer.ui.theme.LocalAccentGradient
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,9 +133,28 @@ fun ClassicPlayerScreen(
     val accentGradient = LocalAccentGradient.current
     val isDarkMode by viewModel.isDarkMode.collectAsState()
     val isPureBlack = LocalIsPureBlack.current
-    val bgColor = if (isPureBlack) Color(0xFF000000) else if (isDarkMode) Color(0xFF101018) else Color(0xFFF7F7FA)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF111115)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF707078)
+    val bgColor = if (isPureBlack) Color(0xFF000000) else if (isDarkMode) Color(0xFF0E0E15) else Color(0xFFF5F4FA)
+    val tonalSurface = when {
+        isPureBlack -> Color(0xFF14141A)
+        isDarkMode -> Color(0xFF1B1B25)
+        else -> Color(0xFFFFFFFF)
+    }
+    val tonalDeck = when {
+        isPureBlack -> Color(0xFF16161D)
+        isDarkMode -> Color(0xFF1E1E29)
+        else -> Color(0xFFECEAF5)
+    }
+    val tonalControl = when {
+        isPureBlack -> Color(0xFF21212B)
+        isDarkMode -> Color.White.copy(alpha = 0.10f)
+        else -> Color(0xFFE0DDED)
+    }
+    val progressTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)
+    val textPrimary = if (isDarkMode) Color.White else Color(0xFF121218)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.68f) else Color(0xFF555565)
+    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val activeTonalBg = accent.copy(alpha = if (isDarkMode) 0.22f else 0.16f)
+    val activeTonalInk = if (!isDarkMode && accent.luminance() > 0.6f) Color(0xFF121218) else accent
 
     val playbackState by viewModel.playbackState.collectAsState()
     val activeAudioFormat by viewModel.activeAudioFormat.collectAsState()
@@ -228,12 +251,27 @@ fun ClassicPlayerScreen(
                 onClick = { /* Intercept and consume unhandled taps so they never leak through */ }
             )
     ) {
+        // Subtle ambient top wash tied to album accent (keeps AMOLED black at bottom)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(340.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(
+                            accent.copy(alpha = if (isPureBlack) 0.13f else if (isDarkMode) 0.16f else 0.10f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp)
         ) {
             // ─── 1. Top Navigation Bar ───
             Row(
@@ -245,25 +283,21 @@ fun ClassicPlayerScreen(
             ) {
                 val collapseInteraction = remember { MutableInteractionSource() }
                 val isCollapsePressed by collapseInteraction.collectIsPressedAsState()
-                val collapseScale by animateFloatAsState(
-                    targetValue = if (isCollapsePressed) 0.85f else 1f,
-                    animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-                    label = "CollapseScale"
-                )
 
                 IconButton(
                     onClick = onCollapseClick,
                     interactionSource = collapseInteraction,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = collapseScale
-                        scaleY = collapseScale
-                    }
+                    modifier = Modifier
+                        .size(48.dp)
+                        .expressivePressScale(isCollapsePressed, pressedScale = 0.88f)
+                        .clip(ExpressiveSquircleShape)
+                        .background(tonalControl)
                 ) {
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "Collapse",
                         tint = textPrimary,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                 }
 
@@ -271,20 +305,20 @@ fun ClassicPlayerScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .padding(horizontal = 8.dp)
+                        .padding(horizontal = 10.dp)
                 ) {
                     Text(
                         text = "NOW PLAYING",
                         color = textSecondary,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp
+                        letterSpacing = 1.4.sp
                     )
                     Text(
                         text = track.album.ifBlank { "Mueso Master" },
                         color = textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -292,46 +326,49 @@ fun ClassicPlayerScreen(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     val eqTint by animateColorAsState(
-                        targetValue = if (isEqActive) accent else textSecondary,
-                        animationSpec = tween(200),
+                        targetValue = if (isEqActive) activeTonalInk else textSecondary,
+                        animationSpec = ExpressiveMotion.effectsSpring(),
                         label = "EqTint"
                     )
+                    val eqBg by animateColorAsState(
+                        targetValue = if (isEqActive) activeTonalBg else tonalControl,
+                        animationSpec = ExpressiveMotion.effectsSpring(),
+                        label = "EqBg"
+                    )
                     val eqScale by animateFloatAsState(
-                        targetValue = if (isEqActive) 1.15f else 1f,
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 380f),
+                        targetValue = if (isEqActive) 1.06f else 1f,
+                        animationSpec = ExpressiveMotion.spatialSpring(),
                         label = "EqScale"
                     )
                     val eqRotation by animateFloatAsState(
-                        targetValue = if (isEqActive) 15f else 0f,
-                        animationSpec = spring(dampingRatio = 0.55f, stiffness = 320f),
+                        targetValue = if (isEqActive) 12f else 0f,
+                        animationSpec = ExpressiveMotion.spatialSpring(),
                         label = "EqRotation"
                     )
                     val eqInteraction = remember { MutableInteractionSource() }
                     val isEqPressed by eqInteraction.collectIsPressedAsState()
-                    val eqPressScale by animateFloatAsState(
-                        targetValue = if (isEqPressed) 0.85f else 1f,
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-                        label = "EqPressScale"
-                    )
 
                     IconButton(
                         onClick = { showEqualizerSheet = true },
                         interactionSource = eqInteraction,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
+                            .expressivePressScale(isEqPressed, pressedScale = 0.88f)
                             .graphicsLayer {
-                                scaleX = eqScale * eqPressScale
-                                scaleY = eqScale * eqPressScale
+                                scaleX = eqScale
+                                scaleY = eqScale
                                 rotationZ = eqRotation
                             }
+                            .clip(if (isEqActive) ExpressiveCookie9Shape else ExpressiveSquircleShape)
+                            .background(eqBg)
                     ) {
                         AnimatedContent(
                             targetState = isEqActive,
                             transitionSpec = {
-                                (scaleIn(initialScale = 0.7f, animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn(tween(140)))
+                                (scaleIn(initialScale = 0.7f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(140)))
                                     .togetherWith(scaleOut(targetScale = 0.7f, animationSpec = tween(120)) + fadeOut(tween(100)))
                             },
                             label = "EqAnim"
@@ -340,33 +377,27 @@ fun ClassicPlayerScreen(
                                 imageVector = Icons.Default.GraphicEq,
                                 contentDescription = if (active) "Equalizer Active" else "Equalizer",
                                 tint = eqTint,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
 
                     val menuInteraction = remember { MutableInteractionSource() }
                     val isMenuPressed by menuInteraction.collectIsPressedAsState()
-                    val menuScale by animateFloatAsState(
-                        targetValue = if (isMenuPressed) 0.85f else 1f,
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-                        label = "MenuPressScale"
-                    )
                     IconButton(
                         onClick = { showTrackMenuSheet = true },
                         interactionSource = menuInteraction,
                         modifier = Modifier
-                            .size(40.dp)
-                            .graphicsLayer {
-                                scaleX = menuScale
-                                scaleY = menuScale
-                            }
+                            .size(48.dp)
+                            .expressivePressScale(isMenuPressed, pressedScale = 0.88f)
+                            .clip(ExpressiveSquircleShape)
+                            .background(tonalControl)
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "Track Menu",
                             tint = textPrimary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -375,7 +406,7 @@ fun ClassicPlayerScreen(
             // ─── Sleep Timer Countdown Badge ───
             AnimatedVisibility(
                 visible = activeSleepMode != null && sleepTimerBadgeText != null,
-                enter = fadeIn(tween(250)) + expandVertically(animationSpec = spring(dampingRatio = 0.75f, stiffness = 400f)),
+                enter = fadeIn(tween(250)) + expandVertically(animationSpec = ExpressiveMotion.spatialSpring()),
                 exit = fadeOut(tween(200)) + shrinkVertically(animationSpec = tween(200)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -387,33 +418,23 @@ fun ClassicPlayerScreen(
                 ) {
                     val sleepBadgeInteraction = remember { MutableInteractionSource() }
                     val isSleepBadgePressed by sleepBadgeInteraction.collectIsPressedAsState()
-                    val sleepBadgeScale by animateFloatAsState(
-                        targetValue = if (isSleepBadgePressed) 0.92f else 1f,
-                        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-                        label = "SleepBadgeScale"
-                    )
 
                     Surface(
                         onClick = { showSleepTimerSheet = true },
                         interactionSource = sleepBadgeInteraction,
-                        shape = RoundedCornerShape(50),
-                        color = if (isDarkMode) accent.copy(alpha = 0.18f) else accent.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = sleepBadgeScale
-                            scaleY = sleepBadgeScale
-                        }
+                        shape = ExpressivePillShape,
+                        color = activeTonalBg,
+                        modifier = Modifier.expressivePressScale(isSleepBadgePressed, pressedScale = 0.93f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AvTimer,
                                 contentDescription = "Active Sleep Timer",
-                                tint = accent,
+                                tint = activeTonalInk,
                                 modifier = Modifier.size(15.dp)
                             )
                             AnimatedContent(
@@ -425,10 +446,10 @@ fun ClassicPlayerScreen(
                             ) { badgeText ->
                                 Text(
                                     text = badgeText,
-                                    color = accent,
+                                    color = activeTonalInk,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.2.sp
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.1.sp
                                 )
                             }
                         }
@@ -436,15 +457,20 @@ fun ClassicPlayerScreen(
                 }
             }
 
-            // ─── 2. Center: Living Breathing Album Artwork Deck ───
+            // ─── 2. Center: Living Breathing Album Artwork Deck with Sculpted M3E Halo ───
             val artScale by animateFloatAsState(
-                targetValue = if (playbackState.isPlaying) 1.0f else 0.91f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = 320f),
+                targetValue = if (playbackState.isPlaying) 1.0f else 0.92f,
+                animationSpec = ExpressiveMotion.spatialSpring(),
                 label = "ArtworkScale"
             )
+            val haloScale by animateFloatAsState(
+                targetValue = if (playbackState.isPlaying) 1.11f else 0.96f,
+                animationSpec = ExpressiveMotion.spatialSpring(),
+                label = "ArtworkHaloScale"
+            )
             val artShadowElevation by animateDpAsState(
-                targetValue = if (playbackState.isPlaying) 24.dp else 10.dp,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = 320f),
+                targetValue = if (playbackState.isPlaying) 20.dp else 8.dp,
+                animationSpec = ExpressiveMotion.spatialSpring(),
                 label = "ArtworkShadow"
             )
 
@@ -452,10 +478,10 @@ fun ClassicPlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val artCorner = 24.dp
+                val artCorner = 28.dp
                 val albumArtUri = remember(track.id, track.artworkUrl, track.albumId, track.filePath) {
                     when {
                         !track.artworkUrl.isNullOrBlank() -> track.artworkUrl
@@ -467,21 +493,34 @@ fun ClassicPlayerScreen(
                     }
                 }
 
-                // Ambient Radial Glow Bloom behind artwork
+                // Sculpted M3 Expressive SoftBurst organic halo behind artwork
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.92f)
+                        .fillMaxWidth(0.84f)
                         .aspectRatio(1f)
                         .graphicsLayer {
-                            scaleX = artScale * 1.08f
-                            scaleY = artScale * 1.08f
-                            alpha = if (playbackState.isPlaying) 0.40f else 0.15f
+                            scaleX = haloScale
+                            scaleY = haloScale
+                            rotationZ = if (playbackState.isPlaying) 8f else 0f
+                            alpha = if (playbackState.isPlaying) 0.16f else 0.08f
                         }
-                        .background(
-                            androidx.compose.ui.graphics.Brush.radialGradient(
-                                colors = listOf(accent.copy(alpha = 0.55f), Color.Transparent)
-                            )
-                        )
+                        .clip(ExpressiveSoftBurstShape)
+                        .background(accent)
+                )
+
+                // Playful secondary Cookie9 accent peeking from top-right
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-10).dp, y = 4.dp)
+                        .graphicsLayer {
+                            alpha = if (playbackState.isPlaying) 0.16f else 0.08f
+                            scaleX = if (playbackState.isPlaying) 1f else 0.85f
+                            scaleY = if (playbackState.isPlaying) 1f else 0.85f
+                        }
+                        .clip(ExpressiveCookie9Shape)
+                        .background(accent)
                 )
 
                 // Main Album Cover
@@ -491,15 +530,20 @@ fun ClassicPlayerScreen(
                     contentScale = ContentScale.Crop,
                     thumbnailQuality = "Highest (1080p Maxres)",
                     modifier = Modifier
-                        .fillMaxWidth(0.90f)
+                        .fillMaxWidth(0.82f)
                         .aspectRatio(1f)
                         .graphicsLayer {
                             scaleX = artScale
                             scaleY = artScale
                         }
-                        .shadow(artShadowElevation, RoundedCornerShape(artCorner), ambientColor = accent.copy(alpha = 0.35f), spotColor = accent.copy(alpha = 0.45f))
+                        .shadow(
+                            elevation = artShadowElevation,
+                            shape = RoundedCornerShape(artCorner),
+                            ambientColor = accent.copy(alpha = 0.28f),
+                            spotColor = accent.copy(alpha = 0.35f)
+                        )
                         .clip(RoundedCornerShape(artCorner))
-                        .background(if (isDarkMode) Color(0xFF1E1E28) else Color.LightGray)
+                        .background(if (isDarkMode) Color(0xFF1E1E28) else Color(0xFFDEDCE8))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -508,584 +552,685 @@ fun ClassicPlayerScreen(
                 )
             }
 
-            // ─── 3. Bottom Controls Container ───
+            // ─── 3. Song Info + Tonal Control Deck + Utility Dock ───
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Song Info Row
+                // Song Info Header Row
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = track.title,
                             color = textPrimary,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
                             maxLines = 1,
                             modifier = Modifier.basicMarquee()
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = track.artist,
-                            color = textSecondary,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    viewModel.openArtistByName(track.artist)
-                                    onCollapseClick()
-                                }
-                                .padding(vertical = 2.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        var isFavorite by remember(track.id) { mutableStateOf(false) }
-                        val favoriteTint by animateColorAsState(
-                            targetValue = if (isFavorite) Color(0xFFE91E63) else textSecondary,
-                            animationSpec = tween(200),
-                            label = "FavoriteTint"
-                        )
-                        val favoriteScale by animateFloatAsState(
-                            targetValue = if (isFavorite) 1.25f else 1f,
-                            animationSpec = spring(dampingRatio = 0.45f, stiffness = 350f),
-                            label = "FavoriteScale"
-                        )
-                        val favoriteRotation by animateFloatAsState(
-                            targetValue = if (isFavorite) -12f else 0f,
-                            animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f),
-                            label = "FavoriteRotation"
-                        )
-                        val favInteraction = remember { MutableInteractionSource() }
-                        val isFavPressed by favInteraction.collectIsPressedAsState()
-                        val favPressScale by animateFloatAsState(
-                            targetValue = if (isFavPressed) 0.85f else 1f,
-                            animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-                            label = "FavPressScale"
-                        )
-
-                        IconButton(
-                            onClick = { isFavorite = !isFavorite },
-                            interactionSource = favInteraction,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .graphicsLayer {
-                                    scaleX = favoriteScale * favPressScale
-                                    scaleY = favoriteScale * favPressScale
-                                    rotationZ = favoriteRotation
-                                }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            AnimatedContent(
-                                targetState = isFavorite,
-                                transitionSpec = {
-                                    (scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = 0.45f, stiffness = 400f)) + fadeIn(tween(150)))
-                                        .togetherWith(scaleOut(targetScale = 0.6f, animationSpec = tween(120)) + fadeOut(tween(100)))
-                                },
-                                label = "FavoriteAnim"
-                            ) { fav ->
-                                Icon(
-                                    imageVector = if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                    contentDescription = if (fav) "Remove from Favorites" else "Add to Favorites",
-                                    tint = favoriteTint,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        AudioQualityCapsule(
-                            audioFormat = activeAudioFormat,
-                            onClick = { showEqualizerSheet = true }
-                        )
-                    }
-                }
-
-                // Seekbar & Timestamps with Tooltip & Remaining Toggle
-                Column {
-                    // Floating Scrub Delta Tooltip when dragging
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isDraggingSlider) {
-                            val scrubPos = dragSliderValue.toLong()
-                            val deltaMs = scrubPos - playbackState.currentPositionMs
-                            val deltaPrefix = if (deltaMs >= 0) "+" else "-"
-                            val deltaFormatted = "$deltaPrefix${formatTime(kotlin.math.abs(deltaMs))}"
-
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = accent,
-                                shadowElevation = 4.dp
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .clip(ExpressivePillShape)
+                                    .background(tonalControl)
+                                    .clickable {
+                                        viewModel.openArtistByName(track.artist)
+                                        onCollapseClick()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
                             ) {
                                 Text(
-                                    text = "${formatTime(scrubPos)} ($deltaFormatted)",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    text = track.artist,
+                                    color = textPrimary.copy(alpha = 0.88f),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-                    }
 
-                    val sliderColors = SliderDefaults.colors(
-                        thumbColor = accent,
-                        activeTrackColor = accent,
-                        inactiveTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)
-                    )
-                    Slider(
-                        value = currentPosMs.toFloat(),
-                        onValueChange = {
-                            isDraggingSlider = true
-                            dragSliderValue = it
-                        },
-                        onValueChangeFinished = {
-                            val target = dragSliderValue.toLong()
-                            pendingSeekPosition = target
-                            isDraggingSlider = false
-                            viewModel.seekTo(target)
-                        },
-                        valueRange = 0f..durationMs.toFloat(),
-                        colors = sliderColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = formatTime(currentPosMs),
-                            color = textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        val remainingMs = (durationMs - currentPosMs).coerceAtLeast(0L)
-                        Text(
-                            text = if (showRemainingTime) "-${formatTime(remainingMs)}" else formatTime(durationMs),
-                            color = textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable { showRemainingTime = !showRemainingTime }
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
-                // Main Playback Controls: Shuffle, Prev, Play/Pause, Next, Repeat
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val shuffleTint by animateColorAsState(if (isShuffleEnabled) accent else textSecondary, tween(200), label = "ShuffleColor")
-                    val shuffleScale by animateFloatAsState(if (isShuffleEnabled) 1.15f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "ShuffleScale")
-                    val shuffleRotation by animateFloatAsState(if (isShuffleEnabled) 180f else 0f, spring(dampingRatio = 0.55f, stiffness = 350f), label = "ShuffleRotation")
-                    val shuffleInteraction = remember { MutableInteractionSource() }
-                    val isShufflePressed by shuffleInteraction.collectIsPressedAsState()
-                    val shufflePressScale by animateFloatAsState(if (isShufflePressed) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "ShufflePressScale")
-
-                    IconButton(
-                        onClick = { viewModel.toggleShuffleMode() },
-                        interactionSource = shuffleInteraction,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .graphicsLayer {
-                                scaleX = shuffleScale * shufflePressScale
-                                scaleY = shuffleScale * shufflePressScale
-                                rotationZ = shuffleRotation
-                            }
-                    ) {
-                        AnimatedContent(
-                            targetState = isShuffleEnabled,
-                            transitionSpec = {
-                                (scaleIn(initialScale = 0.7f, animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn(tween(140)))
-                                    .togetherWith(scaleOut(targetScale = 0.7f, animationSpec = tween(120)) + fadeOut(tween(100)))
-                            },
-                            label = "ShuffleAnim"
-                        ) { enabled ->
-                            Icon(
-                                imageVector = Icons.Default.Shuffle,
-                                contentDescription = if (enabled) "Shuffle On" else "Shuffle Off",
-                                tint = shuffleTint,
-                                modifier = Modifier.size(24.dp)
+                            AudioQualityCapsule(
+                                audioFormat = activeAudioFormat,
+                                onClick = { showEqualizerSheet = true }
                             )
                         }
                     }
 
-                    val prevInteraction = remember { MutableInteractionSource() }
-                    val isPrevPressed by prevInteraction.collectIsPressedAsState()
-                    val prevScale by animateFloatAsState(if (isPrevPressed) 0.85f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "PrevScale")
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    var isFavorite by remember(track.id) { mutableStateOf(false) }
+                    val favoriteTint by animateColorAsState(
+                        targetValue = if (isFavorite) Color.White else textSecondary,
+                        animationSpec = ExpressiveMotion.effectsSpring(),
+                        label = "FavoriteTint"
+                    )
+                    val favoriteBg by animateColorAsState(
+                        targetValue = if (isFavorite) Color(0xFFE91E63) else tonalControl,
+                        animationSpec = ExpressiveMotion.effectsSpring(),
+                        label = "FavoriteBg"
+                    )
+                    val favoriteScale by animateFloatAsState(
+                        targetValue = if (isFavorite) 1.08f else 1f,
+                        animationSpec = ExpressiveMotion.spatialSpring(),
+                        label = "FavoriteScale"
+                    )
+                    val favInteraction = remember { MutableInteractionSource() }
+                    val isFavPressed by favInteraction.collectIsPressedAsState()
 
                     IconButton(
-                        onClick = { viewModel.playPreviousTrack() },
-                        interactionSource = prevInteraction,
+                        onClick = { isFavorite = !isFavorite },
+                        interactionSource = favInteraction,
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
+                            .expressivePressScale(isFavPressed, pressedScale = 0.88f)
                             .graphicsLayer {
-                                scaleX = prevScale
-                                scaleY = prevScale
+                                scaleX = favoriteScale
+                                scaleY = favoriteScale
                             }
+                            .clip(ExpressiveCookie9Shape)
+                            .background(favoriteBg)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.SkipPrevious,
-                            contentDescription = "Previous",
-                            tint = textPrimary,
-                            modifier = Modifier.size(36.dp)
-                        )
+                        AnimatedContent(
+                            targetState = isFavorite,
+                            transitionSpec = {
+                                (scaleIn(initialScale = 0.6f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(150)))
+                                    .togetherWith(scaleOut(targetScale = 0.6f, animationSpec = tween(120)) + fadeOut(tween(100)))
+                            },
+                            label = "FavoriteAnim"
+                        ) { fav ->
+                            Icon(
+                                imageVector = if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (fav) "Remove from Favorites" else "Add to Favorites",
+                                tint = favoriteTint,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
+                }
 
-                    // Large Hero Play/Pause Button (72dp with radial spring feedback)
-                    val heroPlayInteraction = remember { MutableInteractionSource() }
-                    val isHeroPressed by heroPlayInteraction.collectIsPressedAsState()
-                    val heroScale by animateFloatAsState(
-                        targetValue = if (isHeroPressed) 0.90f else 1f,
-                        animationSpec = spring(dampingRatio = 0.45f, stiffness = 400f),
-                        label = "HeroPlayScale"
-                    )
-
-                    Box(
+                // Signature M3 Expressive Borderless Tonal Playback Deck (Progress + Refined Transport)
+                Surface(
+                    shape = RoundedCornerShape(30.dp),
+                    color = tonalDeck,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
                         modifier = Modifier
-                            .size(72.dp)
-                            .graphicsLayer {
-                                scaleX = heroScale
-                                scaleY = heroScale
-                            }
-                            .shadow(12.dp, CircleShape, spotColor = accent.copy(alpha = 0.55f))
-                            .clip(CircleShape)
-                            .background(accentGradient),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IconButton(
-                            onClick = { viewModel.togglePlayPause() },
-                            interactionSource = heroPlayInteraction,
-                            modifier = Modifier.fillMaxSize()
+                        // Compact Scrub Delta Tooltip when dragging
+                        AnimatedVisibility(
+                            visible = isDraggingSlider,
+                            enter = fadeIn(tween(120)) + expandVertically(ExpressiveMotion.spatialSpring()),
+                            exit = fadeOut(tween(100)) + shrinkVertically(tween(100))
                         ) {
-                            if (playbackState.isBuffering && playbackState.isPlaying) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(34.dp),
-                                    color = Color.White,
-                                    strokeWidth = 3.dp
-                                )
-                            } else {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val scrubPos = dragSliderValue.toLong()
+                                val deltaMs = scrubPos - playbackState.currentPositionMs
+                                val deltaPrefix = if (deltaMs >= 0) "+" else "-"
+                                val deltaFormatted = "$deltaPrefix${formatTime(kotlin.math.abs(deltaMs))}"
+
+                                Surface(
+                                    shape = ExpressivePillShape,
+                                    color = accent
+                                ) {
+                                    Text(
+                                        text = "${formatTime(scrubPos)} ($deltaFormatted)",
+                                        color = onAccent,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Explicit height guarantees Canvas never collapses inside Column!
+                        val rawProgress = if (durationMs > 0L) currentPosMs.toFloat() / durationMs.toFloat() else 0f
+                        val normalizedProgress = if (rawProgress.isFinite()) rawProgress.coerceIn(0f, 1f) else 0f
+                        WavyProgressBar(
+                            progress = normalizedProgress,
+                            isPlaying = playbackState.isPlaying,
+                            activeColor = accent,
+                            trackColor = progressTrackColor,
+                            thumbColor = accent,
+                            waveAmplitude = 4.dp,
+                            wavelength = 26.dp,
+                            strokeWidth = 4.dp,
+                            showThumb = true,
+                            interactive = true,
+                            onSeek = { fraction ->
+                                isDraggingSlider = true
+                                dragSliderValue = (fraction.coerceIn(0f, 1f) * durationMs.toFloat())
+                            },
+                            onSeekFinished = {
+                                val target = dragSliderValue.toLong().coerceIn(0L, durationMs)
+                                pendingSeekPosition = target
+                                isDraggingSlider = false
+                                viewModel.seekTo(target)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = formatTime(currentPosMs),
+                                color = textPrimary.copy(alpha = 0.88f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(fontFeatureSettings = "tnum")
+                            )
+                            val remainingMs = (durationMs - currentPosMs).coerceAtLeast(0L)
+                            Text(
+                                text = if (showRemainingTime) "-${formatTime(remainingMs)}" else formatTime(durationMs),
+                                color = textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                modifier = Modifier
+                                    .clip(ExpressivePillShape)
+                                    .clickable { showRemainingTime = !showRemainingTime }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        // Sleek, Sculptural Balanced Transport Row (NOT 3 bulky blocks!)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val shuffleTint by animateColorAsState(if (isShuffleEnabled) activeTonalInk else textSecondary, ExpressiveMotion.effectsSpring(), label = "ShuffleColor")
+                            val shuffleBg by animateColorAsState(if (isShuffleEnabled) activeTonalBg else Color.Transparent, ExpressiveMotion.effectsSpring(), label = "ShuffleBg")
+                            val shuffleRotation by animateFloatAsState(if (isShuffleEnabled) 180f else 0f, ExpressiveMotion.spatialSpring(), label = "ShuffleRotation")
+                            val shuffleInteraction = remember { MutableInteractionSource() }
+                            val isShufflePressed by shuffleInteraction.collectIsPressedAsState()
+
+                            IconButton(
+                                onClick = { viewModel.toggleShuffleMode() },
+                                interactionSource = shuffleInteraction,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .expressivePressScale(isShufflePressed, pressedScale = 0.88f)
+                                    .graphicsLayer { rotationZ = shuffleRotation }
+                                    .clip(ExpressiveSquircleShape)
+                                    .background(shuffleBg)
+                            ) {
                                 AnimatedContent(
-                                    targetState = playbackState.isPlaying,
+                                    targetState = isShuffleEnabled,
                                     transitionSpec = {
-                                        (scaleIn(initialScale = 0.65f, animationSpec = tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(140)))
-                                            .togetherWith(scaleOut(targetScale = 0.65f, animationSpec = tween(140, easing = FastOutSlowInEasing)) + fadeOut(tween(100)))
+                                        (scaleIn(initialScale = 0.7f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(140)))
+                                            .togetherWith(scaleOut(targetScale = 0.7f, animationSpec = tween(120)) + fadeOut(tween(100)))
                                     },
-                                    label = "HeroPlayPauseAnim"
-                                ) { isPlaying ->
+                                    label = "ShuffleAnim"
+                                ) { enabled ->
                                     Icon(
-                                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = if (isPlaying) "Pause" else "Play",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(38.dp)
+                                        imageVector = Icons.Default.Shuffle,
+                                        contentDescription = if (enabled) "Shuffle On" else "Shuffle Off",
+                                        tint = shuffleTint,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
+
+                            val prevInteraction = remember { MutableInteractionSource() }
+                            val isPrevPressed by prevInteraction.collectIsPressedAsState()
+
+                            IconButton(
+                                onClick = { viewModel.playPreviousTrack() },
+                                interactionSource = prevInteraction,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .expressivePressScale(isPrevPressed, pressedScale = 0.88f)
+                                    .clip(ExpressiveSquircleShape)
+                                    .background(tonalControl)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SkipPrevious,
+                                    contentDescription = "Previous",
+                                    tint = textPrimary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+
+                            // Refined Hero Morphing Play/Pause Button (68dp squircle <-> circle)
+                            val heroPlayInteraction = remember { MutableInteractionSource() }
+                            val isHeroPressed by heroPlayInteraction.collectIsPressedAsState()
+                            val heroCorner by animateDpAsState(
+                                targetValue = if (playbackState.isPlaying) 18.dp else 34.dp,
+                                animationSpec = ExpressiveMotion.spatialSpring(),
+                                label = "HeroPlayCorner"
+                            )
+                            val heroShape = RoundedCornerShape(heroCorner)
+
+                            Box(
+                                modifier = Modifier
+                                    .size(68.dp)
+                                    .expressivePressScale(isHeroPressed, pressedScale = 0.90f)
+                                    .shadow(10.dp, heroShape, spotColor = accent.copy(alpha = 0.40f))
+                                    .clip(heroShape)
+                                    .background(accentGradient),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.togglePlayPause() },
+                                    interactionSource = heroPlayInteraction,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    if (playbackState.isBuffering && playbackState.isPlaying) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(28.dp),
+                                            color = onAccent,
+                                            strokeWidth = 3.dp
+                                        )
+                                    } else {
+                                        AnimatedContent(
+                                            targetState = playbackState.isPlaying,
+                                            transitionSpec = {
+                                                (scaleIn(initialScale = 0.65f, animationSpec = tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(140)))
+                                                    .togetherWith(scaleOut(targetScale = 0.65f, animationSpec = tween(140, easing = FastOutSlowInEasing)) + fadeOut(tween(100)))
+                                            },
+                                            label = "HeroPlayPauseAnim"
+                                        ) { isPlaying ->
+                                            Icon(
+                                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                                tint = onAccent,
+                                                modifier = Modifier.size(34.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            val nextInteraction = remember { MutableInteractionSource() }
+                            val isNextPressed by nextInteraction.collectIsPressedAsState()
+
+                            IconButton(
+                                onClick = { viewModel.playNextTrack() },
+                                interactionSource = nextInteraction,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .expressivePressScale(isNextPressed, pressedScale = 0.88f)
+                                    .clip(ExpressiveSquircleShape)
+                                    .background(tonalControl)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SkipNext,
+                                    contentDescription = "Next",
+                                    tint = textPrimary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+
+                            val isRepeatOne = repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE
+                            val isRepeatAll = repeatMode == androidx.media3.common.Player.REPEAT_MODE_ALL
+                            val isRepeatActive = isRepeatOne || isRepeatAll
+                            val repeatTint by animateColorAsState(if (isRepeatActive) activeTonalInk else textSecondary, ExpressiveMotion.effectsSpring(), label = "RepeatColor")
+                            val repeatBg by animateColorAsState(if (isRepeatActive) activeTonalBg else Color.Transparent, ExpressiveMotion.effectsSpring(), label = "RepeatBg")
+                            val repeatRotation by animateFloatAsState(
+                                targetValue = when (repeatMode) {
+                                    androidx.media3.common.Player.REPEAT_MODE_ONE -> 360f
+                                    androidx.media3.common.Player.REPEAT_MODE_ALL -> 180f
+                                    else -> 0f
+                                },
+                                animationSpec = ExpressiveMotion.spatialSpring(),
+                                label = "RepeatRotation"
+                            )
+                            val repeatInteraction = remember { MutableInteractionSource() }
+                            val isRepeatPressed by repeatInteraction.collectIsPressedAsState()
+
+                            IconButton(
+                                onClick = { viewModel.cycleRepeatMode(context) },
+                                interactionSource = repeatInteraction,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .expressivePressScale(isRepeatPressed, pressedScale = 0.88f)
+                                    .graphicsLayer { rotationZ = repeatRotation }
+                                    .clip(ExpressiveSquircleShape)
+                                    .background(repeatBg)
+                            ) {
+                                AnimatedContent(
+                                    targetState = repeatMode,
+                                    transitionSpec = {
+                                        (scaleIn(initialScale = 0.65f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(140)))
+                                            .togetherWith(scaleOut(targetScale = 0.65f, animationSpec = tween(120)) + fadeOut(tween(100)))
+                                    },
+                                    label = "RepeatModeAnim"
+                                ) { mode ->
+                                    Icon(
+                                        imageVector = if (mode == androidx.media3.common.Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                                        contentDescription = when (mode) {
+                                            androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat One"
+                                            androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat All"
+                                            else -> "Repeat Off"
+                                        },
+                                        tint = repeatTint,
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
                             }
                         }
                     }
-
-                    val nextInteraction = remember { MutableInteractionSource() }
-                    val isNextPressed by nextInteraction.collectIsPressedAsState()
-                    val nextScale by animateFloatAsState(if (isNextPressed) 0.85f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "NextScale")
-
-                    IconButton(
-                        onClick = { viewModel.playNextTrack() },
-                        interactionSource = nextInteraction,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .graphicsLayer {
-                                scaleX = nextScale
-                                scaleY = nextScale
-                            }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SkipNext,
-                            contentDescription = "Next",
-                            tint = textPrimary,
-                            modifier = Modifier.size(36.dp)
-                        )
-                    }
-
-                    val isRepeatOne = repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE
-                    val isRepeatAll = repeatMode == androidx.media3.common.Player.REPEAT_MODE_ALL
-                    val isRepeatActive = isRepeatOne || isRepeatAll
-                    val repeatTint by animateColorAsState(if (isRepeatActive) accent else textSecondary, tween(200), label = "RepeatColor")
-                    val repeatScale by animateFloatAsState(if (isRepeatActive) 1.15f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "RepeatScale")
-                    val repeatRotation by animateFloatAsState(
-                        targetValue = when (repeatMode) {
-                            androidx.media3.common.Player.REPEAT_MODE_ONE -> 360f
-                            androidx.media3.common.Player.REPEAT_MODE_ALL -> 180f
-                            else -> 0f
-                        },
-                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 350f),
-                        label = "RepeatRotation"
-                    )
-                    val repeatInteraction = remember { MutableInteractionSource() }
-                    val isRepeatPressed by repeatInteraction.collectIsPressedAsState()
-                    val repeatPressScale by animateFloatAsState(if (isRepeatPressed) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "RepeatPressScale")
-
-                    IconButton(
-                        onClick = { viewModel.cycleRepeatMode(context) },
-                        interactionSource = repeatInteraction,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .graphicsLayer {
-                                scaleX = repeatScale * repeatPressScale
-                                scaleY = repeatScale * repeatPressScale
-                                rotationZ = repeatRotation
-                            }
-                    ) {
-                        AnimatedContent(
-                            targetState = repeatMode,
-                            transitionSpec = {
-                                (scaleIn(initialScale = 0.65f, animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn(tween(140)))
-                                    .togetherWith(scaleOut(targetScale = 0.65f, animationSpec = tween(120)) + fadeOut(tween(100)))
-                            },
-                            label = "RepeatModeAnim"
-                        ) { mode ->
-                            Icon(
-                                imageVector = if (mode == androidx.media3.common.Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                                contentDescription = when (mode) {
-                                    androidx.media3.common.Player.REPEAT_MODE_ONE -> "Repeat One"
-                                    androidx.media3.common.Player.REPEAT_MODE_ALL -> "Repeat All"
-                                    else -> "Repeat Off"
-                                },
-                                tint = repeatTint,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
                 }
 
-                // Elevated Floating Utility Action Pill Dock (Safe >20dp above gesture bar)
+                // Rich Labeled Floating Utility Action Dock (ii tools style, >= 48dp targets)
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isDarkMode) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp)
-                        .padding(bottom = 8.dp)
+                    shape = RoundedCornerShape(26.dp),
+                    color = tonalSurface,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceAround,
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Lyrics
-                        val lyricsTint by animateColorAsState(if (isLyricsVisible) accent else textSecondary, tween(200), label = "LyricsTint")
-                        val lyricsScale by animateFloatAsState(if (isLyricsVisible) 1.18f else 1f, spring(dampingRatio = 0.5f, stiffness = 380f), label = "LyricsScale")
-                        val lyricsRotation by animateFloatAsState(if (isLyricsVisible) -12f else 0f, spring(dampingRatio = 0.5f, stiffness = 350f), label = "LyricsRotation")
+                        val lyricsTint by animateColorAsState(if (isLyricsVisible) onAccent else textSecondary, ExpressiveMotion.effectsSpring(), label = "LyricsTint")
+                        val lyricsBg by animateColorAsState(if (isLyricsVisible) accent else Color.Transparent, ExpressiveMotion.effectsSpring(), label = "LyricsBg")
                         val lyricsInteraction = remember { MutableInteractionSource() }
                         val isLyricsPressed by lyricsInteraction.collectIsPressedAsState()
-                        val lyricsPressScale by animateFloatAsState(if (isLyricsPressed) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "LyricsPress")
 
-                        IconButton(
-                            onClick = { isLyricsVisible = !isLyricsVisible },
-                            interactionSource = lyricsInteraction,
+                        Column(
                             modifier = Modifier
-                                .size(44.dp)
-                                .graphicsLayer {
-                                    scaleX = lyricsScale * lyricsPressScale
-                                    scaleY = lyricsScale * lyricsPressScale
-                                    rotationZ = lyricsRotation
-                                }
+                                .weight(1f)
+                                .heightIn(min = 52.dp)
+                                .expressivePressScale(isLyricsPressed, pressedScale = 0.90f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(
+                                    interactionSource = lyricsInteraction,
+                                    indication = null,
+                                    onClick = { isLyricsVisible = !isLyricsVisible }
+                                )
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            AnimatedContent(
-                                targetState = isLyricsVisible,
-                                transitionSpec = {
-                                    (scaleIn(initialScale = 0.7f, animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn(tween(140)))
-                                        .togetherWith(scaleOut(targetScale = 0.7f, animationSpec = tween(120)) + fadeOut(tween(100)))
-                                },
-                                label = "LyricsAnim"
-                            ) { active ->
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(ExpressiveCookie9Shape)
+                                    .background(lyricsBg),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Lyrics,
                                     contentDescription = "Lyrics",
                                     tint = lyricsTint,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Lyrics",
+                                color = if (isLyricsVisible) textPrimary else textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = if (isLyricsVisible) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                maxLines = 1
+                            )
                         }
 
                         // Sleep Timer
                         val isSleepActive = activeSleepMode != null
                         val sleepTimerTint by animateColorAsState(
-                            targetValue = if (isSleepActive) accent else textSecondary,
-                            animationSpec = tween(200),
+                            targetValue = if (isSleepActive) onAccent else textSecondary,
+                            animationSpec = ExpressiveMotion.effectsSpring(),
                             label = "SleepTimerTint"
                         )
-                        val sleepTimerScale by animateFloatAsState(
-                            targetValue = if (isSleepActive) 1.18f else 1f,
-                            animationSpec = spring(dampingRatio = 0.5f, stiffness = 380f),
-                            label = "SleepTimerScale"
-                        )
-                        val sleepTimerRotation by animateFloatAsState(
-                            targetValue = if (isSleepActive) 22f else 0f,
-                            animationSpec = spring(dampingRatio = 0.55f, stiffness = 320f),
-                            label = "SleepTimerRotation"
+                        val sleepTimerBg by animateColorAsState(
+                            targetValue = if (isSleepActive) accent else Color.Transparent,
+                            animationSpec = ExpressiveMotion.effectsSpring(),
+                            label = "SleepTimerBg"
                         )
                         val sleepInteraction = remember { MutableInteractionSource() }
                         val isSleepPressed by sleepInteraction.collectIsPressedAsState()
-                        val sleepPressScale by animateFloatAsState(if (isSleepPressed) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "SleepPress")
 
-                        IconButton(
-                            onClick = { showSleepTimerSheet = true },
-                            interactionSource = sleepInteraction,
+                        Column(
                             modifier = Modifier
-                                .size(44.dp)
-                                .graphicsLayer {
-                                    scaleX = sleepTimerScale * sleepPressScale
-                                    scaleY = sleepTimerScale * sleepPressScale
-                                    rotationZ = sleepTimerRotation
-                                }
+                                .weight(1f)
+                                .heightIn(min = 52.dp)
+                                .expressivePressScale(isSleepPressed, pressedScale = 0.90f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(
+                                    interactionSource = sleepInteraction,
+                                    indication = null,
+                                    onClick = { showSleepTimerSheet = true }
+                                )
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            AnimatedContent(
-                                targetState = isSleepActive,
-                                transitionSpec = {
-                                    (scaleIn(initialScale = 0.7f, animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn(tween(140)))
-                                        .togetherWith(scaleOut(targetScale = 0.7f, animationSpec = tween(120)) + fadeOut(tween(100)))
-                                },
-                                label = "SleepTimerDockAnim"
-                            ) { active ->
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(ExpressiveSoftBurstShape)
+                                    .background(sleepTimerBg),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.AvTimer,
                                     contentDescription = "Sleep Timer",
                                     tint = sleepTimerTint,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Timer",
+                                color = if (isSleepActive) textPrimary else textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = if (isSleepActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                maxLines = 1
+                            )
                         }
 
                         // Queue
                         val queueInteraction = remember { MutableInteractionSource() }
                         val isQueuePressed by queueInteraction.collectIsPressedAsState()
-                        val queueScale by animateFloatAsState(if (isQueuePressed) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "QueuePress")
 
-                        IconButton(
-                            onClick = { showQueueSheet = true },
-                            interactionSource = queueInteraction,
+                        Column(
                             modifier = Modifier
-                                .size(44.dp)
-                                .graphicsLayer {
-                                    scaleX = queueScale
-                                    scaleY = queueScale
-                                }
+                                .weight(1f)
+                                .heightIn(min = 52.dp)
+                                .expressivePressScale(isQueuePressed, pressedScale = 0.90f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(
+                                    interactionSource = queueInteraction,
+                                    indication = null,
+                                    onClick = { showQueueSheet = true }
+                                )
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                contentDescription = "Queue",
-                                tint = textSecondary,
-                                modifier = Modifier.size(22.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(ExpressiveSquircleShape)
+                                    .background(tonalControl.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                    contentDescription = "Queue",
+                                    tint = textPrimary.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Queue",
+                                color = textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
 
                         // Download
                         val dlInteraction = remember { MutableInteractionSource() }
                         val isDlPressed by dlInteraction.collectIsPressedAsState()
-                        val dlScale by animateFloatAsState(if (isDlPressed) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "DlPress")
 
-                        IconButton(
-                            onClick = {
-                                if (isDownloading) {
-                                    viewModel.cancelDownload(track.id)
-                                } else if (!isDownloaded) {
-                                    viewModel.downloadOnlineTrack(context, track)
-                                }
-                            },
-                            interactionSource = dlInteraction,
+                        Column(
                             modifier = Modifier
-                                .size(44.dp)
-                                .graphicsLayer {
-                                    scaleX = dlScale
-                                    scaleY = dlScale
-                                }
+                                .weight(1f)
+                                .heightIn(min = 52.dp)
+                                .expressivePressScale(isDlPressed, pressedScale = 0.90f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(
+                                    interactionSource = dlInteraction,
+                                    indication = null,
+                                    onClick = {
+                                        if (isDownloading) {
+                                            viewModel.cancelDownload(track.id)
+                                        } else if (!isDownloaded) {
+                                            viewModel.downloadOnlineTrack(context, track)
+                                        }
+                                    }
+                                )
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            when {
-                                isDownloading -> {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.size(22.dp)
-                                    ) {
-                                        CircularProgressIndicator(
-                                            progress = { if (downloadProgress > 0f) downloadProgress else 0.5f },
-                                            modifier = Modifier.size(20.dp),
-                                            color = accent,
-                                            strokeWidth = 2.dp
-                                        )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(ExpressiveSquircleShape)
+                                    .background(
+                                        when {
+                                            isDownloaded -> Color(0xFF4CAF50).copy(alpha = if (isDarkMode) 0.22f else 0.16f)
+                                            isDownloading -> activeTonalBg
+                                            else -> tonalControl.copy(alpha = 0.65f)
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when {
+                                    isDownloading -> {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.size(20.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                progress = { if (downloadProgress > 0f) downloadProgress else 0.5f },
+                                                modifier = Modifier.size(18.dp),
+                                                color = accent,
+                                                strokeWidth = 2.dp
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Cancel Download",
+                                                tint = accent,
+                                                modifier = Modifier.size(10.dp)
+                                            )
+                                        }
+                                    }
+                                    isDownloaded -> {
                                         Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "Cancel Download",
-                                            tint = accent,
-                                            modifier = Modifier.size(10.dp)
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = "Downloaded",
+                                            tint = Color(0xFF4CAF50),
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                    else -> {
+                                        Icon(
+                                            imageVector = Icons.Default.Download,
+                                            contentDescription = "Download Song",
+                                            tint = textPrimary.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                 }
-                                isDownloaded -> {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Downloaded",
-                                        tint = Color(0xFF4CAF50),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                else -> {
-                                    Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = "Download Song",
-                                        tint = textSecondary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
                             }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = when {
+                                    isDownloading -> "Stop"
+                                    isDownloaded -> "Saved"
+                                    else -> "Save"
+                                },
+                                color = if (isDownloaded) Color(0xFF4CAF50) else textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = if (isDownloaded || isDownloading) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                maxLines = 1
+                            )
                         }
 
                         // Add to Playlist
                         val addPlInteraction = remember { MutableInteractionSource() }
                         val isAddPlPressed by addPlInteraction.collectIsPressedAsState()
-                        val addPlScale by animateFloatAsState(if (isAddPlPressed) 0.88f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "AddPlPress")
 
-                        IconButton(
-                            onClick = { showAddToPlaylistSheet = true },
-                            interactionSource = addPlInteraction,
+                        Column(
                             modifier = Modifier
-                                .size(44.dp)
-                                .graphicsLayer {
-                                    scaleX = addPlScale
-                                    scaleY = addPlScale
-                                }
+                                .weight(1f)
+                                .heightIn(min = 52.dp)
+                                .expressivePressScale(isAddPlPressed, pressedScale = 0.90f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(
+                                    interactionSource = addPlInteraction,
+                                    indication = null,
+                                    onClick = { showAddToPlaylistSheet = true }
+                                )
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                                contentDescription = "Add to Playlist",
-                                tint = textSecondary,
-                                modifier = Modifier.size(22.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(ExpressiveClover4Shape)
+                                    .background(tonalControl.copy(alpha = 0.65f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                    contentDescription = "Add to Playlist",
+                                    tint = textPrimary.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Add",
+                                color = textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }

@@ -21,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,7 +34,14 @@ import com.akshay.musicplayer.data.remote.innertube.InnerTubeArtistPage
 import com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeTrack
 import com.akshay.musicplayer.domain.models.TrackEntity
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 
 private val AccentOrange: Color
@@ -63,9 +72,16 @@ fun ArtistDetailScreen(
 ) {
     BackHandler(onBack = onBackClick)
 
+    val isPureBlack = LocalIsPureBlack.current
+    val accent = AccentOrange
+    val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141418) else Color.White
     val textColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
     val textSubColor = if (isDarkMode) TextMuted else Color(0xFF6E6E73)
-    val cardBg = if (isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+    val cardBg = when {
+        isPureBlack -> Color(0xFF141418)
+        isDarkMode -> Color(0xFF212129)
+        else -> Color(0xFFEEEEF4)
+    }
     var isBioExpanded by remember { mutableStateOf(false) }
 
     Box(
@@ -82,11 +98,20 @@ fun ArtistDetailScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    CircularProgressIndicator(color = AccentOrange, strokeWidth = 3.dp)
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(92.dp)
+                                .clip(ExpressiveSoftBurstShape)
+                                .background(accent.copy(alpha = 0.14f))
+                        )
+                        CircularProgressIndicator(color = accent, strokeWidth = 3.5.dp, modifier = Modifier.size(40.dp))
+                    }
                     Text(
                         "Loading artist details...",
                         color = textSubColor,
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -100,7 +125,7 @@ fun ArtistDetailScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(340.dp)
+                            .height(360.dp)
                     ) {
                         val banner = artistPage.bannerUrl ?: artistPage.thumbnailUrl
                         if (!banner.isNullOrBlank()) {
@@ -117,10 +142,27 @@ fun ArtistDetailScreen(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0))
+                                            listOf(accent.copy(alpha = 0.7f), Color(0xFF4A00E0))
                                         )
                                     )
-                            )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 40.dp, y = (-30).dp)
+                                        .size(180.dp)
+                                        .clip(ExpressiveSoftBurstShape)
+                                        .background(Color.White.copy(alpha = 0.10f))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .offset(x = (-40).dp, y = (-20).dp)
+                                        .size(130.dp)
+                                        .clip(ExpressiveCookie9Shape)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                )
+                            }
                         }
 
                         // Gradient Scrim
@@ -130,9 +172,9 @@ fun ArtistDetailScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            Color.Black.copy(alpha = 0.35f),
+                                            Color.Black.copy(alpha = 0.42f),
                                             Color.Transparent,
-                                            if (isDarkMode) DarkBg.copy(alpha = 0.85f) else Color(0xFFF6F6F9).copy(alpha = 0.85f),
+                                            if (isDarkMode) DarkBg.copy(alpha = 0.88f) else Color(0xFFF6F6F9).copy(alpha = 0.88f),
                                             if (isDarkMode) DarkBg else Color(0xFFF6F6F9)
                                         ),
                                         startY = 0f,
@@ -146,10 +188,10 @@ fun ArtistDetailScreen(
                             onClick = onBackClick,
                             modifier = Modifier
                                 .statusBarsPadding()
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .size(40.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.4f))
+                                .background(Color.Black.copy(alpha = 0.45f))
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -163,32 +205,41 @@ fun ArtistDetailScreen(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 8.dp)
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
                             Text(
                                 text = artistPage.name,
                                 color = textColor,
-                                fontSize = 32.sp,
+                                fontSize = 34.sp,
                                 fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.6).sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
 
                             if (artistPage.subscribers.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = artistPage.subscribers,
-                                    color = textSubColor,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(ExpressivePillShape)
+                                        .background(cardBg.copy(alpha = 0.9f))
+                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = artistPage.subscribers,
+                                        color = textSubColor,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
                             }
 
                             if (artistPage.description.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = artistPage.description,
-                                    color = if (isDarkMode) Color.White.copy(alpha = 0.8f) else Color(0xFF3C3C43),
+                                    color = if (isDarkMode) Color.White.copy(alpha = 0.82f) else Color(0xFF3C3C43),
                                     fontSize = 13.sp,
                                     maxLines = if (isBioExpanded) Int.MAX_VALUE else 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -196,12 +247,14 @@ fun ArtistDetailScreen(
                                 )
                                 Text(
                                     text = if (isBioExpanded) "Show less" else "Read more",
-                                    color = AccentOrange,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    color = accent,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier
-                                        .padding(top = 2.dp)
+                                        .padding(top = 4.dp)
+                                        .clip(ExpressivePillShape)
                                         .clickable { isBioExpanded = !isBioExpanded }
+                                        .padding(vertical = 2.dp)
                                 )
                             }
 
@@ -218,12 +271,13 @@ fun ArtistDetailScreen(
                                         viewModel.playArtistRadio(artistPage)
                                         onNavigateToPlayer()
                                     },
+                                    modifier = Modifier.height(50.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = AccentOrange,
-                                        contentColor = Color.White
+                                        containerColor = accent,
+                                        contentColor = onAccent
                                     ),
-                                    shape = RoundedCornerShape(24.dp),
-                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                                    shape = ExpressivePillShape,
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Shuffle,
@@ -234,36 +288,34 @@ fun ArtistDetailScreen(
                                     Text(
                                         "Shuffle",
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
 
-                                OutlinedButton(
+                                Button(
                                     onClick = {
                                         viewModel.playArtistRadio(artistPage)
                                         onNavigateToPlayer()
                                     },
-                                    colors = ButtonDefaults.outlinedButtonColors(
+                                    modifier = Modifier.height(50.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = cardBg,
                                         contentColor = textColor
                                     ),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        if (isDarkMode) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.2f)
-                                    ),
-                                    shape = RoundedCornerShape(24.dp),
-                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                                    shape = ExpressivePillShape,
+                                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Radio,
                                         contentDescription = "Radio",
                                         modifier = Modifier.size(18.dp),
-                                        tint = AccentOrange
+                                        tint = accent
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "Radio Mix",
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
@@ -292,6 +344,7 @@ fun ArtistDetailScreen(
                             track = track,
                             textColor = textColor,
                             textSubColor = textSubColor,
+                            artBg = cardBg,
                             onClick = {
                                 viewModel.playArtistTopSongs(artistPage.topSongs, startIndex = index)
                                 onNavigateToPlayer()
@@ -437,27 +490,34 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
             color = textColor,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 21.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.4).sp
         )
         if (actionText != null && onAction != null) {
-            Text(
-                text = actionText,
-                color = AccentOrange,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .defaultMinSize(minHeight = 40.dp)
+                    .clip(ExpressivePillShape)
+                    .background(AccentOrange.copy(alpha = 0.14f))
                     .clickable { onAction() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = actionText,
+                    color = AccentOrange,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
     }
 }
@@ -468,28 +528,35 @@ private fun ArtistTrackRow(
     track: InnerTubeTrack,
     textColor: Color,
     textSubColor: Color,
+    artBg: Color = Color.White.copy(alpha = 0.08f),
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onClick() }
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = index.toString(),
             color = textSubColor,
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(28.dp)
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(26.dp)
         )
+
+        Spacer(modifier = Modifier.width(8.dp))
 
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.08f))
+                .clip(ExpressiveSquircleShape)
+                .background(artBg)
         ) {
             if (!track.artworkUrl.isNullOrBlank()) {
                 SmartArtworkImage(
@@ -508,7 +575,7 @@ private fun ArtistTrackRow(
                 text = track.title,
                 color = textColor,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -520,7 +587,7 @@ private fun ArtistTrackRow(
                 Text(
                     text = subText,
                     color = textSubColor,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -534,7 +601,9 @@ private fun ArtistTrackRow(
             Text(
                 text = durString,
                 color = textSubColor,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
@@ -557,14 +626,15 @@ private fun PlaylistShelfRow(
         items(playlists) { pl ->
             Column(
                 modifier = Modifier
-                    .width(140.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .width(148.dp)
+                    .clip(RoundedCornerShape(22.dp))
                     .clickable { onPlaylistClick(pl) }
+                    .padding(bottom = 4.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(140.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(148.dp)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(cardBg)
                 ) {
                     if (!pl.artworkUrl.isNullOrBlank()) {
@@ -574,6 +644,18 @@ private fun PlaylistShelfRow(
                             modifier = Modifier.fillMaxSize(),
                             thumbnailQuality = "Medium"
                         )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            ExpressiveIconBadge(
+                                imageVector = Icons.Default.Album,
+                                contentDescription = null,
+                                containerColor = AccentOrange.copy(alpha = 0.18f),
+                                contentColor = AccentOrange,
+                                shape = ExpressiveClover4Shape,
+                                size = 56.dp,
+                                iconSize = 26.dp
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -581,17 +663,22 @@ private fun PlaylistShelfRow(
                     text = pl.title,
                     color = textColor,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 2.dp)
                 )
                 if (pl.subtitle.isNotBlank()) {
                     Text(
                         text = pl.subtitle,
                         color = textSubColor,
                         fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 2.dp)
                     )
                 }
             }
@@ -615,15 +702,16 @@ private fun VideoShelfRow(
         items(videos) { vid ->
             Column(
                 modifier = Modifier
-                    .width(200.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .width(210.dp)
+                    .clip(RoundedCornerShape(22.dp))
                     .clickable { onVideoClick(vid) }
+                    .padding(bottom = 4.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .width(200.dp)
-                        .height(112.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .width(210.dp)
+                        .height(118.dp)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(cardBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -636,29 +724,25 @@ private fun VideoShelfRow(
                             thumbnailQuality = "Medium"
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.6f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Play",
+                        containerColor = Color.Black.copy(alpha = 0.68f),
+                        contentColor = Color.White,
+                        shape = ExpressiveCookie9Shape,
+                        size = 42.dp,
+                        iconSize = 22.dp
+                    )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = vid.title,
                     color = textColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }
         }
@@ -681,13 +765,14 @@ private fun SimilarArtistsShelfRow(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(110.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .width(114.dp)
+                    .clip(RoundedCornerShape(22.dp))
                     .clickable { onArtistClick(artist) }
+                    .padding(vertical = 4.dp, horizontal = 2.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(100.dp)
+                        .size(102.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.08f)),
                     contentAlignment = Alignment.Center
@@ -713,8 +798,9 @@ private fun SimilarArtistsShelfRow(
                 Text(
                     text = artist.name,
                     color = textColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -723,7 +809,9 @@ private fun SimilarArtistsShelfRow(
                     Text(
                         text = artist.subscribers,
                         color = textSubColor,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center

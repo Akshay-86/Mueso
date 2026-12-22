@@ -1,40 +1,100 @@
 package com.akshay.musicplayer.ui.components
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.TrackEntity
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.LocalAccentColor
+import com.akshay.musicplayer.ui.theme.LocalAccentGradient
+import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 enum class SleepTimerMode { TIMER, AFTER_SONG, END_OF_PLAYLIST }
@@ -56,12 +116,24 @@ fun SleepTimerBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val accentColor = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
-    val accentGradient = com.akshay.musicplayer.ui.theme.LocalAccentGradient.current
+    val accentColor = LocalAccentColor.current
+    val accentGradient = LocalAccentGradient.current
+    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val sheetBg = if (isDarkMode) (if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF1A1A2E)) else Color(0xFFFFFFFF)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
+    val isPureBlack = LocalIsPureBlack.current
+    val sheetBg = when {
+        isPureBlack -> Color(0xFF0A0A0D)
+        isDarkMode -> Color(0xFF15151F)
+        else -> Color(0xFFFBFBFF)
+    }
+    val cardBg = when {
+        isPureBlack -> Color(0xFF15151B)
+        isDarkMode -> Color(0xFF21212E)
+        else -> Color(0xFFF0F0F6)
+    }
+    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6A)
+    val closeBtnBg = if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
 
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -69,7 +141,8 @@ fun SleepTimerBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -79,9 +152,9 @@ fun SleepTimerBottomSheet(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 36.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.20f))
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(ExpressivePillShape)
+                        .background(if (isDarkMode) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.20f))
                 )
             }
         }
@@ -92,102 +165,129 @@ fun SleepTimerBottomSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
-            // Header Row: Title & Close Button
+            // Header Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "Sleep Timer",
-                    color = textPrimary,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(32.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF6E6E73),
-                        modifier = Modifier.size(18.dp)
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        containerColor = accentColor.copy(alpha = 0.18f),
+                        contentColor = accentColor,
+                        shape = ExpressiveSoftBurstShape,
+                        size = 44.dp,
+                        iconSize = 22.dp
+                    )
+                    Text(
+                        text = "Sleep Timer",
+                        color = textPrimary,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp
                     )
                 }
+                ExpressiveIconBadge(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close",
+                    containerColor = closeBtnBg,
+                    contentColor = textPrimary,
+                    shape = ExpressiveSquircleShape,
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    onClick = onDismiss
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Active Timer Hero Card with AnimatedContent
+            // Borderless Active Timer Hero Card
             AnimatedContent(
                 targetState = activeSleepMode,
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(220)) + expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
-                        .togetherWith(fadeOut(animationSpec = tween(180)) + shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                    (fadeIn(animationSpec = tween(200)) + expandVertically(animationSpec = ExpressiveMotion.spatialSpring()))
+                        .togetherWith(fadeOut(animationSpec = tween(160)) + shrinkVertically(animationSpec = ExpressiveMotion.spatialSpring()))
                 },
                 label = "ActiveTimerHeroCard"
             ) { mode ->
                 if (mode != null) {
                     Card(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = accentColor.copy(alpha = 0.12f)
+                            containerColor = accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f)
                         ),
-                        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 20.dp, y = (-20).dp)
+                                    .size(88.dp)
+                                    .graphicsLayer { rotationZ = 14f }
+                                    .clip(ExpressiveCookie9Shape)
+                                    .background(accentColor.copy(alpha = 0.14f))
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Timer,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                val statusText = when (mode) {
-                                    SleepTimerMode.TIMER -> "${activeTimerMinutes}m remaining"
-                                    SleepTimerMode.AFTER_SONG -> {
-                                        val songTitle = tracks.find { it.id == activeSleepSongId }?.title ?: "song"
-                                        "Stops after \"$songTitle\""
-                                    }
-                                    SleepTimerMode.END_OF_PLAYLIST -> "Stops at end of playlist"
-                                }
-                                Text(
-                                    text = statusText,
-                                    color = accentColor,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            // Quick extension pills if mode is timer
-                            if (mode == SleepTimerMode.TIMER) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    QuickExtensionPill(
-                                        label = "+5 min",
-                                        accentColor = accentColor,
-                                        onClick = { onSetTimer((activeTimerMinutes ?: 0) + 5) }
+                                    Icon(
+                                        imageVector = Icons.Default.Timer,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(20.dp)
                                     )
-                                    QuickExtensionPill(
-                                        label = "+15 min",
-                                        accentColor = accentColor,
-                                        onClick = { onSetTimer((activeTimerMinutes ?: 0) + 15) }
+                                    val statusText = when (mode) {
+                                        SleepTimerMode.TIMER -> "${activeTimerMinutes}m remaining"
+                                        SleepTimerMode.AFTER_SONG -> {
+                                            val songTitle = tracks.find { it.id == activeSleepSongId }?.title ?: "song"
+                                            "Stops after \"$songTitle\""
+                                        }
+                                        SleepTimerMode.END_OF_PLAYLIST -> "Stops at end of playlist"
+                                    }
+                                    Text(
+                                        text = statusText,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = accentColor,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold
                                     )
+                                }
+
+                                if (mode == SleepTimerMode.TIMER) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        QuickExtensionPill(
+                                            label = "+5 min",
+                                            accentColor = accentColor,
+                                            onAccent = onAccent,
+                                            onClick = { onSetTimer((activeTimerMinutes ?: 0) + 5) }
+                                        )
+                                        QuickExtensionPill(
+                                            label = "+15 min",
+                                            accentColor = accentColor,
+                                            onAccent = onAccent,
+                                            onClick = { onSetTimer((activeTimerMinutes ?: 0) + 15) }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -195,10 +295,14 @@ fun SleepTimerBottomSheet(
                 }
             }
 
-            // Tab row with spring press feedback & animated indicator
+            // Borderless Tonal Tab Row with Spring Morph
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val tabs = listOf(
                     Triple("Timer", Icons.Default.AccessTime, 0),
@@ -209,53 +313,50 @@ fun SleepTimerBottomSheet(
                     val isTabSelected = selectedTab == index
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
-                    val tabScale by animateFloatAsState(
-                        targetValue = if (isPressed) 0.94f else if (isTabSelected) 1.02f else 1f,
-                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-                        label = "TabScale_$index"
+                    val tabBg by animateColorAsState(
+                        targetValue = if (isTabSelected) accentColor else Color.Transparent,
+                        animationSpec = ExpressiveMotion.effectsSpring(),
+                        label = "tabBg_$index"
+                    )
+                    val tabInk by animateColorAsState(
+                        targetValue = if (isTabSelected) onAccent else textSecondary,
+                        animationSpec = ExpressiveMotion.effectsSpring(),
+                        label = "tabInk_$index"
+                    )
+                    val tabCorner by animateDpAsState(
+                        targetValue = if (isTabSelected) 16.dp else 12.dp,
+                        animationSpec = ExpressiveMotion.spatialSpring(),
+                        label = "tabCorner_$index"
                     )
 
                     Surface(
                         onClick = { selectedTab = index },
                         interactionSource = interactionSource,
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isTabSelected) accentColor.copy(alpha = 0.2f)
-                        else if (isDarkMode) Color.White.copy(alpha = 0.05f)
-                        else Color.Black.copy(alpha = 0.05f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isTabSelected) accentColor.copy(alpha = 0.5f)
-                            else if (isDarkMode) Color.White.copy(alpha = 0.1f)
-                            else Color.Black.copy(alpha = 0.12f)
-                        ),
+                        shape = RoundedCornerShape(tabCorner),
+                        color = tabBg,
                         modifier = Modifier
                             .weight(1f)
-                            .graphicsLayer {
-                                scaleX = tabScale
-                                scaleY = tabScale
-                            }
+                            .heightIn(min = 48.dp)
+                            .expressivePressScale(pressed = isPressed, pressedScale = 0.94f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (isTabSelected) accentColor
-                                else if (isDarkMode) Color.White.copy(alpha = 0.7f)
-                                else Color(0xFF1D1D1F),
-                                modifier = Modifier.size(16.dp)
+                                tint = tabInk,
+                                modifier = Modifier.size(15.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (isTabSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isTabSelected) accentColor
-                                else if (isDarkMode) Color.White.copy(alpha = 0.7f)
-                                else Color(0xFF1D1D1F)
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isTabSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = tabInk,
+                                maxLines = 1
                             )
                         }
                     }
@@ -264,16 +365,16 @@ fun SleepTimerBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // AnimatedContent for smooth Tab Transitions
+            // Tab Content
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
                     if (targetState > initialState) {
-                        (slideInHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { width -> width / 3 } + fadeIn())
-                            .togetherWith(slideOutHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { width -> -width / 3 } + fadeOut())
+                        (slideInHorizontally(animationSpec = ExpressiveMotion.spatialSpring()) { width -> width / 3 } + fadeIn())
+                            .togetherWith(slideOutHorizontally(animationSpec = ExpressiveMotion.spatialSpring()) { width -> -width / 3 } + fadeOut())
                     } else {
-                        (slideInHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { width -> -width / 3 } + fadeIn())
-                            .togetherWith(slideOutHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { width -> width / 3 } + fadeOut())
+                        (slideInHorizontally(animationSpec = ExpressiveMotion.spatialSpring()) { width -> -width / 3 } + fadeIn())
+                            .togetherWith(slideOutHorizontally(animationSpec = ExpressiveMotion.spatialSpring()) { width -> width / 3 } + fadeOut())
                     }
                 },
                 label = "SleepTimerTabContent"
@@ -282,6 +383,8 @@ fun SleepTimerBottomSheet(
                     0 -> TimerTab(
                         activeMinutes = if (activeSleepMode == SleepTimerMode.TIMER) activeTimerMinutes else null,
                         accentColor = accentColor,
+                        onAccent = onAccent,
+                        cardBg = cardBg,
                         isDarkMode = isDarkMode,
                         onSelect = onSetTimer
                     )
@@ -290,6 +393,7 @@ fun SleepTimerBottomSheet(
                         currentTrackId = currentTrackId,
                         activeSongId = if (activeSleepMode == SleepTimerMode.AFTER_SONG) activeSleepSongId else null,
                         accentColor = accentColor,
+                        cardBg = cardBg,
                         isDarkMode = isDarkMode,
                         onSelect = onSetAfterSong
                     )
@@ -297,6 +401,7 @@ fun SleepTimerBottomSheet(
                         isActive = activeSleepMode == SleepTimerMode.END_OF_PLAYLIST,
                         isPlaylistContext = isPlaylistContext,
                         accentColor = accentColor,
+                        onAccent = onAccent,
                         accentGradient = accentGradient,
                         isDarkMode = isDarkMode,
                         onSet = onSetEndOfPlaylist
@@ -304,17 +409,20 @@ fun SleepTimerBottomSheet(
                 }
             }
 
-            // Cancel button with AnimatedVisibility
+            // Cancel button
             AnimatedVisibility(
                 visible = activeSleepMode != null,
-                enter = fadeIn(animationSpec = tween(200)) + expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-                exit = fadeOut(animationSpec = tween(180)) + shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                enter = fadeIn(animationSpec = tween(200)) + expandVertically(animationSpec = ExpressiveMotion.spatialSpring()),
+                exit = fadeOut(animationSpec = tween(160)) + shrinkVertically(animationSpec = ExpressiveMotion.spatialSpring())
             ) {
                 Column {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     TextButton(
                         onClick = onCancelTimer,
-                        modifier = Modifier.fillMaxWidth()
+                        shape = ExpressivePillShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(
                             Icons.Default.Cancel,
@@ -323,7 +431,11 @@ fun SleepTimerBottomSheet(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Cancel Sleep Timer", color = Color(0xFFFF6B6B))
+                        Text(
+                            "Cancel Sleep Timer",
+                            color = Color(0xFFFF6B6B),
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
@@ -335,43 +447,38 @@ fun SleepTimerBottomSheet(
 private fun QuickExtensionPill(
     label: String,
     accentColor: Color,
+    onAccent: Color,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-        label = "ExtensionPillScale_$label"
-    )
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(20.dp),
-        color = accentColor.copy(alpha = 0.18f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f)),
-        modifier = Modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
+        shape = ExpressivePillShape,
+        color = accentColor,
+        modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.92f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(13.dp)
+                tint = onAccent,
+                modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
-                color = accentColor,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = onAccent,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold
             )
         }
     }
@@ -382,6 +489,8 @@ private fun PresetCard(
     minutes: Int,
     isActive: Boolean,
     accentColor: Color,
+    onAccent: Color,
+    cardBg: Color,
     isDarkMode: Boolean,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -389,45 +498,30 @@ private fun PresetCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else if (isActive) 1.03f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-        label = "PresetScale_$minutes"
-    )
-
     val bgColor by animateColorAsState(
-        targetValue = if (isActive) accentColor.copy(alpha = 0.20f)
-        else (if (isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)),
-        animationSpec = tween(200),
+        targetValue = if (isActive) accentColor else cardBg,
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "PresetBgColor_$minutes"
     )
-
-    val borderColor by animateColorAsState(
-        targetValue = if (isActive) accentColor.copy(alpha = 0.75f)
-        else (if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
-        animationSpec = tween(200),
-        label = "PresetBorderColor_$minutes"
+    val corner by animateDpAsState(
+        targetValue = if (isActive) 24.dp else 18.dp,
+        animationSpec = ExpressiveMotion.spatialSpring(),
+        label = "PresetCorner_$minutes"
     )
-
     val textColor by animateColorAsState(
-        targetValue = if (isActive) accentColor else (if (isDarkMode) Color.White else Color(0xFF1D1D1F)),
-        animationSpec = tween(200),
+        targetValue = if (isActive) onAccent else (if (isDarkMode) Color.White else Color(0xFF13131A)),
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "PresetTextColor_$minutes"
     )
+    val subTextColor = if (isActive) onAccent.copy(alpha = 0.80f)
+    else (if (isDarkMode) Color.White.copy(alpha = 0.50f) else Color(0xFF5D5D6A))
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = 74.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.92f)
+            .clip(RoundedCornerShape(corner))
             .background(bgColor)
-            .border(
-                width = if (isActive) 1.5.dp else 1.dp,
-                color = borderColor,
-                shape = RoundedCornerShape(16.dp)
-            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -447,7 +541,7 @@ private fun PresetCard(
                 AnimatedContent(
                     targetState = isActive,
                     transitionSpec = {
-                        (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn())
+                        (scaleIn(ExpressiveMotion.spatialSpring()) + fadeIn())
                             .togetherWith(scaleOut(targetScale = 0.5f) + fadeOut())
                     },
                     label = "PresetIcon_$minutes"
@@ -456,31 +550,32 @@ private fun PresetCard(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = accentColor,
+                            tint = onAccent,
                             modifier = Modifier.size(13.dp)
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.AccessTime,
                             contentDescription = null,
-                            tint = if (isDarkMode) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.30f),
+                            tint = subTextColor,
                             modifier = Modifier.size(13.dp)
                         )
                     }
                 }
                 Text(
                     text = "min",
-                    color = if (isActive) accentColor.copy(alpha = 0.85f) else (if (isDarkMode) Color.White.copy(alpha = 0.45f) else Color(0xFF6E6E73)),
+                    color = subTextColor,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "$minutes",
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                 color = textColor,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 25.sp,
+                fontWeight = FontWeight.ExtraBold
             )
         }
     }
@@ -490,6 +585,8 @@ private fun PresetCard(
 private fun TimerTab(
     activeMinutes: Int?,
     accentColor: Color,
+    onAccent: Color,
+    cardBg: Color,
     isDarkMode: Boolean = true,
     onSelect: (Int) -> Unit
 ) {
@@ -498,27 +595,28 @@ private fun TimerTab(
     var customHours by remember { mutableIntStateOf(0) }
     var customMinutes by remember { mutableIntStateOf(15) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             "Stop playing after",
-            color = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF6E6E73),
+            color = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6A),
             fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
-        Spacer(modifier = Modifier.height(4.dp))
 
-        // Preset grid: 2 rows of 3 with elevated preset cards
+        // Preset grid: 2 rows of 3
         for (row in presets.chunked(3)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 row.forEach { minutes ->
-                    val isActive = activeMinutes == minutes
                     PresetCard(
                         minutes = minutes,
-                        isActive = isActive,
+                        isActive = activeMinutes == minutes,
                         accentColor = accentColor,
+                        onAccent = onAccent,
+                        cardBg = cardBg,
                         isDarkMode = isDarkMode,
                         onSelect = onSelect,
                         modifier = Modifier.weight(1f)
@@ -527,7 +625,7 @@ private fun TimerTab(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         // Divider with "or" label
         Row(
@@ -537,55 +635,44 @@ private fun TimerTab(
         ) {
             HorizontalDivider(
                 modifier = Modifier.weight(1f),
-                color = if (isDarkMode) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.12f)
+                color = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
             )
             Text(
                 "or set custom",
-                color = if (isDarkMode) Color.White.copy(alpha = 0.4f) else Color(0xFF6E6E73),
-                fontSize = 12.sp
+                color = if (isDarkMode) Color.White.copy(alpha = 0.45f) else Color(0xFF6E6E73),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
             )
             HorizontalDivider(
                 modifier = Modifier.weight(1f),
-                color = if (isDarkMode) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.12f)
+                color = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Custom time picker with AnimatedContent transition
+        // Custom time picker
         AnimatedContent(
             targetState = showCustomPicker,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(200)) + expandVertically())
-                    .togetherWith(fadeOut(animationSpec = tween(150)) + shrinkVertically())
+                (fadeIn(animationSpec = tween(200)) + expandVertically(ExpressiveMotion.spatialSpring()))
+                    .togetherWith(fadeOut(animationSpec = tween(150)) + shrinkVertically(ExpressiveMotion.spatialSpring()))
             },
             label = "CustomPickerAnim"
         ) { isExpanded ->
             if (!isExpanded) {
-                // Collapsed: show an elevated button to expand with spring press
                 val customInteraction = remember { MutableInteractionSource() }
                 val isCustomPressed by customInteraction.collectIsPressedAsState()
-                val customScale by animateFloatAsState(
-                    targetValue = if (isCustomPressed) 0.96f else 1f,
-                    animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-                    label = "CustomCardScale"
-                )
 
                 Surface(
                     onClick = { showCustomPicker = true },
                     interactionSource = customInteraction,
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    color = cardBg,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .graphicsLayer {
-                            scaleX = customScale
-                            scaleY = customScale
-                        }
+                        .heightIn(min = 52.dp)
+                        .expressivePressScale(pressed = isCustomPressed, pressedScale = 0.96f)
                 ) {
                     Row(
                         modifier = Modifier.padding(vertical = 14.dp, horizontal = 16.dp),
@@ -595,31 +682,25 @@ private fun TimerTab(
                         Icon(
                             Icons.Default.Timer,
                             contentDescription = null,
-                            tint = if (isDarkMode) Color.White.copy(alpha = 0.7f) else Color(0xFF1D1D1F),
+                            tint = accentColor,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             "Custom Time",
-                            color = if (isDarkMode) Color.White.copy(alpha = 0.8f) else Color(0xFF1D1D1F),
+                            color = if (isDarkMode) Color.White else Color(0xFF13131A),
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             } else {
-                // Expanded: scroll wheel picker + confirm button
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.04f))
-                        .border(
-                            1.dp,
-                            if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
-                            RoundedCornerShape(14.dp)
-                        )
-                        .padding(vertical = 12.dp),
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(cardBg)
+                        .padding(vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(
@@ -627,7 +708,6 @@ private fun TimerTab(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Hours wheel
                         ScrollWheelPicker(
                             items = (0..12).toList(),
                             selectedIndex = customHours,
@@ -635,18 +715,17 @@ private fun TimerTab(
                             label = "hr",
                             accentColor = accentColor,
                             isDarkMode = isDarkMode,
-                            modifier = Modifier.width(80.dp)
+                            modifier = Modifier.width(82.dp)
                         )
 
                         Text(
                             ":",
-                            color = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF1D1D1F),
+                            color = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF13131A),
                             fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
 
-                        // Minutes wheel
                         ScrollWheelPicker(
                             items = (0..59).toList(),
                             selectedIndex = customMinutes,
@@ -654,7 +733,7 @@ private fun TimerTab(
                             label = "min",
                             accentColor = accentColor,
                             isDarkMode = isDarkMode,
-                            modifier = Modifier.width(80.dp)
+                            modifier = Modifier.width(82.dp)
                         )
                     }
 
@@ -666,10 +745,13 @@ private fun TimerTab(
                         enabled = totalMinutes > 0,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accentColor,
-                            disabledContainerColor = if (isDarkMode) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.08f)
+                            contentColor = onAccent,
+                            disabledContainerColor = if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
                         ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(0.6f)
+                        shape = ExpressivePillShape,
+                        modifier = Modifier
+                            .fillMaxWidth(0.65f)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text(
                             if (totalMinutes > 0) {
@@ -681,7 +763,8 @@ private fun TimerTab(
                                     else -> "Set ${m}m"
                                 }
                             } else "Select time",
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
@@ -704,7 +787,6 @@ private fun ScrollWheelPicker(
     val itemHeight = 40.dp
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
 
-    // Sync scroll to selected item
     LaunchedEffect(listState) {
         snapshotFlow {
             listState.firstVisibleItemIndex + if (listState.firstVisibleItemScrollOffset > itemHeight.value * 0.5f) 1 else 0
@@ -722,9 +804,9 @@ private fun ScrollWheelPicker(
     ) {
         Text(
             label,
-            color = if (isDarkMode) Color.White.copy(alpha = 0.4f) else Color(0xFF6E6E73),
+            color = if (isDarkMode) Color.White.copy(alpha = 0.50f) else Color(0xFF5D5D6A),
             fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(4.dp))
 
@@ -732,20 +814,18 @@ private fun ScrollWheelPicker(
             modifier = Modifier.height(itemHeight * visibleItems),
             contentAlignment = Alignment.Center
         ) {
-            // Center highlight
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(itemHeight)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accentColor.copy(alpha = 0.12f))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accentColor.copy(alpha = 0.16f))
             )
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier.height(itemHeight * visibleItems)
             ) {
-                // Padding items for centering
                 item {
                     Spacer(modifier = Modifier.height(itemHeight))
                 }
@@ -759,14 +839,14 @@ private fun ScrollWheelPicker(
                     ) {
                         Text(
                             text = "%02d".format(items[index]),
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                             color = if (isSelected) accentColor else (if (isDarkMode) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.35f)),
                             fontSize = if (isSelected) 26.sp else 18.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
-                // Padding items for centering
                 item {
                     Spacer(modifier = Modifier.height(itemHeight))
                 }
@@ -781,25 +861,26 @@ private fun AfterSongTab(
     currentTrackId: Long?,
     activeSongId: Long?,
     accentColor: Color,
+    cardBg: Color,
     isDarkMode: Boolean = true,
     onSelect: (Long) -> Unit
 ) {
     Column {
         Text(
             "Stop after this song finishes",
-            color = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF6E6E73),
+            color = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6A),
             fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Show tracks from current onwards
         val currentIndex = tracks.indexOfFirst { it.id == currentTrackId }.coerceAtLeast(0)
         val relevantTracks = tracks.subList(currentIndex, tracks.size)
 
         LazyColumn(
             modifier = Modifier.height(280.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             itemsIndexed(relevantTracks) { _, track ->
                 val isSelected = track.id == activeSongId
@@ -807,29 +888,14 @@ private fun AfterSongTab(
 
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
-                val rowScale by animateFloatAsState(
-                    targetValue = if (isPressed) 0.97f else 1f,
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-                    label = "AfterSongRowScale_${track.id}"
-                )
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .graphicsLayer {
-                            scaleX = rowScale
-                            scaleY = rowScale
-                        }
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (isSelected) accentColor.copy(alpha = 0.15f)
-                            else Color.Transparent
-                        )
-                        .border(
-                            1.dp,
-                            if (isSelected) accentColor.copy(alpha = 0.4f) else Color.Transparent,
-                            RoundedCornerShape(12.dp)
-                        )
+                        .heightIn(min = 56.dp)
+                        .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (isSelected) accentColor.copy(alpha = 0.18f) else cardBg)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -839,16 +905,15 @@ private fun AfterSongTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Playing/selected indicator
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
+                            .size(36.dp)
+                            .clip(ExpressiveSquircleShape)
                             .background(
                                 when {
-                                    isSelected -> accentColor.copy(alpha = 0.3f)
-                                    isCurrent -> if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.08f)
-                                    else -> if (isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+                                    isSelected -> accentColor.copy(alpha = 0.28f)
+                                    isCurrent -> if (isDarkMode) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+                                    else -> if (isDarkMode) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
                                 }
                             ),
                         contentAlignment = Alignment.Center
@@ -856,7 +921,7 @@ private fun AfterSongTab(
                         AnimatedContent(
                             targetState = isSelected,
                             transitionSpec = {
-                                (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn())
+                                (scaleIn(ExpressiveMotion.spatialSpring()) + fadeIn())
                                     .togetherWith(scaleOut(targetScale = 0.5f) + fadeOut())
                             },
                             label = "AfterSongIcon_${track.id}"
@@ -872,7 +937,8 @@ private fun AfterSongTab(
                                 Icon(
                                     Icons.Default.MusicNote,
                                     contentDescription = null,
-                                    tint = if (isCurrent) (if (isDarkMode) Color.White else Color(0xFF1D1D1F)) else (if (isDarkMode) Color.White.copy(alpha = 0.4f) else Color(0xFF6E6E73)),
+                                    tint = if (isCurrent) (if (isDarkMode) Color.White else Color(0xFF13131A))
+                                    else (if (isDarkMode) Color.White.copy(alpha = 0.52f) else Color(0xFF5D5D6A)),
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -884,17 +950,17 @@ private fun AfterSongTab(
                             track.title,
                             color = when {
                                 isSelected -> accentColor
-                                isCurrent -> if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-                                else -> if (isDarkMode) Color.White.copy(alpha = 0.8f) else Color(0xFF1D1D1F)
+                                isCurrent -> if (isDarkMode) Color.White else Color(0xFF13131A)
+                                else -> if (isDarkMode) Color.White.copy(alpha = 0.90f) else Color(0xFF13131A)
                             },
                             fontSize = 14.sp,
-                            fontWeight = if (isSelected || isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (isSelected || isCurrent) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             track.artist,
-                            color = if (isDarkMode) Color.White.copy(alpha = 0.4f) else Color(0xFF6E6E73),
+                            color = if (isDarkMode) Color.White.copy(alpha = 0.56f) else Color(0xFF5D5D6A),
                             fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -922,31 +988,31 @@ private fun EqualizerBarsAnimation(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "eqAnim")
+    val infiniteTransition = rememberInfiniteTransition(label = "eqAnim")
     val height1 by infiniteTransition.animateFloat(
         initialValue = 0.3f,
         targetValue = 0.9f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        animationSpec = infiniteRepeatable(
+            tween(400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
         ),
         label = "h1"
     )
     val height2 by infiniteTransition.animateFloat(
         initialValue = 0.8f,
         targetValue = 0.2f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(550, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        animationSpec = infiniteRepeatable(
+            tween(550, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
         ),
         label = "h2"
     )
     val height3 by infiniteTransition.animateFloat(
         initialValue = 0.4f,
         targetValue = 1.0f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.LinearEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        animationSpec = infiniteRepeatable(
+            tween(450, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
         ),
         label = "h3"
     )
@@ -985,30 +1051,32 @@ private fun EndOfPlaylistTab(
     isActive: Boolean,
     isPlaylistContext: Boolean,
     accentColor: Color,
+    onAccent: Color,
     accentGradient: Brush,
     isDarkMode: Boolean = true,
     onSet: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val buttonScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-        label = "EndOfPlaylistBtnScale"
-    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Icon(
-            Icons.AutoMirrored.Filled.PlaylistPlay,
+        ExpressiveIconBadge(
+            imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
             contentDescription = null,
-            tint = if (isActive) accentColor else if (!isPlaylistContext) (if (isDarkMode) Color.White.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.2f)) else (if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)),
-            modifier = Modifier.size(48.dp)
+            containerColor = if (isActive) accentColor.copy(alpha = 0.22f)
+            else if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
+            contentColor = if (isActive) accentColor
+            else if (!isPlaylistContext) (if (isDarkMode) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.28f))
+            else (if (isDarkMode) Color.White.copy(alpha = 0.72f) else Color(0xFF5D5D6A)),
+            shape = ExpressiveCookie9Shape,
+            size = 64.dp,
+            iconSize = 32.dp
         )
 
         Text(
@@ -1017,8 +1085,10 @@ private fun EndOfPlaylistTab(
                 isActive -> "Will stop at end of playlist"
                 else -> "Stop playback when the current playlist ends"
             },
-            color = if (!isPlaylistContext) (if (isDarkMode) Color.White.copy(alpha = 0.4f) else Color(0xFF6E6E73)) else (if (isDarkMode) Color.White.copy(alpha = 0.7f) else Color(0xFF1D1D1F)),
+            color = if (!isPlaylistContext) (if (isDarkMode) Color.White.copy(alpha = 0.50f) else Color(0xFF5D5D6A))
+            else (if (isDarkMode) Color.White.copy(alpha = 0.80f) else Color(0xFF13131A)),
             fontSize = 14.sp,
+            lineHeight = 20.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp)
         )
@@ -1028,21 +1098,20 @@ private fun EndOfPlaylistTab(
             enabled = isPlaylistContext,
             interactionSource = interactionSource,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (isActive) accentColor.copy(alpha = 0.2f) else accentColor,
+                containerColor = if (isActive) accentColor.copy(alpha = 0.20f) else accentColor,
+                contentColor = if (isActive) accentColor else onAccent,
                 disabledContainerColor = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
             ),
-            shape = RoundedCornerShape(14.dp),
+            shape = ExpressivePillShape,
             modifier = Modifier
-                .fillMaxWidth(0.6f)
-                .graphicsLayer {
-                    scaleX = buttonScale
-                    scaleY = buttonScale
-                }
+                .fillMaxWidth(0.65f)
+                .heightIn(min = 50.dp)
+                .expressivePressScale(pressed = isPressed, pressedScale = 0.95f)
         ) {
             AnimatedContent(
                 targetState = isActive,
                 transitionSpec = {
-                    (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn())
+                    (scaleIn(ExpressiveMotion.spatialSpring()) + fadeIn())
                         .togetherWith(scaleOut(targetScale = 0.5f) + fadeOut())
                 },
                 label = "EndOfPlaylistBtnContent"
@@ -1054,10 +1123,10 @@ private fun EndOfPlaylistTab(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Active", color = accentColor, fontWeight = FontWeight.SemiBold)
+                        Text("Active", color = accentColor, fontWeight = FontWeight.ExtraBold)
                     }
                 } else {
-                    Text("Enable", fontWeight = FontWeight.SemiBold)
+                    Text("Enable", color = onAccent, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }

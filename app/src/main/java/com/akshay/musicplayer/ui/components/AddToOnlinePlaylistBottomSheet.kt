@@ -3,39 +3,75 @@ package com.akshay.musicplayer.ui.components
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Stream
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -49,11 +85,21 @@ import com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.screens.CreateOnlinePlaylistDialog
 import com.akshay.musicplayer.ui.screens.CreatePlaylistDialog
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie12Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.LocalAccentColor
+import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 
 private val AccentOrange: Color
     @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
+    get() = LocalAccentColor.current
 
 private val YouTubeRed = Color(0xFFFF0000)
 private val PurpleGradient = listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0))
@@ -89,11 +135,21 @@ fun AddToPlaylistBottomSheet(
     var showCreateDialogType by remember { mutableStateOf<String?>(null) } // "online", "local", "youtube"
     var showCreateChoiceDialog by remember { mutableStateOf(false) }
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val sheetBg = if (isDarkMode) (if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF1A1A2E)) else Color(0xFFFFFFFF)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
-    val cardBg = if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
+    val isPureBlack = LocalIsPureBlack.current
+    val accent = AccentOrange
+    val sheetBg = when {
+        isPureBlack -> Color(0xFF0A0A0D)
+        isDarkMode -> Color(0xFF15151F)
+        else -> Color(0xFFFBFBFF)
+    }
+    val cardBg = when {
+        isPureBlack -> Color(0xFF15151B)
+        isDarkMode -> Color(0xFF21212E)
+        else -> Color(0xFFF0F0F6)
+    }
+    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6A)
+    val closeBtnBg = if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
 
     // Dialog for creating YouTube playlist
     if (showCreateDialogType == "youtube") {
@@ -104,7 +160,7 @@ fun AddToPlaylistBottomSheet(
                     if (id != null) {
                         effectiveTracks.forEach { trk ->
                             viewModel.addTrackToYouTubePlaylist(
-                                com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist(id = id, title = name),
+                                InnerTubePlaylist(id = id, title = name),
                                 trk
                             ) { _ -> }
                         }
@@ -215,7 +271,8 @@ fun AddToPlaylistBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -225,9 +282,9 @@ fun AddToPlaylistBottomSheet(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 36.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.20f))
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(ExpressivePillShape)
+                        .background(if (isDarkMode) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.20f))
                 )
             }
         }
@@ -238,39 +295,54 @@ fun AddToPlaylistBottomSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
-            // Header Row: Title & Close Button
+            // Header Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "Add to Playlist",
-                    color = textPrimary,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(32.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = textSecondary,
-                        modifier = Modifier.size(18.dp)
+                    ExpressiveIconBadge(
+                        imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        contentDescription = null,
+                        containerColor = accent.copy(alpha = 0.18f),
+                        contentColor = accent,
+                        shape = ExpressiveCookie12Shape,
+                        size = 44.dp,
+                        iconSize = 22.dp
+                    )
+                    Text(
+                        text = "Add to Playlist",
+                        color = textPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp
                     )
                 }
+                ExpressiveIconBadge(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close",
+                    containerColor = closeBtnBg,
+                    contentColor = textPrimary,
+                    shape = ExpressiveSquircleShape,
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    onClick = onDismiss
+                )
             }
 
             // Track info preview capsule
             if (track != null || effectiveTracks.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 TrackPreviewCapsule(
                     track = track ?: effectiveTracks.firstOrNull(),
                     trackCount = effectiveTracks.size,
-                    accentColor = AccentOrange,
-                    isDarkMode = isDarkMode,
+                    accentColor = accent,
+                    cardBg = cardBg,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary
                 )
@@ -278,7 +350,7 @@ fun AddToPlaylistBottomSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Inline Search Bar with proper 52dp height, centered vertical alignment, and clean padding
+            // Borderless Tonal Search Bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -294,47 +366,45 @@ fun AddToPlaylistBottomSheet(
                     Icon(
                         Icons.Default.Search,
                         contentDescription = null,
-                        tint = textSecondary,
+                        tint = accent,
                         modifier = Modifier.size(18.dp)
                     )
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { searchQuery = "" },
-                            modifier = Modifier.size(24.dp)
-                        ) {
+                        IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 Icons.Default.Close,
                                 contentDescription = "Clear",
                                 tint = textSecondary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(18.dp),
                 textStyle = LocalTextStyle.current.copy(
                     fontSize = 13.sp,
                     lineHeight = 16.sp
                 ),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentOrange.copy(alpha = 0.5f),
-                    unfocusedBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f),
-                    focusedContainerColor = if (isDarkMode) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.03f),
-                    unfocusedContainerColor = if (isDarkMode) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.02f),
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = cardBg,
+                    unfocusedContainerColor = cardBg,
                     focusedTextColor = textPrimary,
-                    unfocusedTextColor = textPrimary
+                    unfocusedTextColor = textPrimary,
+                    cursorColor = accent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
             )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Category filter chips with animated icons & spring scale feedback
+            // Spring-morphing Category filter chips
             val filterOptions = mutableListOf<Triple<String, Int, ImageVector>>()
             filterOptions.add(Triple("All", allItems.size, Icons.AutoMirrored.Filled.QueueMusic))
             if (isYouTubeLoggedIn) {
@@ -344,7 +414,7 @@ fun AddToPlaylistBottomSheet(
             filterOptions.add(Triple("Local", offlinePlaylists.size, Icons.Default.Folder))
 
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -355,7 +425,8 @@ fun AddToPlaylistBottomSheet(
                         count = count,
                         icon = icon,
                         isSelected = isSelected,
-                        activeColor = AccentOrange,
+                        activeColor = accent,
+                        cardBg = cardBg,
                         isDarkMode = isDarkMode,
                         textPrimary = textPrimary,
                         onClick = { selectedFilter = filter }
@@ -365,11 +436,10 @@ fun AddToPlaylistBottomSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Elevated 'Create New Playlist' Card with Accent Gradient Icon and Spring Interaction
+            // Elevated Borderless 'Create New Playlist' Card
             CreatePlaylistElevatedCard(
                 selectedFilter = selectedFilter,
-                accentColor = AccentOrange,
-                cardBg = cardBg,
+                accentColor = accent,
                 textPrimary = textPrimary,
                 textSecondary = textSecondary,
                 isDarkMode = isDarkMode,
@@ -392,29 +462,37 @@ fun AddToPlaylistBottomSheet(
                         .padding(vertical = 32.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ExpressiveIconBadge(
                             imageVector = if (searchQuery.isNotBlank()) Icons.Default.SearchOff else Icons.AutoMirrored.Filled.PlaylistAdd,
                             contentDescription = null,
-                            tint = textSecondary,
-                            modifier = Modifier.size(40.dp)
+                            containerColor = accent.copy(alpha = 0.14f),
+                            contentColor = accent,
+                            shape = ExpressiveSoftBurstShape,
+                            size = 56.dp,
+                            iconSize = 26.dp
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (searchQuery.isNotBlank()) "No playlists matching \"$searchQuery\""
                             else if (selectedFilter == "YouTube" && !isYouTubeLoggedIn) "Sign in to YouTube Music to view your playlists"
                             else "No playlists found in this category",
                             color = textSecondary,
-                            fontSize = 14.sp
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
             } else {
                 Text(
                     text = if (searchQuery.isNotBlank()) "Search Results (${filteredItems.size})" else "Choose Destination Playlist",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = textSecondary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.3.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
@@ -432,7 +510,6 @@ fun AddToPlaylistBottomSheet(
                                     cardBg = cardBg,
                                     textPrimary = textPrimary,
                                     textSecondary = textSecondary,
-                                    isDarkMode = isDarkMode,
                                     onDismiss = onDismiss
                                 )
                             }
@@ -445,7 +522,6 @@ fun AddToPlaylistBottomSheet(
                                     cardBg = cardBg,
                                     textPrimary = textPrimary,
                                     textSecondary = textSecondary,
-                                    isDarkMode = isDarkMode,
                                     onDismiss = onDismiss
                                 )
                             }
@@ -458,7 +534,6 @@ fun AddToPlaylistBottomSheet(
                                     cardBg = cardBg,
                                     textPrimary = textPrimary,
                                     textSecondary = textSecondary,
-                                    isDarkMode = isDarkMode,
                                     onDismiss = onDismiss
                                 )
                             }
@@ -475,47 +550,39 @@ private fun TrackPreviewCapsule(
     track: TrackEntity?,
     trackCount: Int,
     accentColor: Color,
-    isDarkMode: Boolean,
+    cardBg: Color,
     textPrimary: Color,
     textSecondary: Color
 ) {
     if (track == null && trackCount == 0) return
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f),
-        border = BorderStroke(
-            1.dp,
-            if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
-        ),
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (trackCount > 1) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accentColor.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                ExpressiveIconBadge(
+                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    contentDescription = null,
+                    containerColor = accentColor.copy(alpha = 0.18f),
+                    contentColor = accentColor,
+                    shape = ExpressiveSquircleShape,
+                    size = 40.dp,
+                    iconSize = 20.dp
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "$trackCount tracks selected",
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                         color = textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -527,15 +594,15 @@ private fun TrackPreviewCapsule(
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(accentColor.copy(alpha = 0.15f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(ExpressivePillShape)
+                        .background(accentColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "Batch",
                         color = accentColor,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             } else if (track != null) {
@@ -551,32 +618,27 @@ private fun TrackPreviewCapsule(
                         model = artworkUrl,
                         contentDescription = null,
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .size(40.dp)
+                            .clip(ExpressiveSquircleShape)
                     )
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(accentColor.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MusicNote,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = null,
+                        containerColor = accentColor.copy(alpha = 0.18f),
+                        contentColor = accentColor,
+                        shape = ExpressiveSquircleShape,
+                        size = 40.dp,
+                        iconSize = 18.dp
+                    )
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
                         color = textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -591,15 +653,15 @@ private fun TrackPreviewCapsule(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(accentColor.copy(alpha = 0.15f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(ExpressivePillShape)
+                        .background(accentColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "Track",
                         color = accentColor,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -614,66 +676,62 @@ private fun CategoryFilterChip(
     icon: ImageVector,
     isSelected: Boolean,
     activeColor: Color,
+    cardBg: Color,
     isDarkMode: Boolean,
     textPrimary: Color,
     onClick: () -> Unit
 ) {
+    val onActive = if (activeColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else if (isSelected) 1.04f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-        label = "ChipScale_$label"
+    val corner by animateDpAsState(
+        targetValue = if (isSelected) 24.dp else 14.dp,
+        animationSpec = ExpressiveMotion.spatialSpring(),
+        label = "ChipCorner_$label"
     )
-
+    val bgColor by animateColorAsState(
+        targetValue = if (isSelected) activeColor else cardBg,
+        animationSpec = ExpressiveMotion.effectsSpring(),
+        label = "ChipBg_$label"
+    )
     val textColor by animateColorAsState(
-        targetValue = if (isSelected) Color.White else textPrimary,
+        targetValue = if (isSelected) onActive else textPrimary,
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "ChipTextColor_$label"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.12f else 1f,
+        animationSpec = ExpressiveMotion.spatialSpring(),
+        label = "ChipIconScale_$label"
     )
 
     Box(
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                if (isSelected) activeColor
-                else if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                else Color.Black.copy(alpha = 0.05f)
-            )
-            .border(
-                width = 1.dp,
-                color = if (isSelected) activeColor.copy(alpha = 0.6f)
-                else if (isDarkMode) Color.White.copy(alpha = 0.1f)
-                else Color.Black.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(20.dp)
-            )
+            .heightIn(min = 48.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.93f)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(corner))
+                .background(bgColor)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val iconScale by animateFloatAsState(
-                targetValue = if (isSelected) 1.15f else 1f,
-                animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-                label = "ChipIconScale_$label"
-            )
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isSelected) Color.White
-                else if (isDarkMode) Color.White.copy(alpha = 0.7f)
-                else Color.Black.copy(alpha = 0.6f),
+                tint = if (isSelected) onActive
+                else if (isDarkMode) Color.White.copy(alpha = 0.72f)
+                else Color.Black.copy(alpha = 0.62f),
                 modifier = Modifier
                     .size(15.dp)
                     .graphicsLayer {
@@ -689,9 +747,10 @@ private fun CategoryFilterChip(
                     "Local" -> "Local ($count)"
                     else -> "$label ($count)"
                 },
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                 color = textColor,
                 fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
             )
         }
     }
@@ -701,66 +760,46 @@ private fun CategoryFilterChip(
 private fun CreatePlaylistElevatedCard(
     selectedFilter: String,
     accentColor: Color,
-    cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
     isDarkMode: Boolean,
     onClick: () -> Unit
 ) {
+    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 400f),
-        label = "CreatePlaylistCardScale"
-    )
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(16.dp),
-        color = accentColor.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(20.dp),
+        color = accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f),
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .heightIn(min = 64.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.96f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accentColor,
-                                accentColor.copy(alpha = 0.75f)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            ExpressiveIconBadge(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                containerColor = accentColor,
+                contentColor = onAccent,
+                shape = ExpressiveCookie9Shape,
+                size = 42.dp,
+                iconSize = 22.dp
+            )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Create New Playlist",
                     color = textPrimary,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.ExtraBold
                 )
                 Text(
                     text = when (selectedFilter) {
@@ -776,18 +815,18 @@ private fun CreatePlaylistElevatedCard(
 
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
+                    .size(30.dp)
+                    .clip(ExpressiveSquircleShape)
                     .background(
-                        if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                        else Color.Black.copy(alpha = 0.05f)
+                        if (isDarkMode) Color.White.copy(alpha = 0.10f)
+                        else Color.Black.copy(alpha = 0.06f)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = null,
-                    tint = textSecondary,
+                    tint = textPrimary.copy(alpha = 0.72f),
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -803,7 +842,6 @@ private fun YouTubePlaylistItemRow(
     cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
-    isDarkMode: Boolean,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -820,35 +858,23 @@ private fun YouTubePlaylistItemRow(
             val targetVideoId = if (single.filePath.startsWith("online:")) single.filePath.removePrefix("online:") else ""
             ytTracks?.any { ytTrack ->
                 ytTrack.id == single.id ||
-                (targetVideoId.isNotBlank() && ytTrack.filePath == single.filePath) ||
-                (ytTrack.title.equals(single.title, ignoreCase = true) && ytTrack.artist.equals(single.artist, ignoreCase = true))
+                    (targetVideoId.isNotBlank() && ytTrack.filePath == single.filePath) ||
+                    (ytTrack.title.equals(single.title, ignoreCase = true) && ytTrack.artist.equals(single.artist, ignoreCase = true))
             } ?: false
         } else false
     }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val rowScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-        label = "YtRowScale"
-    )
+    val addedGreen = Color(0xFF34C759)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = rowScale
-                scaleY = rowScale
-            }
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg)
-            .border(
-                width = 1.dp,
-                color = if (isAlreadyInYtPlaylist) Color(0xFF34C759).copy(alpha = 0.3f)
-                else (if (isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)),
-                shape = RoundedCornerShape(14.dp)
-            )
+            .heightIn(min = 64.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isAlreadyInYtPlaylist) addedGreen.copy(alpha = 0.14f) else cardBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -865,7 +891,7 @@ private fun YouTubePlaylistItemRow(
                 Toast.makeText(context, "Added ${effectiveTracks.size} song(s) to \"${ytPlaylist.title}\" (YouTube Music)", Toast.LENGTH_SHORT).show()
                 onDismiss()
             }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -875,13 +901,13 @@ private fun YouTubePlaylistItemRow(
                 contentDescription = ytPlaylist.title,
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(ExpressiveSquircleShape)
             )
         } else {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(ExpressiveSquircleShape)
                     .background(Brush.linearGradient(listOf(Color(0xFFFF0000), Color(0xFFCC0000)))),
                 contentAlignment = Alignment.Center
             ) {
@@ -898,21 +924,22 @@ private fun YouTubePlaylistItemRow(
                     text = ytPlaylist.title,
                     color = textPrimary,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(YouTubeRed.copy(alpha = 0.15f))
-                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                        .clip(ExpressivePillShape)
+                        .background(YouTubeRed.copy(alpha = 0.16f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "YouTube",
                         color = YouTubeRed,
                         fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -930,10 +957,10 @@ private fun YouTubePlaylistItemRow(
                 )
                 if (isAlreadyInYtPlaylist) {
                     Text(
-                        text = "• Already added",
-                        color = Color(0xFF34C759),
+                        text = "• Added",
+                        color = addedGreen,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -942,42 +969,20 @@ private fun YouTubePlaylistItemRow(
         AnimatedContent(
             targetState = isAlreadyInYtPlaylist,
             transitionSpec = {
-                (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn())
+                (scaleIn(ExpressiveMotion.spatialSpring()) + fadeIn())
                     .togetherWith(scaleOut(targetScale = 0.5f) + fadeOut())
             },
             label = "YtCheckmarkAnim"
         ) { alreadyIn ->
-            if (alreadyIn) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF34C759).copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Already Added",
-                        tint = Color(0xFF34C759),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(YouTubeRed.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add",
-                        tint = YouTubeRed,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            ExpressiveIconBadge(
+                imageVector = if (alreadyIn) Icons.Default.CheckCircle else Icons.Default.Add,
+                contentDescription = if (alreadyIn) "Already Added" else "Add",
+                containerColor = if (alreadyIn) addedGreen.copy(alpha = 0.18f) else YouTubeRed.copy(alpha = 0.14f),
+                contentColor = if (alreadyIn) addedGreen else YouTubeRed,
+                shape = if (alreadyIn) ExpressiveCookie12Shape else ExpressiveSquircleShape,
+                size = 34.dp,
+                iconSize = 18.dp
+            )
         }
     }
 }
@@ -990,7 +995,6 @@ private fun CustomOnlinePlaylistItemRow(
     cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
-    isDarkMode: Boolean,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1005,27 +1009,16 @@ private fun CustomOnlinePlaylistItemRow(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val rowScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-        label = "CustomOnlineRowScale"
-    )
+    val addedGreen = Color(0xFF34C759)
+    val onlinePurple = Color(0xFF9C4DFF)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = rowScale
-                scaleY = rowScale
-            }
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg)
-            .border(
-                width = 1.dp,
-                color = if (isAlreadyInPlaylist) Color(0xFF34C759).copy(alpha = 0.3f)
-                else (if (isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)),
-                shape = RoundedCornerShape(14.dp)
-            )
+            .heightIn(min = 64.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isAlreadyInPlaylist) addedGreen.copy(alpha = 0.14f) else cardBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -1043,14 +1036,16 @@ private fun CustomOnlinePlaylistItemRow(
                 Toast.makeText(context, "Added ${effectiveTracks.size} track(s) to \"${onlinePl.name}\"", Toast.LENGTH_SHORT).show()
                 onDismiss()
             }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PlaylistCollageArt(
             tracks = userTracks,
-            modifier = Modifier.size(44.dp),
-            cornerRadius = 10.dp,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(ExpressiveSquircleShape),
+            cornerRadius = 12.dp,
             fallbackGradient = PurpleGradient
         )
 
@@ -1063,21 +1058,22 @@ private fun CustomOnlinePlaylistItemRow(
                     text = onlinePl.name,
                     color = textPrimary,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFF8E2DE2).copy(alpha = 0.15f))
-                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                        .clip(ExpressivePillShape)
+                        .background(onlinePurple.copy(alpha = 0.16f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "Online",
-                        color = Color(0xFF8E2DE2),
+                        color = onlinePurple,
                         fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -1087,6 +1083,7 @@ private fun CustomOnlinePlaylistItemRow(
             ) {
                 Text(
                     text = if (!onlinePl.description.isNullOrBlank()) onlinePl.description else "${userTracks.size} songs",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = textSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -1095,10 +1092,10 @@ private fun CustomOnlinePlaylistItemRow(
                 )
                 if (isAlreadyInPlaylist) {
                     Text(
-                        text = "• Already added",
-                        color = Color(0xFF34C759),
+                        text = "• Added",
+                        color = addedGreen,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -1107,42 +1104,20 @@ private fun CustomOnlinePlaylistItemRow(
         AnimatedContent(
             targetState = isAlreadyInPlaylist,
             transitionSpec = {
-                (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn())
+                (scaleIn(ExpressiveMotion.spatialSpring()) + fadeIn())
                     .togetherWith(scaleOut(targetScale = 0.5f) + fadeOut())
             },
             label = "CustomOnlineCheckmarkAnim"
         ) { alreadyIn ->
-            if (alreadyIn) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF34C759).copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Already Added",
-                        tint = Color(0xFF34C759),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(AccentOrange.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add",
-                        tint = AccentOrange,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            ExpressiveIconBadge(
+                imageVector = if (alreadyIn) Icons.Default.CheckCircle else Icons.Default.Add,
+                contentDescription = if (alreadyIn) "Already Added" else "Add",
+                containerColor = if (alreadyIn) addedGreen.copy(alpha = 0.18f) else AccentOrange.copy(alpha = 0.14f),
+                contentColor = if (alreadyIn) addedGreen else AccentOrange,
+                shape = if (alreadyIn) ExpressiveCookie12Shape else ExpressiveSquircleShape,
+                size = 34.dp,
+                iconSize = 18.dp
+            )
         }
     }
 }
@@ -1155,7 +1130,6 @@ private fun LocalPlaylistItemRow(
     cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
-    isDarkMode: Boolean,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1170,27 +1144,15 @@ private fun LocalPlaylistItemRow(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val rowScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-        label = "LocalRowScale"
-    )
+    val addedGreen = Color(0xFF34C759)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = rowScale
-                scaleY = rowScale
-            }
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg)
-            .border(
-                width = 1.dp,
-                color = if (isAlreadyInPlaylist) Color(0xFF34C759).copy(alpha = 0.3f)
-                else (if (isDarkMode) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)),
-                shape = RoundedCornerShape(14.dp)
-            )
+            .heightIn(min = 64.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isAlreadyInPlaylist) addedGreen.copy(alpha = 0.14f) else cardBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -1208,14 +1170,16 @@ private fun LocalPlaylistItemRow(
                 Toast.makeText(context, "Added ${effectiveTracks.size} track(s) to \"${localPl.name}\"", Toast.LENGTH_SHORT).show()
                 onDismiss()
             }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PlaylistCollageArt(
             tracks = localTracks,
-            modifier = Modifier.size(44.dp),
-            cornerRadius = 10.dp,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(ExpressiveSquircleShape),
+            cornerRadius = 12.dp,
             fallbackGradient = listOf(Color(0xFF34C759), Color(0xFF1B8A38))
         )
 
@@ -1228,21 +1192,22 @@ private fun LocalPlaylistItemRow(
                     text = localPl.name,
                     color = textPrimary,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFF34C759).copy(alpha = 0.15f))
-                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                        .clip(ExpressivePillShape)
+                        .background(addedGreen.copy(alpha = 0.16f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "Local",
-                        color = Color(0xFF34C759),
+                        color = addedGreen,
                         fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -1252,6 +1217,7 @@ private fun LocalPlaylistItemRow(
             ) {
                 Text(
                     text = "${localTracks.size} songs",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = textSecondary,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -1260,10 +1226,10 @@ private fun LocalPlaylistItemRow(
                 )
                 if (isAlreadyInPlaylist) {
                     Text(
-                        text = "• Already added",
-                        color = Color(0xFF34C759),
+                        text = "• Added",
+                        color = addedGreen,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -1272,42 +1238,20 @@ private fun LocalPlaylistItemRow(
         AnimatedContent(
             targetState = isAlreadyInPlaylist,
             transitionSpec = {
-                (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn())
+                (scaleIn(ExpressiveMotion.spatialSpring()) + fadeIn())
                     .togetherWith(scaleOut(targetScale = 0.5f) + fadeOut())
             },
             label = "LocalCheckmarkAnim"
         ) { alreadyIn ->
-            if (alreadyIn) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF34C759).copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Already Added",
-                        tint = Color(0xFF34C759),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF34C759).copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add",
-                        tint = Color(0xFF34C759),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            ExpressiveIconBadge(
+                imageVector = if (alreadyIn) Icons.Default.CheckCircle else Icons.Default.Add,
+                contentDescription = if (alreadyIn) "Already Added" else "Add",
+                containerColor = addedGreen.copy(alpha = if (alreadyIn) 0.18f else 0.14f),
+                contentColor = addedGreen,
+                shape = if (alreadyIn) ExpressiveCookie12Shape else ExpressiveSquircleShape,
+                size = 34.dp,
+                iconSize = 18.dp
+            )
         }
     }
 }
@@ -1319,21 +1263,32 @@ fun CreatePlaylistChoiceDialog(
     onSelectType: (type: String) -> Unit, // "youtube", "online", "local"
     onDismiss: () -> Unit
 ) {
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val sheetBg = if (isDarkMode) (if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF1A1A2E)) else Color(0xFFFFFFFF)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
-    val cardBg = if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
+    val isPureBlack = LocalIsPureBlack.current
+    val sheetBg = when {
+        isPureBlack -> Color(0xFF111115)
+        isDarkMode -> Color(0xFF1B1B26)
+        else -> Color(0xFFFBFBFF)
+    }
+    val cardBg = when {
+        isPureBlack -> Color(0xFF1B1B23)
+        isDarkMode -> Color(0xFF262636)
+        else -> Color(0xFFF0F0F6)
+    }
+    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
+    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6A)
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
         containerColor = sheetBg,
+        tonalElevation = 0.dp,
         title = {
             Text(
                 text = "Create New Playlist",
                 color = textPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
+                letterSpacing = (-0.4).sp
             )
         },
         text = {
@@ -1347,6 +1302,7 @@ fun CreatePlaylistChoiceDialog(
                         subtitle = "Syncs with your YouTube account",
                         icon = Icons.Default.CloudQueue,
                         iconTint = YouTubeRed,
+                        badgeShape = ExpressiveSoftBurstShape,
                         cardBg = cardBg,
                         textPrimary = textPrimary,
                         textSecondary = textSecondary,
@@ -1359,6 +1315,7 @@ fun CreatePlaylistChoiceDialog(
                     subtitle = "Online streaming playlist with cloud backup",
                     icon = Icons.Default.Stream,
                     iconTint = AccentOrange,
+                    badgeShape = ExpressiveCookie9Shape,
                     cardBg = cardBg,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
@@ -1370,6 +1327,7 @@ fun CreatePlaylistChoiceDialog(
                     subtitle = "Stored locally on your phone",
                     icon = Icons.Default.LibraryMusic,
                     iconTint = Color(0xFF34C759),
+                    badgeShape = ExpressiveClover4Shape,
                     cardBg = cardBg,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
@@ -1379,8 +1337,12 @@ fun CreatePlaylistChoiceDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSecondary)
+            TextButton(
+                onClick = onDismiss,
+                shape = ExpressivePillShape,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", color = textSecondary, fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -1392,6 +1354,7 @@ private fun ChoiceDialogOption(
     subtitle: String,
     icon: ImageVector,
     iconTint: Color,
+    badgeShape: Shape,
     cardBg: Color,
     textPrimary: Color,
     textSecondary: Color,
@@ -1399,41 +1362,33 @@ private fun ChoiceDialogOption(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-        label = "ChoiceOptionScale_$title"
-    )
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
-        border = BorderStroke(1.dp, iconTint.copy(alpha = 0.25f)),
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .heightIn(min = 64.dp)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.96f)
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(iconTint.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-            }
+            ExpressiveIconBadge(
+                imageVector = icon,
+                contentDescription = null,
+                containerColor = iconTint.copy(alpha = 0.18f),
+                contentColor = iconTint,
+                shape = badgeShape,
+                size = 42.dp,
+                iconSize = 20.dp
+            )
             Column {
-                Text(title, color = textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(title, color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(subtitle, color = textSecondary, fontSize = 11.sp)
             }
         }

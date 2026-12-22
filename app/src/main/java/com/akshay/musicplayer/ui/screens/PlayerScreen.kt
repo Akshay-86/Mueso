@@ -1,73 +1,101 @@
 package com.akshay.musicplayer.ui.screens
 
 import android.util.Log
-
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.size
-
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.components.AlbumArtBackground
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
 import com.akshay.musicplayer.ui.components.LyricsView
-import com.akshay.musicplayer.ui.components.PlayerControls
 import com.akshay.musicplayer.ui.components.OfflineActionsOverlay
 import com.akshay.musicplayer.ui.components.QueueBottomSheet
 import com.akshay.musicplayer.ui.components.SleepTimerBottomSheet
 import com.akshay.musicplayer.ui.components.SleepTimerMode
-
-import com.akshay.musicplayer.ui.components.SongInfo
+import com.akshay.musicplayer.ui.components.WavyProgressBar
 import com.akshay.musicplayer.ui.state.PlaybackState
-import com.akshay.musicplayer.ui.state.PlayerUiState
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
+import java.util.Locale
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 
 private val AccentOrange: Color
     @Composable
     get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
+
+private fun reelOnAccent(accent: Color): Color =
+    if (accent.luminance() > 0.45f) Color(0xFF101216) else Color.White
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -111,11 +139,17 @@ fun PlayerScreen(
             false -> Icons.Default.CloudQueue
             null -> Icons.Default.MusicNote
         }
+        val emptyShape = when (isOfflineRealm) {
+            true -> ExpressiveSquircleShape
+            false -> ExpressiveCookie9Shape
+            null -> ExpressiveCookie9Shape
+        }
+        val accent = AccentOrange
 
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(androidx.compose.material3.MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -123,33 +157,39 @@ fun PlayerScreen(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.padding(32.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(AccentOrange.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(ExpressiveSoftBurstShape)
+                            .background(accent.copy(alpha = if (isDarkMode) 0.08f else 0.10f))
+                    )
+                    ExpressiveIconBadge(
                         imageVector = emptyIcon,
                         contentDescription = null,
-                        tint = AccentOrange,
-                        modifier = Modifier.size(40.dp)
+                        containerColor = accent.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
+                        contentColor = if (!isDarkMode && accent.luminance() > 0.6f) Color(0xFF121218) else accent,
+                        shape = emptyShape,
+                        size = 80.dp,
+                        iconSize = 38.dp
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(22.dp))
                 Text(
                     text = emptyTitle,
-                    color = if (isDarkMode) Color.White else Color(0xFF1D1D1F),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    color = if (isDarkMode) Color.White else Color(0xFF16161C),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = emptySubtitle,
-                    color = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF1D1D1F).copy(alpha = 0.5f),
+                    color = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6B),
                     fontSize = 14.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 280.dp)
                 )
             }
         }
@@ -478,7 +518,8 @@ fun PlayerPageContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Space for top navigation bar
@@ -523,7 +564,7 @@ fun PlayerPageContent(
             // Bottom section: Song info, actions, and playback controls
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -531,7 +572,7 @@ fun PlayerPageContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        SongInfo(
+                        ReelSongInfo(
                             track = track,
                             onArtistClick = { viewModel.openArtistByName(track.artist) },
                             modifier = Modifier.fillMaxWidth()
@@ -539,22 +580,21 @@ fun PlayerPageContent(
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         com.akshay.musicplayer.ui.components.AudioQualityCapsule(
                             audioFormat = activeAudioFormat
                         )
-                        IconButton(
-                            onClick = { showTrackMenuSheet = true },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Track options",
-                                tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Track options",
+                            containerColor = Color.White.copy(alpha = 0.14f),
+                            contentColor = Color.White.copy(alpha = 0.92f),
+                            shape = ExpressiveSquircleShape,
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            onClick = { showTrackMenuSheet = true }
+                        )
                     }
                 }
 
@@ -627,7 +667,7 @@ fun PlayerPageContent(
                     )
                 }
 
-                PlayerControls(
+                ReelPlayerControls(
                     playbackState = playbackState,
                     onPlayPauseClick = {
                         if (!isCurrentRealmActive) {
@@ -667,13 +707,318 @@ fun PlayerPageContent(
     }
 }
 
+// ─── Expressive Reel Song Info ───
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReelSongInfo(
+    track: TrackEntity,
+    onArtistClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val artistInteraction = remember { MutableInteractionSource() }
+    val isArtistPressed by artistInteraction.collectIsPressedAsState()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 8.dp)
+    ) {
+        Text(
+            text = track.title,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = 25.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+                lineHeight = 30.sp
+            ),
+            color = Color.White,
+            maxLines = 1,
+            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Surface(
+            shape = ExpressivePillShape,
+            color = Color.White.copy(alpha = 0.14f),
+            modifier = Modifier
+                .expressivePressScale(pressed = isArtistPressed, pressedScale = 0.95f)
+                .clip(ExpressivePillShape)
+                .clickable(
+                    interactionSource = artistInteraction,
+                    indication = null,
+                    onClick = onArtistClick
+                )
+        ) {
+            Text(
+                text = track.artist,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.92f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+// ─── Expressive Reel Playback Controls (WavyProgressBar + Morphing Play/Pause) ───
+
+@Composable
+private fun ReelPlayerControls(
+    playbackState: PlaybackState,
+    onPlayPauseClick: () -> Unit,
+    onNextClick: () -> Unit,
+    onPreviousClick: () -> Unit,
+    onSeek: (Long) -> Unit,
+    isResolvingTrack: Boolean,
+    playButtonPosition: String,
+    modifier: Modifier = Modifier
+) {
+    var isSeeking by remember { mutableStateOf(false) }
+    var userSeekFraction by remember { mutableFloatStateOf(0f) }
+    var pendingSeekPosition by remember { mutableStateOf<Long?>(null) }
+    var showRemainingTime by remember { mutableStateOf(false) }
+
+    LaunchedEffect(playbackState.currentPositionMs) {
+        if (pendingSeekPosition != null && kotlin.math.abs(playbackState.currentPositionMs - pendingSeekPosition!!) <= 1500L) {
+            pendingSeekPosition = null
+        }
+    }
+    LaunchedEffect(playbackState.currentTrackId) {
+        pendingSeekPosition = null
+    }
+
+    val durationMs = playbackState.durationMs.coerceAtLeast(1L)
+    val displayPosMs = if (isSeeking) {
+        (userSeekFraction * durationMs).toLong()
+    } else {
+        pendingSeekPosition ?: playbackState.currentPositionMs
+    }
+    val progress = (displayPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    val showLoading = isSeeking || isResolvingTrack || (playbackState.isBuffering && playbackState.isPlaying)
+    val accent = AccentOrange
+    val onAccent = reelOnAccent(accent)
+
+    val playPauseButton: @Composable (Boolean) -> Unit = { isHeroCenter ->
+        val buttonSize = if (isHeroCenter) 68.dp else 56.dp
+        val iconSize = if (isHeroCenter) 34.dp else 28.dp
+        val cornerRadius by animateDpAsState(
+            targetValue = when {
+                isHeroCenter && playbackState.isPlaying -> 20.dp
+                isHeroCenter -> 34.dp
+                playbackState.isPlaying -> 16.dp
+                else -> 28.dp
+            },
+            animationSpec = ExpressiveMotion.spatialSpring(),
+            label = "reelPlayCorner"
+        )
+        val interaction = remember { MutableInteractionSource() }
+        val isPressed by interaction.collectIsPressedAsState()
+
+        Box(
+            modifier = Modifier
+                .expressivePressScale(pressed = isPressed, pressedScale = 0.90f)
+                .size(buttonSize)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(accent)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onPlayPauseClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (showLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(if (isHeroCenter) 28.dp else 24.dp),
+                    color = onAccent,
+                    strokeWidth = 3.dp
+                )
+            } else {
+                AnimatedContent(
+                    targetState = playbackState.isPlaying,
+                    transitionSpec = {
+                        (scaleIn(initialScale = 0.65f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn())
+                            .togetherWith(scaleOut(targetScale = 0.65f, animationSpec = ExpressiveMotion.effectsSpring()) + fadeOut())
+                    },
+                    label = "reelPlayPauseIcon"
+                ) { isPlaying ->
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = onAccent,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+            }
+        }
+    }
+
+    val wavySlider: @Composable (Modifier) -> Unit = { sliderModifier ->
+        Column(modifier = sliderModifier) {
+            AnimatedVisibility(
+                visible = isSeeking,
+                enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Surface(
+                    shape = ExpressivePillShape,
+                    color = accent,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                ) {
+                    Text(
+                        text = formatReelTime(displayPosMs),
+                        color = onAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            WavyProgressBar(
+                progress = progress,
+                isPlaying = playbackState.isPlaying && !isSeeking,
+                activeColor = accent,
+                trackColor = Color.White.copy(alpha = 0.24f),
+                thumbColor = Color.White,
+                waveAmplitude = 4.dp,
+                wavelength = 28.dp,
+                strokeWidth = 3.8.dp,
+                showThumb = true,
+                interactive = true,
+                onSeek = { fraction ->
+                    isSeeking = true
+                    userSeekFraction = fraction
+                },
+                onSeekFinished = {
+                    val target = (userSeekFraction * durationMs).toLong()
+                    pendingSeekPosition = target
+                    onSeek(target)
+                    isSeeking = false
+                }
+            )
+        }
+    }
+
+    val timeRow: @Composable (Modifier) -> Unit = { timeModifier ->
+        Row(
+            modifier = timeModifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = formatReelTime(displayPosMs),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                color = Color.White.copy(alpha = 0.82f)
+            )
+            val remainingMs = (durationMs - displayPosMs).coerceAtLeast(0L)
+            Surface(
+                shape = ExpressivePillShape,
+                color = Color.White.copy(alpha = if (showRemainingTime) 0.16f else 0.0f),
+                modifier = Modifier
+                    .clip(ExpressivePillShape)
+                    .clickable { showRemainingTime = !showRemainingTime }
+            ) {
+                Text(
+                    text = if (showRemainingTime) "-${formatReelTime(remainingMs)}" else formatReelTime(playbackState.durationMs),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    color = Color.White.copy(alpha = 0.82f),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        when (playButtonPosition) {
+            "Right" -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    wavySlider(Modifier.weight(1f))
+                    playPauseButton(false)
+                }
+                timeRow(Modifier.padding(start = 4.dp, end = 68.dp))
+            }
+            "Center" -> {
+                wavySlider(Modifier.fillMaxWidth())
+                timeRow(Modifier.padding(horizontal = 4.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.SkipPrevious,
+                        contentDescription = "Previous track",
+                        containerColor = Color.White.copy(alpha = 0.14f),
+                        contentColor = Color.White,
+                        shape = ExpressiveSquircleShape,
+                        size = 50.dp,
+                        iconSize = 26.dp,
+                        onClick = onPreviousClick
+                    )
+                    playPauseButton(true)
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = "Next track",
+                        containerColor = Color.White.copy(alpha = 0.14f),
+                        contentColor = Color.White,
+                        shape = ExpressiveSquircleShape,
+                        size = 50.dp,
+                        iconSize = 26.dp,
+                        onClick = onNextClick
+                    )
+                }
+            }
+            else -> { // "Left" (Default)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    playPauseButton(false)
+                    wavySlider(Modifier.weight(1f))
+                }
+                timeRow(Modifier.padding(start = 68.dp, end = 4.dp))
+            }
+        }
+    }
+}
+
+private fun formatReelTime(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1000).coerceAtLeast(0)
+    val seconds = totalSeconds % 60
+    val minutes = (totalSeconds / 60) % 60
+    val hours = totalSeconds / 3600
+    return if (hours > 0) {
+        String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    }
+}
+
 // ─── Modern Empty Player View ───
 
 @Composable
 private fun PlayerEmptyStateView(isDarkMode: Boolean) {
-    val bgColor = if (isDarkMode) Color(0xFF0F0F14) else Color(0xFFF2F2F7)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF6E6E73)
+    val bgColor = if (isDarkMode) Color(0xFF0D0D12) else Color(0xFFF5F4F9)
+    val textPrimary = if (isDarkMode) Color.White else Color(0xFF16161C)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6B)
+    val accent = AccentOrange
 
     Box(
         modifier = Modifier
@@ -686,33 +1031,38 @@ private fun PlayerEmptyStateView(isDarkMode: Boolean) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(32.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(90.dp)
-                    .clip(CircleShape)
-                    .background(AccentOrange.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(128.dp)
+                        .clip(ExpressiveSoftBurstShape)
+                        .background(accent.copy(alpha = if (isDarkMode) 0.08f else 0.10f))
+                )
+                ExpressiveIconBadge(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = AccentOrange,
-                    modifier = Modifier.size(44.dp)
+                    containerColor = accent.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
+                    contentColor = if (!isDarkMode && accent.luminance() > 0.6f) Color(0xFF16161C) else accent,
+                    shape = ExpressiveCookie9Shape,
+                    size = 86.dp,
+                    iconSize = 40.dp
                 )
             }
 
             Text(
                 text = "No Song Playing",
                 color = textPrimary,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp
             )
 
             Text(
                 text = "Pick a song from your Offline Library or Online Charts to start playing",
                 color = textSub,
                 fontSize = 14.sp,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                lineHeight = 20.sp,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 280.dp)
             )
         }

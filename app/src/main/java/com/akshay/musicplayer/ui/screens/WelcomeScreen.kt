@@ -7,11 +7,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -25,12 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,11 +41,22 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.akshay.musicplayer.R
 import com.akshay.musicplayer.data.backup.GoogleDriveBackupRepository
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalAccentColor
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import com.akshay.musicplayer.util.BatteryOptimizationHelper
 import com.akshay.musicplayer.util.PermissionHelper
+
+private fun welcomeOnColor(background: Color): Color =
+    if (background.luminance() > 0.56f) Color(0xFF141218) else Color.White
 
 @Composable
 fun WelcomeScreen(
@@ -53,31 +66,39 @@ fun WelcomeScreen(
 ) {
     val context = LocalContext.current
     val accentColor = LocalAccentColor.current
+    val onAccentColor = welcomeOnColor(accentColor)
     val isPureBlack = LocalIsPureBlack.current
 
     val rawBgColor = if (isDarkMode) {
-        if (isPureBlack) Color(0xFF000000) else Color(0xFF0D0D12)
+        if (isPureBlack) Color(0xFF000000) else Color(0xFF0E0D11)
     } else {
-        Color(0xFFF7F8FA)
+        Color(0xFFF3F1F6)
     }
     val rawCardBg = if (isDarkMode) {
-        if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF1A1A24)
+        if (isPureBlack) Color(0xFF111114) else Color(0xFF19181F)
     } else {
-        Color.White
+        Color(0xFFFFFFFF)
     }
-    val rawBorderColor = if (isDarkMode) {
-        Color.White.copy(alpha = 0.08f)
+    val rawTonalSubtle = if (isDarkMode) {
+        if (isPureBlack) Color(0xFF1C1C22) else Color(0xFF24232D)
     } else {
-        Color.Black.copy(alpha = 0.06f)
+        Color(0xFFECE9F1)
     }
 
-    val bgColor by animateColorAsState(targetValue = rawBgColor, label = "welcome_bg_color")
-    val cardBg by animateColorAsState(targetValue = rawCardBg, label = "welcome_card_bg")
-    val borderColor by animateColorAsState(targetValue = rawBorderColor, label = "welcome_border_color")
+    val bgColor by animateColorAsState(
+        targetValue = rawBgColor,
+        animationSpec = ExpressiveMotion.effectsSpring(),
+        label = "welcome_bg_color"
+    )
+    val cardBg by animateColorAsState(
+        targetValue = rawCardBg,
+        animationSpec = ExpressiveMotion.effectsSpring(),
+        label = "welcome_card_bg"
+    )
 
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1A1A1A)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.65f) else Color(0xFF6B7280)
-    val emeraldSuccessColor = Color(0xFF10B981)
+    val textPrimary = if (isDarkMode) Color(0xFFF6F4FA) else Color(0xFF1B1B1F)
+    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.65f) else Color(0xFF636169)
+    val emeraldSuccessColor = if (isDarkMode) Color(0xFF34D399) else Color(0xFF059669)
 
     // Permission States
     var isAudioGranted by remember { mutableStateOf(PermissionHelper.isAudioPermissionGranted(context)) }
@@ -163,27 +184,38 @@ fun WelcomeScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                // ─── CENTERED HEADER: Compact Logo & Title ───
+                // ─── CENTERED HEADER: Expressive Logo Badge & Title ───
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 4.dp),
+                        .padding(top = 12.dp, bottom = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_logo),
-                        contentDescription = "Mueso Logo",
-                        modifier = Modifier.size(44.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(ExpressiveSoftBurstShape)
+                            .background(accentColor.copy(alpha = if (isDarkMode) 0.20f else 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_logo),
+                            contentDescription = "Mueso Logo",
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(ExpressiveSquircleShape)
+                        )
+                    }
 
                     Text(
                         text = "Welcome to Mueso",
                         color = textPrimary,
-                        fontSize = 23.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.6).sp,
                         textAlign = TextAlign.Center
                     )
 
@@ -202,12 +234,12 @@ fun WelcomeScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "CHOOSE YOUR INTERFACE",
+                        text = "Choose your interface",
                         color = accentColor,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.3).sp,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
                     )
 
                     val isReelSwiperActive = selectedLayout == "reels" || selectedLayout == "dual"
@@ -215,17 +247,19 @@ fun WelcomeScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // Card 1: Reel Swiper (Full-screen vertical swipe player)
                         UiStyleCard(
                             title = "Reel Swiper",
                             subtitle = "Full-screen vertical swipe player",
                             icon = Icons.Default.ViewCarousel,
+                            badgeShape = ExpressiveCookie9Shape,
                             isSelected = isReelSwiperActive,
                             accentColor = accentColor,
+                            onAccentColor = onAccentColor,
                             cardBg = cardBg,
-                            borderColor = borderColor,
+                            tonalSubtle = rawTonalSubtle,
                             textPrimary = textPrimary,
                             textSub = textSub,
                             isDarkMode = isDarkMode,
@@ -243,10 +277,12 @@ fun WelcomeScreen(
                             title = "Classic",
                             subtitle = "Bottom docked mini player",
                             icon = Icons.Default.Dashboard,
+                            badgeShape = ExpressiveSoftBurstShape,
                             isSelected = isClassicActive,
                             accentColor = accentColor,
+                            onAccentColor = onAccentColor,
                             cardBg = cardBg,
-                            borderColor = borderColor,
+                            tonalSubtle = rawTonalSubtle,
                             textPrimary = textPrimary,
                             textSub = textSub,
                             isDarkMode = isDarkMode,
@@ -263,14 +299,14 @@ fun WelcomeScreen(
                     // Animated toggle for "Dual Realm Mode" when Reel Swiper is active
                     AnimatedVisibility(
                         visible = isReelSwiperActive,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
+                        enter = fadeIn(ExpressiveMotion.effectsSpring()) + expandVertically(ExpressiveMotion.spatialSpring()),
+                        exit = fadeOut(ExpressiveMotion.effectsSpring()) + shrinkVertically(ExpressiveMotion.spatialSpring())
                     ) {
                         DualRealmToggleCard(
                             isEnabled = selectedLayout == "dual",
                             accentColor = accentColor,
                             cardBg = cardBg,
-                            borderColor = borderColor,
+                            tonalSubtle = rawTonalSubtle,
                             textPrimary = textPrimary,
                             textSub = textSub,
                             isDarkMode = isDarkMode,
@@ -289,12 +325,12 @@ fun WelcomeScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "PERMISSIONS & SETUP",
-                        color = textSub,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.padding(start = 2.dp, top = 4.dp, bottom = 2.dp)
+                        text = "Permissions & setup",
+                        color = textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.3).sp,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
                     )
 
                     // Card 1: Music & Audio Access
@@ -302,11 +338,13 @@ fun WelcomeScreen(
                         title = "Music & Audio Files",
                         description = "Index local MP3s & device downloads",
                         icon = Icons.Default.MusicNote,
+                        badgeShape = ExpressiveCookie9Shape,
                         isGranted = isAudioGranted,
                         actionLabel = "Grant",
                         accentColor = accentColor,
+                        onAccentColor = onAccentColor,
                         cardBg = cardBg,
-                        borderColor = borderColor,
+                        tonalSubtle = rawTonalSubtle,
                         textPrimary = textPrimary,
                         textSub = textSub,
                         successColor = emeraldSuccessColor,
@@ -321,11 +359,13 @@ fun WelcomeScreen(
                         title = "Lockscreen Controls",
                         description = "Media playback controls & lockscreen art",
                         icon = Icons.Default.Notifications,
+                        badgeShape = ExpressiveClover4Shape,
                         isGranted = isNotificationGranted,
                         actionLabel = "Enable",
                         accentColor = accentColor,
+                        onAccentColor = onAccentColor,
                         cardBg = cardBg,
-                        borderColor = borderColor,
+                        tonalSubtle = rawTonalSubtle,
                         textPrimary = textPrimary,
                         textSub = textSub,
                         successColor = emeraldSuccessColor,
@@ -344,11 +384,13 @@ fun WelcomeScreen(
                         title = "Background Playback",
                         description = "Prevents system from stopping audio",
                         icon = Icons.Default.Bolt,
+                        badgeShape = ExpressiveSoftBurstShape,
                         isGranted = isBatteryIgnored,
                         actionLabel = "Allow",
                         accentColor = accentColor,
+                        onAccentColor = onAccentColor,
                         cardBg = cardBg,
-                        borderColor = borderColor,
+                        tonalSubtle = rawTonalSubtle,
                         textPrimary = textPrimary,
                         textSub = textSub,
                         successColor = emeraldSuccessColor,
@@ -365,11 +407,13 @@ fun WelcomeScreen(
                         title = "Google Drive Backup",
                         description = if (isDriveConnected && driveEmail != null) "Synced with $driveEmail" else "Sync playlists & preferences (Optional)",
                         icon = Icons.Default.CloudUpload,
+                        badgeShape = ExpressiveSquircleShape,
                         isGranted = isDriveConnected,
                         actionLabel = "Connect",
                         accentColor = accentColor,
+                        onAccentColor = onAccentColor,
                         cardBg = cardBg,
-                        borderColor = borderColor,
+                        tonalSubtle = rawTonalSubtle,
                         textPrimary = textPrimary,
                         textSub = textSub,
                         successColor = emeraldSuccessColor,
@@ -386,11 +430,13 @@ fun WelcomeScreen(
                         title = "Guest Personalization",
                         description = if (isGuestPersonalizationEnabled) "Anonymous recommendations active" else "Adapt music taste without sign-in",
                         icon = Icons.Default.Tune,
+                        badgeShape = ExpressiveClover4Shape,
                         isGranted = isGuestPersonalizationEnabled,
                         actionLabel = "Enable",
                         accentColor = accentColor,
+                        onAccentColor = onAccentColor,
                         cardBg = cardBg,
-                        borderColor = borderColor,
+                        tonalSubtle = rawTonalSubtle,
                         textPrimary = textPrimary,
                         textSub = textSub,
                         successColor = emeraldSuccessColor,
@@ -401,49 +447,58 @@ fun WelcomeScreen(
                         }
                     )
                 }
+
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
             // ─── BOTTOM SECTION: "Skip Setup" ABOVE "Continue to Mueso" ───
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 6.dp),
+                    .padding(top = 6.dp, bottom = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Noticeable skip button above Continue to Mueso
-                Text(
-                    text = "Skip Setup",
-                    color = accentColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    textDecoration = TextDecoration.Underline,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onContinue)
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
-                )
+                // Noticeable skip button above Continue to Mueso (>=48dp touch height)
+                TextButton(
+                    onClick = onContinue,
+                    shape = ExpressivePillShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = "Skip Setup",
+                        color = accentColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                val continueInteraction = remember { MutableInteractionSource() }
+                val continuePressed by continueInteraction.collectIsPressedAsState()
 
                 // Continue button: active ONLY when all permissions are granted!
                 Button(
                     onClick = onContinue,
                     enabled = allPermissionsGranted,
+                    interactionSource = continueInteraction,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentColor,
-                        disabledContainerColor = if (isDarkMode) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
-                        disabledContentColor = textSub.copy(alpha = 0.55f)
+                        contentColor = onAccentColor,
+                        disabledContainerColor = rawTonalSubtle,
+                        disabledContentColor = textSub.copy(alpha = 0.65f)
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                    shape = ExpressivePillShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(54.dp)
+                        .expressivePressScale(continuePressed && allPermissionsGranted, pressedScale = 0.96f)
                 ) {
                     Text(
                         text = if (allPermissionsGranted) "Continue to Mueso" else "Grant All Permissions to Continue",
-                        color = if (allPermissionsGranted) Color.White else textSub.copy(alpha = 0.55f),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.2).sp
                     )
                 }
             }
@@ -456,11 +511,13 @@ private fun WelcomePermissionCard(
     title: String,
     description: String,
     icon: ImageVector,
+    badgeShape: Shape,
     isGranted: Boolean,
     actionLabel: String,
     accentColor: Color,
+    onAccentColor: Color,
     cardBg: Color,
-    borderColor: Color,
+    tonalSubtle: Color,
     textPrimary: Color,
     textSub: Color,
     successColor: Color,
@@ -469,44 +526,42 @@ private fun WelcomePermissionCard(
     onAction: () -> Unit
 ) {
     val animatedBadgeBg by animateColorAsState(
-        targetValue = if (isGranted) successColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f)
-        else accentColor.copy(alpha = if (isDarkMode) 0.12f else 0.08f),
+        targetValue = if (isGranted) successColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f)
+        else accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f),
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "perm_badge_bg"
     )
     val animatedBadgeTint by animateColorAsState(
         targetValue = if (isGranted) successColor else accentColor,
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "perm_badge_tint"
+    )
+    val animatedCardBg by animateColorAsState(
+        targetValue = if (isGranted) {
+            if (isDarkMode) successColor.copy(alpha = 0.08f) else successColor.copy(alpha = 0.06f)
+        } else cardBg,
+        animationSpec = ExpressiveMotion.effectsSpring(),
+        label = "perm_card_bg"
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg)
-            .border(
-                width = 1.dp,
-                color = borderColor,
-                shape = RoundedCornerShape(14.dp)
-            )
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .clip(RoundedCornerShape(22.dp))
+            .background(animatedCardBg)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Left icon in an M3 squircle badge (RoundedCornerShape(12.dp))
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(animatedBadgeBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (isGranted) Icons.Default.Check else icon,
-                contentDescription = null,
-                tint = animatedBadgeTint,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        ExpressiveIconBadge(
+            imageVector = if (isGranted) Icons.Default.Check else icon,
+            contentDescription = null,
+            containerColor = animatedBadgeBg,
+            contentColor = animatedBadgeTint,
+            shape = badgeShape,
+            size = 44.dp,
+            iconSize = 20.dp
+        )
 
         Column(
             modifier = Modifier.weight(1f),
@@ -519,27 +574,23 @@ private fun WelcomePermissionCard(
                 Text(
                     text = title,
                     color = textPrimary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (isOptional) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(
-                                if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                                else Color.Black.copy(alpha = 0.05f)
-                            )
-                            .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            .clip(ExpressivePillShape)
+                            .background(tonalSubtle)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "Optional",
                             color = textSub,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.2.sp
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -559,28 +610,26 @@ private fun WelcomePermissionCard(
         AnimatedContent(
             targetState = isGranted,
             transitionSpec = {
-                fadeIn() togetherWith fadeOut()
+                fadeIn(ExpressiveMotion.effectsSpring()) togetherWith fadeOut(ExpressiveMotion.effectsSpring())
             },
             label = "perm_state_transition"
         ) { granted ->
             if (granted) {
-                // Emerald/success accent badge, checkmark, and subtle "Active" pill
+                // Borderless emerald tonal pill
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(successColor.copy(alpha = if (isDarkMode) 0.14f else 0.10f))
-                        .border(
-                            width = 1.dp,
-                            color = successColor.copy(alpha = 0.28f),
-                            shape = RoundedCornerShape(20.dp)
-                        )
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(ExpressivePillShape)
                         .then(
                             if (isOptional) Modifier.clickable { onAction() } else Modifier
-                        )
-                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
+                        modifier = Modifier
+                            .clip(ExpressivePillShape)
+                            .background(successColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -588,34 +637,38 @@ private fun WelcomePermissionCard(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
                             tint = successColor,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = "Active",
                             color = successColor,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             } else {
-                // Clear CTA button with minimum 48dp touch target, high-contrast button styling
+                val actionInteraction = remember { MutableInteractionSource() }
+                val actionPressed by actionInteraction.collectIsPressedAsState()
+
                 Button(
                     onClick = onAction,
+                    interactionSource = actionInteraction,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accentColor,
-                        contentColor = Color.White
+                        contentColor = onAccentColor
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                    shape = ExpressivePillShape,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
+                        .defaultMinSize(minWidth = 74.dp, minHeight = 48.dp)
                         .height(48.dp)
+                        .expressivePressScale(actionPressed)
                 ) {
                     Text(
                         text = actionLabel,
-                        color = Color.White,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -629,83 +682,77 @@ private fun UiStyleCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
+    badgeShape: Shape,
     isSelected: Boolean,
     accentColor: Color,
+    onAccentColor: Color,
     cardBg: Color,
-    borderColor: Color,
+    tonalSubtle: Color,
     textPrimary: Color,
     textSub: Color,
     isDarkMode: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
     val animatedBg by animateColorAsState(
-        targetValue = if (isSelected) accentColor.copy(alpha = if (isDarkMode) 0.12f else 0.08f) else cardBg,
+        targetValue = if (isSelected) accentColor.copy(alpha = if (isDarkMode) 0.22f else 0.16f) else cardBg,
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "ui_style_bg"
     )
-    val animatedBorderColor by animateColorAsState(
-        targetValue = if (isSelected) accentColor else borderColor,
-        label = "ui_style_border"
+    val animatedCorner by animateDpAsState(
+        targetValue = if (isSelected) 26.dp else 20.dp,
+        animationSpec = ExpressiveMotion.spatialSpring(),
+        label = "ui_style_corner"
     )
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 98.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .expressivePressScale(isPressed, pressedScale = 0.96f)
+            .defaultMinSize(minHeight = 112.dp)
+            .clip(RoundedCornerShape(animatedCorner))
             .background(animatedBg)
-            .border(
-                width = if (isSelected) 1.6.dp else 1.dp,
-                color = animatedBorderColor,
-                shape = RoundedCornerShape(14.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                onClick = onClick
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 16.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (isSelected) accentColor.copy(alpha = 0.20f)
-                            else textSub.copy(alpha = 0.10f)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (isSelected) accentColor else textSub,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
+                ExpressiveIconBadge(
+                    imageVector = icon,
+                    contentDescription = null,
+                    containerColor = if (isSelected) accentColor else tonalSubtle,
+                    contentColor = if (isSelected) onAccentColor else textSub,
+                    shape = badgeShape,
+                    size = 42.dp,
+                    iconSize = 20.dp
+                )
 
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
-                        .background(if (isSelected) accentColor else Color.Transparent)
-                        .border(
-                            width = if (isSelected) 0.dp else 1.5.dp,
-                            color = if (isSelected) Color.Transparent else textSub.copy(alpha = 0.35f),
-                            shape = CircleShape
-                        ),
+                        .background(if (isSelected) accentColor else tonalSubtle),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSelected) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Selected",
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
+                            tint = onAccentColor,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
@@ -715,15 +762,16 @@ private fun UiStyleCard(
                 Text(
                     text = title,
                     color = textPrimary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     color = textSub,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -738,57 +786,43 @@ private fun DualRealmToggleCard(
     isEnabled: Boolean,
     accentColor: Color,
     cardBg: Color,
-    borderColor: Color,
+    tonalSubtle: Color,
     textPrimary: Color,
     textSub: Color,
     isDarkMode: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
     val animatedBg by animateColorAsState(
-        targetValue = if (isEnabled) accentColor.copy(alpha = if (isDarkMode) 0.10f else 0.06f) else cardBg,
+        targetValue = if (isEnabled) accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f) else cardBg,
+        animationSpec = ExpressiveMotion.effectsSpring(),
         label = "dual_realm_bg"
     )
-    val animatedBorderColor by animateColorAsState(
-        targetValue = if (isEnabled) accentColor.copy(alpha = 0.45f) else borderColor,
-        label = "dual_realm_border"
-    )
+    val onAccentColor = welcomeOnColor(accentColor)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .defaultMinSize(minHeight = 68.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(animatedBg)
-            .border(
-                width = 1.dp,
-                color = animatedBorderColor,
-                shape = RoundedCornerShape(14.dp)
-            )
             .clickable { onToggle(!isEnabled) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (isEnabled) accentColor.copy(alpha = if (isDarkMode) 0.20f else 0.14f)
-                    else (if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f))
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Layers,
-                contentDescription = null,
-                tint = if (isEnabled) accentColor else textSub,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        ExpressiveIconBadge(
+            imageVector = Icons.Default.Layers,
+            contentDescription = null,
+            containerColor = if (isEnabled) accentColor else tonalSubtle,
+            contentColor = if (isEnabled) onAccentColor else textSub,
+            shape = ExpressiveClover4Shape,
+            size = 42.dp,
+            iconSize = 20.dp
+        )
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -797,20 +831,20 @@ private fun DualRealmToggleCard(
                 Text(
                     text = "Dual Realm Mode",
                     color = textPrimary,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 if (isEnabled) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(accentColor.copy(alpha = 0.15f))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                            .clip(ExpressivePillShape)
+                            .background(accentColor.copy(alpha = 0.20f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "4-Page Swipe",
                             color = accentColor,
-                            fontSize = 8.5.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -820,7 +854,7 @@ private fun DualRealmToggleCard(
             Text(
                 text = "Separate offline & online decks with 4-page swipe",
                 color = textSub,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 lineHeight = 15.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -831,11 +865,11 @@ private fun DualRealmToggleCard(
             checked = isEnabled,
             onCheckedChange = { onToggle(it) },
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = onAccentColor,
                 checkedTrackColor = accentColor,
                 checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = if (isDarkMode) Color.LightGray else Color.White,
-                uncheckedTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f),
+                uncheckedTrackColor = if (isDarkMode) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f),
                 uncheckedBorderColor = Color.Transparent
             )
         )

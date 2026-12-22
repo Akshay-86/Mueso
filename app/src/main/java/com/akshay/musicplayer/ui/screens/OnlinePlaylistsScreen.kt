@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -40,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +51,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
 import com.akshay.musicplayer.data.db.OnlinePlaylistEntity
 import com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist
@@ -57,6 +65,7 @@ import com.akshay.musicplayer.data.remote.innertube.InnerTubeTrack
 import com.akshay.musicplayer.data.remote.innertube.isVideoShelf
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.domain.models.SupportedLanguages
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
 import com.akshay.musicplayer.ui.components.LanguageBadge
 import com.akshay.musicplayer.ui.components.LanguageSelectorBottomSheet
 import com.akshay.musicplayer.ui.components.PlaylistCollageArt
@@ -93,8 +102,15 @@ fun OnlinePlaylistsScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val isDarkMode by viewModel.isDarkMode.collectAsState()
+    val isPureBlack = LocalIsPureBlack.current
     val textColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
     val textSub = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
+    val tonalSurface = if (isDarkMode) {
+        if (isPureBlack) Color(0xFF16161B) else Color(0xFF23232A)
+    } else {
+        Color(0xFFEEEEF4)
+    }
+    val onAccentColor = if (AccentColor.luminance() > 0.55f) Color(0xFF141418) else Color.White
     val cardCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
 
     // YouTube Music Auth State
@@ -304,70 +320,52 @@ fun OnlinePlaylistsScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = 8.dp)
+                            .padding(end = 10.dp)
                     ) {
                         Text(
                             text = "YouTube Music Hub",
                             color = textColor,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 26.sp,
+                            lineHeight = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.6).sp
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Live dynamic charts, ready-made playlists & library",
                             color = textSub,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            letterSpacing = (-0.1).sp
                         )
                     }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        // Listening History Button (48dp touch target)
-                        IconButton(
-                            onClick = onOpenListeningHistory,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isDarkMode) Color.White.copy(alpha = 0.10f)
-                                        else Color.Black.copy(alpha = 0.06f)
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (isDarkMode) Color.White.copy(alpha = 0.16f)
-                                        else Color.Black.copy(alpha = 0.10f),
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.History,
-                                    contentDescription = "Listening History",
-                                    tint = textColor,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
+                        // Listening History Badge (Expressive Squircle, >= 48dp touch target)
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.History,
+                            contentDescription = "Listening History",
+                            containerColor = tonalSurface,
+                            contentColor = textColor,
+                            shape = ExpressiveSquircleShape,
+                            size = 42.dp,
+                            iconSize = 20.dp,
+                            onClick = onOpenListeningHistory
+                        )
 
-                        // Create Playlist Button
-                        IconButton(
-                            onClick = { showCreateChoiceDialog = true },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(AccentColor),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Create Playlist", tint = Color.White)
-                            }
-                        }
+                        // Create Playlist Badge (Expressive 9-lobed Cookie, >= 48dp touch target)
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Create Playlist",
+                            containerColor = AccentColor,
+                            contentColor = onAccentColor,
+                            shape = ExpressiveCookie9Shape,
+                            size = 42.dp,
+                            iconSize = 22.dp,
+                            onClick = { showCreateChoiceDialog = true }
+                        )
                     }
                 }
             }
@@ -382,44 +380,49 @@ fun OnlinePlaylistsScreen(
                 )
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Dedicated Language Selector Pill (combines all languages into a single interactive selector)
+                    // Dedicated Language Selector Pill (borderless high-contrast tonal fill, 48dp touch height)
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = AccentColor.copy(alpha = if (isDarkMode) 0.16f else 0.10f),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = AccentColor.copy(alpha = if (isDarkMode) 0.45f else 0.35f)
-                            ),
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable { showLanguageSheet = true }
+                                .heightIn(min = 48.dp)
+                                .clip(ExpressivePillShape)
+                                .clickable { showLanguageSheet = true },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Surface(
+                                shape = ExpressivePillShape,
+                                color = AccentColor.copy(alpha = if (isDarkMode) 0.22f else 0.14f)
                             ) {
-                                LanguageBadge(
-                                    script = SupportedLanguages.getNativeScript(preferredLanguage),
-                                    size = 22.dp,
-                                    fontSize = 11.sp,
-                                    accentColor = AccentColor
-                                )
-                                Text(
-                                    text = preferredLanguage,
-                                    color = textColor,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
-                                    contentDescription = "Select Language",
-                                    tint = AccentColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .heightIn(min = 40.dp)
+                                        .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    LanguageBadge(
+                                        script = SupportedLanguages.getNativeScript(preferredLanguage),
+                                        size = 24.dp,
+                                        fontSize = 11.sp,
+                                        accentColor = AccentColor
+                                    )
+                                    Text(
+                                        text = preferredLanguage,
+                                        color = textColor,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.2).sp
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = "Select Language",
+                                        tint = AccentColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -427,110 +430,141 @@ fun OnlinePlaylistsScreen(
                     items(moodCategories, key = { it }) { mood ->
                         val isSelected = mood.equals(selectedMoodCategory, ignoreCase = true)
                         val chipBg by animateColorAsState(
-                            targetValue = if (isSelected) AccentColor
-                            else if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                            else Color.Black.copy(alpha = 0.05f),
-                            animationSpec = tween(220),
+                            targetValue = if (isSelected) AccentColor else tonalSurface,
+                            animationSpec = ExpressiveMotion.effectsSpring(),
                             label = "ChipBg"
                         )
-                        val chipBorderColor by animateColorAsState(
-                            targetValue = if (isSelected) AccentColor
-                            else if (isDarkMode) Color.White.copy(alpha = 0.15f)
-                            else Color.Black.copy(alpha = 0.1f),
-                            animationSpec = tween(220),
-                            label = "ChipBorder"
-                        )
                         val chipTextColor by animateColorAsState(
-                            targetValue = if (isSelected) Color.White else textColor,
-                            animationSpec = tween(200),
+                            targetValue = if (isSelected) onAccentColor else textColor,
+                            animationSpec = ExpressiveMotion.effectsSpring(),
                             label = "ChipText"
                         )
+                        val chipCorner by animateDpAsState(
+                            targetValue = if (isSelected) 24.dp else 14.dp,
+                            animationSpec = ExpressiveMotion.spatialSpring(),
+                            label = "ChipCorner"
+                        )
                         val chipScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.04f else 1f,
-                            animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+                            targetValue = if (isSelected) 1.03f else 1f,
+                            animationSpec = ExpressiveMotion.spatialSpring(),
                             label = "ChipScale"
                         )
+                        val chipShape = RoundedCornerShape(chipCorner)
                         Box(
                             modifier = Modifier
-                                .graphicsLayer {
-                                    scaleX = chipScale
-                                    scaleY = chipScale
-                                }
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(chipBg)
-                                .border(
-                                    width = 1.dp,
-                                    color = chipBorderColor,
-                                    shape = RoundedCornerShape(20.dp)
-                                )
+                                .heightIn(min = 48.dp)
+                                .clip(chipShape)
                                 .clickable {
                                     viewModel.selectMoodCategory(mood)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                                },
                             contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 40.dp)
+                                    .graphicsLayer {
+                                        scaleX = chipScale
+                                        scaleY = chipScale
+                                    }
+                                    .clip(chipShape)
+                                    .background(chipBg)
+                                    .padding(horizontal = 15.dp, vertical = 9.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                val moodIcon = when (mood.lowercase()) {
-                                    "all" -> Icons.Default.Explore
-                                    "chill" -> Icons.Default.Spa
-                                    "workout" -> Icons.Default.FitnessCenter
-                                    "energize" -> Icons.Default.Bolt
-                                    "feel good" -> Icons.Default.SentimentSatisfiedAlt
-                                    "romance" -> Icons.Default.Favorite
-                                    "focus" -> Icons.Default.Psychology
-                                    "party" -> Icons.Default.Celebration
-                                    "sad" -> Icons.Default.WaterDrop
-                                    "sleep" -> Icons.Default.Bedtime
-                                    "commute" -> Icons.Default.DirectionsCar
-                                    "gaming" -> Icons.Default.SportsEsports
-                                    "pop" -> Icons.Default.Mic
-                                    "hip-hop" -> Icons.Default.Album
-                                    "rock" -> Icons.Default.ElectricBolt
-                                    "indie & alternative" -> Icons.Default.Audiotrack
-                                    "dance & electronic" -> Icons.Default.GraphicEq
-                                    "r&b & soul" -> Icons.Default.Nightlife
-                                    "k-pop" -> Icons.Default.AutoAwesome
-                                    "classical" -> Icons.Default.Piano
-                                    else -> Icons.Default.MusicNote
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val moodIcon = when (mood.lowercase()) {
+                                        "all" -> Icons.Default.Explore
+                                        "chill" -> Icons.Default.Spa
+                                        "workout" -> Icons.Default.FitnessCenter
+                                        "energize" -> Icons.Default.Bolt
+                                        "feel good" -> Icons.Default.SentimentSatisfiedAlt
+                                        "romance" -> Icons.Default.Favorite
+                                        "focus" -> Icons.Default.Psychology
+                                        "party" -> Icons.Default.Celebration
+                                        "sad" -> Icons.Default.WaterDrop
+                                        "sleep" -> Icons.Default.Bedtime
+                                        "commute" -> Icons.Default.DirectionsCar
+                                        "gaming" -> Icons.Default.SportsEsports
+                                        "pop" -> Icons.Default.Mic
+                                        "hip-hop" -> Icons.Default.Album
+                                        "rock" -> Icons.Default.ElectricBolt
+                                        "indie & alternative" -> Icons.Default.Audiotrack
+                                        "dance & electronic" -> Icons.Default.GraphicEq
+                                        "r&b & soul" -> Icons.Default.Nightlife
+                                        "k-pop" -> Icons.Default.AutoAwesome
+                                        "classical" -> Icons.Default.Piano
+                                        else -> Icons.Default.MusicNote
+                                    }
+                                    Icon(
+                                        imageVector = moodIcon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) onAccentColor else AccentColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = mood,
+                                        color = chipTextColor,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        letterSpacing = (-0.2).sp
+                                    )
                                 }
-                                Icon(
-                                    imageVector = moodIcon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) Color.White else AccentColor,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = mood,
-                                    color = chipTextColor,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                )
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
-            // 1. YouTube Music Account Card
+            // 1. YouTube Music Account Hero Banner Card (28dp radius, borderless, decorative burst cutout)
             item {
+                val heroPrimaryInk = if (isYouTubeLoggedIn) Color(0xFF4F13C4) else if (AccentColor.luminance() > 0.55f) Color(0xFF141418) else AccentColor
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 8.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(28.dp))
                         .background(
-                            Brush.horizontalGradient(
-                                if (isYouTubeLoggedIn) listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0))
+                            Brush.linearGradient(
+                                if (isYouTubeLoggedIn) listOf(Color(0xFF7B2CF0), Color(0xFF4309BD))
                                 else listOf(AccentColor, MaterialTheme.colorScheme.secondary)
                             )
                         )
-                        .padding(16.dp)
                 ) {
-                    Column {
+                    // Subtle decorative ExpressiveSoftBurstShape & ExpressiveCookie9Shape cutouts behind the right side
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .offset(x = 34.dp, y = (-8).dp)
+                            .size(172.dp)
+                            .graphicsLayer {
+                                rotationZ = 14f
+                                alpha = 0.14f
+                            }
+                            .clip(ExpressiveSoftBurstShape)
+                            .background(Color.White)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-62).dp, y = 38.dp)
+                            .size(88.dp)
+                            .graphicsLayer {
+                                rotationZ = -18f
+                                alpha = 0.08f
+                            }
+                            .clip(ExpressiveCookie9Shape)
+                            .background(Color.White)
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -539,7 +573,7 @@ fun OnlinePlaylistsScreen(
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 if (isYouTubeLoggedIn && !youtubeUserAvatar.isNullOrBlank()) {
                                     AsyncImage(
@@ -547,47 +581,66 @@ fun OnlinePlaylistsScreen(
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+                                            .size(48.dp)
+                                            .clip(ExpressiveSquircleShape)
+                                            .background(Color.White.copy(alpha = 0.18f))
                                     )
                                 } else {
-                                    Icon(
-                                        imageVector = Icons.Default.AccountCircle,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(44.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(ExpressiveSquircleShape)
+                                            .background(Color.White.copy(alpha = 0.22f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    }
                                 }
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (isYouTubeLoggedIn) (youtubeUserName ?: "Connected to YouTube Music") else "Connect YouTube Music",
                                         color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        lineHeight = 22.sp,
+                                        letterSpacing = (-0.4).sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (isYouTubeLoggedIn && !youtubeUserHandle.isNullOrBlank()) {
                                         Text(
                                             text = youtubeUserHandle!!,
-                                            color = Color.White.copy(alpha = 0.9f),
-                                            fontWeight = FontWeight.Medium,
+                                            color = Color.White.copy(alpha = 0.90f),
+                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = if (isYouTubeLoggedIn) "${youtubeLikedSongs.size} Liked Songs • ${youtubeUserPlaylists.size} Playlists" else "Sign in to sync your Liked Songs and personal playlists",
-                                        color = Color.White.copy(alpha = 0.75f),
-                                        fontSize = 11.sp
+                                        color = Color.White.copy(alpha = 0.82f),
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp
                                     )
                                 }
                             }
 
-                            IconButton(
+                            ExpressiveIconBadge(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Refresh feed",
+                                containerColor = Color.White.copy(alpha = 0.22f),
+                                contentColor = Color.White,
+                                shape = ExpressiveClover4Shape,
+                                size = 40.dp,
+                                iconSize = 20.dp,
                                 onClick = {
                                     if (isYouTubeLoggedIn) {
                                         viewModel.refreshYouTubeLibrary()
@@ -599,27 +652,11 @@ fun OnlinePlaylistsScreen(
                                         "Refreshing feed..."
                                     }
                                     android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = "Refresh feed",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
                                 }
-                            }
+                            )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
                         if (!isYouTubeLoggedIn) {
                             Button(
@@ -627,14 +664,21 @@ fun OnlinePlaylistsScreen(
                                     loginDialogCleanSession = true
                                     showYouTubeLoginDialog = true
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = heroPrimaryInk
+                                ),
+                                shape = ExpressivePillShape,
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     text = "Sign in to YouTube Music",
-                                    color = Color(0xFFDD2476),
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    letterSpacing = (-0.2).sp
                                 )
                             }
                         } else {
@@ -651,40 +695,54 @@ fun OnlinePlaylistsScreen(
                                             viewModel.refreshYouTubeLibrary()
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1.3f)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.White,
+                                        contentColor = heroPrimaryInk
+                                    ),
+                                    shape = ExpressivePillShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .weight(1.3f)
+                                        .heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFF8E2DE2), modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "Liked (${youtubeLikedSongs.size})",
-                                        color = Color(0xFF8E2DE2),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
                                         maxLines = 1
                                     )
                                 }
 
-                                OutlinedButton(
+                                Button(
                                     onClick = { showAccountSwitcherDialog = true },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
-                                    modifier = Modifier.weight(1.1f)
+                                    shape = ExpressivePillShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.White.copy(alpha = 0.20f),
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .weight(1.1f)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Accounts", fontSize = 12.sp, maxLines = 1)
+                                    Text("Accounts", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
                                 }
 
-                                OutlinedButton(
+                                Button(
                                     onClick = { viewModel.logoutYouTube() },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f))
+                                    shape = ExpressivePillShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.White.copy(alpha = 0.16f),
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Text("Logout", fontSize = 12.sp)
+                                    Text("Logout", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -695,7 +753,7 @@ fun OnlinePlaylistsScreen(
             // 2. Custom In-App Online Playlists (Top Priority)
             if (customOnlinePlaylists.isNotEmpty()) {
                 item {
-                    Column(modifier = Modifier.padding(top = 16.dp)) {
+                    Column(modifier = Modifier.padding(top = 24.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -706,19 +764,26 @@ fun OnlinePlaylistsScreen(
                             Text(
                                 text = "My Custom Playlists",
                                 color = textColor,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp
                             )
-                            Text(
-                                text = "${customOnlinePlaylists.size} playlist${if (customOnlinePlaylists.size != 1) "s" else ""}",
-                                color = textSub,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Surface(
+                                shape = ExpressivePillShape,
+                                color = tonalSurface
+                            ) {
+                                Text(
+                                    text = "${customOnlinePlaylists.size} playlist${if (customOnlinePlaylists.size != 1) "s" else ""}",
+                                    color = textSub,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
 
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             items(customOnlinePlaylists, key = { it.id }) { playlist ->
@@ -742,18 +807,19 @@ fun OnlinePlaylistsScreen(
             // 3. User Liked Playlists (When Signed In)
             if (isYouTubeLoggedIn && youtubeUserPlaylists.isNotEmpty() && selectedMoodCategory == "All") {
                 item {
-                    Column(modifier = Modifier.padding(top = 16.dp)) {
+                    Column(modifier = Modifier.padding(top = 24.dp)) {
                         Text(
                             text = "My YouTube Music Playlists",
                             color = textColor,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.4).sp,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                         )
 
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             itemsIndexed(items = youtubeUserPlaylists, key = { index, pl -> "${pl.id}_$index" }) { _, pl: InnerTubePlaylist ->
                                 PlaylistSquareCard(
@@ -788,19 +854,17 @@ fun OnlinePlaylistsScreen(
                 }
             } else if (displayShelves.isEmpty() && !isExploreLoading && !isLanguageLoading) {
                 item(key = "empty_or_offline_state") {
-                    Card(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isDarkMode) Color(0xFF1E1E1E) else Color(0xFFF3F4F6)
-                        )
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = tonalSurface
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(20.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -811,15 +875,17 @@ fun OnlinePlaylistsScreen(
                                     } else "No content found for \"$selectedMoodCategory\"",
                                     color = textColor,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.2).sp
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "Check connection & retry",
                                     color = textSub,
                                     fontSize = 13.sp
                                 )
                             }
+                            Spacer(modifier = Modifier.width(12.dp))
                             Button(
                                 onClick = {
                                     if (selectedMoodCategory == "All") {
@@ -829,11 +895,15 @@ fun OnlinePlaylistsScreen(
                                         viewModel.loadExploreAndCharts(mood = selectedMoodCategory, force = true)
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentColor),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AccentColor,
+                                    contentColor = onAccentColor
+                                ),
+                                shape = ExpressivePillShape,
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Retry", color = Color.White, fontSize = 13.sp)
+                                Text("Retry", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
@@ -1341,11 +1411,11 @@ fun OnlinePlaylistShelf(
 ) {
     if (playlists.isEmpty()) return
 
-    Column(modifier = Modifier.padding(top = 18.dp)) {
+    Column(modifier = Modifier.padding(top = 24.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1357,7 +1427,7 @@ fun OnlinePlaylistShelf(
                 if (!badgeScript.isNullOrBlank()) {
                     LanguageBadge(
                         script = badgeScript,
-                        size = 32.dp,
+                        size = 34.dp,
                         fontSize = 14.sp,
                         accentColor = AccentColor
                     )
@@ -1366,8 +1436,9 @@ fun OnlinePlaylistShelf(
                     Text(
                         text = title,
                         color = textColor,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1386,7 +1457,7 @@ fun OnlinePlaylistShelf(
         }
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             itemsIndexed(items = playlists, key = { index, pl -> "${pl.id}_$index" }) { _, pl ->
@@ -1431,12 +1502,18 @@ fun OnlineSongShelf(
     onPlayAll: () -> Unit,
     onTrackClick: (Int) -> Unit
 ) {
-    Column(modifier = Modifier.padding(top = 18.dp)) {
+    val isPureBlack = LocalIsPureBlack.current
+    val pillBg = if (isDarkMode) {
+        if (isPureBlack) Color(0xFF1A1A20) else Color(0xFF282830)
+    } else {
+        Color(0xFFEEEEF4)
+    }
+    Column(modifier = Modifier.padding(top = 24.dp)) {
         // Section Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1444,8 +1521,9 @@ fun OnlineSongShelf(
                 Text(
                     text = shelf.title,
                     color = textColor,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1467,18 +1545,14 @@ fun OnlineSongShelf(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // "Play all" Pill
+                // "Play all" borderless tonal pill
                 Surface(
                     onClick = onPlayAll,
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (isDarkMode) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.06f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isDarkMode) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f)
-                    )
+                    shape = ExpressivePillShape,
+                    color = pillBg
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -1492,28 +1566,29 @@ fun OnlineSongShelf(
                             text = "Play all",
                             color = textColor,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.1).sp
                         )
                     }
                 }
 
-                // "See all" Button
+                // "See all" borderless accent tonal pill
                 Surface(
                     onClick = onSeeAll,
-                    shape = RoundedCornerShape(20.dp),
-                    color = AccentColor.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, AccentColor.copy(alpha = 0.35f))
+                    shape = ExpressivePillShape,
+                    color = AccentColor.copy(alpha = if (isDarkMode) 0.22f else 0.14f)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "See all",
                             color = AccentColor,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.1).sp
                         )
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
@@ -1578,16 +1653,16 @@ fun CompactSongRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp, horizontal = 4.dp),
+            .padding(vertical = 5.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 48x48dp rounded cover art thumbnail
+        // 50x50dp softly rounded cover art thumbnail
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .size(50.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
             contentAlignment = Alignment.Center
         ) {
@@ -1627,6 +1702,7 @@ fun CompactSongRowItem(
                 color = textPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1649,17 +1725,17 @@ fun CompactSongRowItem(
             )
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(6.dp))
 
         IconButton(
             onClick = onClick,
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.PlayArrow,
                 contentDescription = "Play",
-                tint = textSec.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp)
+                tint = textSec.copy(alpha = 0.85f),
+                modifier = Modifier.size(22.dp)
             )
         }
     }
@@ -1708,8 +1784,7 @@ fun DynamicPlaylistCard(
     onClick: () -> Unit
 ) {
     val isPureBlack = LocalIsPureBlack.current
-    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF1C1C1E)) else Color(0xFFFFFFFF)
-    val cardBorder = if (isDarkMode) (if (isPureBlack) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.08f)) else Color(0xFFE2E2E8)
+    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF141418) else Color(0xFF202026)) else Color(0xFFF3F3F8)
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
     val textSec = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
 
@@ -1725,18 +1800,17 @@ fun DynamicPlaylistCard(
 
     Column(
         modifier = Modifier
-            .width(176.dp)
-            .height(242.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .width(180.dp)
+            .height(248.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(cardBg)
-            .border(BorderStroke(1.dp, cardBorder), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(8.dp)
+            .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(160.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .then(
                     if (!artworkUrl.isNullOrBlank()) {
                         Modifier.background(Color.Black.copy(alpha = 0.2f))
@@ -1772,25 +1846,26 @@ fun DynamicPlaylistCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = 4.dp),
             verticalArrangement = Arrangement.Top
         ) {
             Text(
                 text = title,
                 color = textPrimary,
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle.isNotBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = subtitle,
                     color = textSec,
@@ -1821,8 +1896,8 @@ fun CustomPlaylistCard(
     val tracksFlow = remember(playlist.id) { viewModel.getOnlinePlaylistTracks(playlist.id) }
     val tracks by tracksFlow.collectAsState(initial = emptyList())
     val isPureBlack = LocalIsPureBlack.current
-    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF1C1C1E)) else Color(0xFFFFFFFF)
-    val cardBorder = if (isDarkMode) (if (isPureBlack) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.08f)) else Color(0xFFE2E2E8)
+    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF141418) else Color(0xFF202026)) else Color(0xFFF3F3F8)
+    val onAccentColor = if (AccentColor.luminance() > 0.55f) Color(0xFF141418) else Color.White
     val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
     val textSec = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
 
@@ -1830,24 +1905,23 @@ fun CustomPlaylistCard(
 
     Column(
         modifier = modifier
-            .width(176.dp)
-            .height(242.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .width(180.dp)
+            .height(248.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(cardBg)
-            .border(BorderStroke(1.dp, cardBorder), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(8.dp)
+            .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(160.dp)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
             PlaylistCollageArt(
                 tracks = tracks,
                 modifier = Modifier.fillMaxSize(),
-                cornerRadius = 12.dp
+                cornerRadius = 16.dp
             )
 
             // 3-Dots Menu Button overlay in top-end corner
@@ -1857,17 +1931,15 @@ fun CustomPlaylistCard(
                     .padding(6.dp)
             ) {
                 val menuCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
-                val menuBg = if (isPureBlack) Color(0xFF141414) else if (isDarkMode) Color(0xFF1E1E22) else Color(0xFFFFFFFF)
-                val menuBorderColor = if (isPureBlack) Color.White.copy(alpha = 0.14f) else if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+                val menuBg = if (isPureBlack) Color(0xFF141418) else if (isDarkMode) Color(0xFF222228) else Color(0xFFFFFFFF)
                 val itemTextColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
                 val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.70f) else Color(0xFF6E6E73)
 
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.Black.copy(alpha = 0.50f))
-                        .border(BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f)), RoundedCornerShape(8.dp))
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.55f))
                         .clickable { showMenu = true },
                     contentAlignment = Alignment.Center
                 ) {
@@ -1882,7 +1954,6 @@ fun CustomPlaylistCard(
                 DropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
-                    modifier = Modifier.border(1.dp, menuBorderColor, RoundedCornerShape(menuCorner)),
                     shape = RoundedCornerShape(menuCorner),
                     containerColor = menuBg,
                     shadowElevation = 10.dp
@@ -1919,9 +1990,9 @@ fun CustomPlaylistCard(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(8.dp)
-                        .size(36.dp)
-                        .shadow(6.dp, CircleShape, spotColor = AccentColor)
-                        .clip(CircleShape)
+                        .size(40.dp)
+                        .shadow(6.dp, ExpressiveCookie9Shape, spotColor = AccentColor)
+                        .clip(ExpressiveCookie9Shape)
                         .background(AccentColor)
                         .clickable {
                             if (onPlay != null) {
@@ -1944,31 +2015,33 @@ fun CustomPlaylistCard(
                     Icon(
                         Icons.Default.PlayArrow,
                         contentDescription = "Play",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        tint = onAccentColor,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
+                .height(54.dp)
+                .padding(horizontal = 4.dp),
             verticalArrangement = Arrangement.Top
         ) {
             Text(
                 text = playlist.name,
                 color = textPrimary,
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = "${tracks.size} track${if (tracks.size != 1) "s" else ""}",
                 color = textSec,
@@ -2348,23 +2421,21 @@ fun ShimmerCardSkeletonItem(
     shimmerBrush: Brush
 ) {
     val isPureBlack = LocalIsPureBlack.current
-    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF1C1C1E)) else Color(0xFFFFFFFF)
-    val cardBorder = if (isDarkMode) (if (isPureBlack) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.08f)) else Color(0xFFE2E2E8)
+    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF141418) else Color(0xFF202026)) else Color(0xFFF3F3F8)
 
     Column(
         modifier = Modifier
-            .width(176.dp)
-            .height(242.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .width(180.dp)
+            .height(248.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(cardBg)
-            .border(BorderStroke(1.dp, cardBorder), RoundedCornerShape(16.dp))
-            .padding(8.dp)
+            .padding(10.dp)
     ) {
         // 160x160dp square rounded box
         Box(
             modifier = Modifier
                 .size(160.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(shimmerBrush)
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -2373,7 +2444,7 @@ fun ShimmerCardSkeletonItem(
             modifier = Modifier
                 .fillMaxWidth(0.82f)
                 .height(14.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(shimmerBrush)
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -2381,7 +2452,7 @@ fun ShimmerCardSkeletonItem(
             modifier = Modifier
                 .fillMaxWidth(0.55f)
                 .height(12.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(shimmerBrush)
         )
     }
@@ -2394,15 +2465,15 @@ fun CompactSongRowSkeletonItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .padding(vertical = 4.dp, horizontal = 4.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .padding(vertical = 5.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 48x48dp rounded thumbnail skeleton
+        // 50x50dp softly rounded thumbnail skeleton
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .size(50.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(shimmerBrush)
         )
         Spacer(modifier = Modifier.width(12.dp))
@@ -2441,11 +2512,11 @@ fun LanguageSkeletonSection(
         // Shimmer shelf 1 ("Featured playlists for you" placeholder):
         // - Title & subtitle shimmer placeholder bars
         // - Horizontal row (LazyRow) of 4 card skeleton items (160x160dp square rounded box + 2 lines of text skeleton below)
-        Column(modifier = Modifier.padding(top = 18.dp)) {
+        Column(modifier = Modifier.padding(top = 24.dp)) {
             ShimmerShelfHeader(shimmerBrush = shimmerBrush)
             Spacer(modifier = Modifier.height(4.dp))
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 userScrollEnabled = false
             ) {
@@ -2457,8 +2528,8 @@ fun LanguageSkeletonSection(
 
         // Shimmer shelf 2 ("Trending songs for you" placeholder):
         // - Title & subtitle shimmer placeholder bars
-        // - 4 compact song skeleton rows (48x48dp rounded thumbnail skeleton + 2 title/artist text bars)
-        Column(modifier = Modifier.padding(top = 18.dp)) {
+        // - 4 compact song skeleton rows (50x50dp rounded thumbnail skeleton + 2 title/artist text bars)
+        Column(modifier = Modifier.padding(top = 24.dp)) {
             ShimmerShelfHeader(shimmerBrush = shimmerBrush, hasPillPlaceholder = true)
             Spacer(modifier = Modifier.height(6.dp))
             Column(
@@ -2476,11 +2547,11 @@ fun LanguageSkeletonSection(
         // Shimmer shelf 3 ("Brb, Being Nostalgic!" placeholder):
         // - Title & subtitle shimmer placeholder bars
         // - Horizontal row of 4 card skeleton items (160x160dp)
-        Column(modifier = Modifier.padding(top = 18.dp)) {
+        Column(modifier = Modifier.padding(top = 24.dp)) {
             ShimmerShelfHeader(shimmerBrush = shimmerBrush)
             Spacer(modifier = Modifier.height(4.dp))
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 userScrollEnabled = false
             ) {
@@ -2493,11 +2564,11 @@ fun LanguageSkeletonSection(
         // Shimmer shelf 4 ("Albums for you" placeholder):
         // - Title & subtitle shimmer placeholder bars
         // - Horizontal row of 4 card skeleton items (160x160dp)
-        Column(modifier = Modifier.padding(top = 18.dp)) {
+        Column(modifier = Modifier.padding(top = 24.dp)) {
             ShimmerShelfHeader(shimmerBrush = shimmerBrush)
             Spacer(modifier = Modifier.height(4.dp))
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 userScrollEnabled = false
             ) {

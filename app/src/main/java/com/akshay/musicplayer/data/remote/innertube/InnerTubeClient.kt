@@ -216,6 +216,7 @@ class InnerTubeClient(
         private val CPN_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
         private val VISITOR_DATA_JSON_REGEX = Regex("\"visitorData\"\\s*:\\s*\"([^\"]+)\"")
         private val VISITOR_DATA_TOKEN_REGEX = Regex("\"(Cgt[A-Za-z0-9_\\-=%+]{16,})\"")
+        private val VIEWS_COUNT_REGEX = Regex("(?i)\\b\\d+(?:[.,]\\d+)?[kmb]?\\s+views\\b")
     }
 
     private data class PlaybackTrackingUrls(
@@ -828,7 +829,9 @@ class InnerTubeClient(
             val subRuns = card.optJSONObject("subtitle")?.optJSONArray("runs")
             var artist = "Unknown Artist"
             var durationSec = 0
-            var itemType = "Song"
+            var explicitVideoBadge = false
+            var explicitSongBadge = false
+            var hasViewsCount = false
             if (subRuns != null) {
                 var channelArtist: String? = null
                 val candidateTexts = mutableListOf<String>()
@@ -842,9 +845,12 @@ class InnerTubeClient(
                         channelArtist = text
                     }
                     if (text.equals("Video", ignoreCase = true)) {
-                        itemType = "Video"
+                        explicitVideoBadge = true
                     } else if (text.equals("Song", ignoreCase = true) || text.equals("Single", ignoreCase = true)) {
-                        itemType = "Song"
+                        explicitSongBadge = true
+                    }
+                    if (VIEWS_COUNT_REGEX.containsMatchIn(text)) {
+                        hasViewsCount = true
                     }
                     if (text.matches(Regex("\\d+:\\d+(:\\d+)?"))) {
                         durationSec = parseDurationToSeconds(text)
@@ -853,6 +859,12 @@ class InnerTubeClient(
                     }
                 }
                 artist = channelArtist ?: candidateTexts.firstOrNull() ?: "Unknown Artist"
+            }
+            val itemType = when {
+                explicitVideoBadge -> "Video"
+                explicitSongBadge -> "Song"
+                hasViewsCount -> "Video"
+                else -> "Song"
             }
 
             val thumbList = card.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")
@@ -890,16 +902,13 @@ class InnerTubeClient(
             ?.optJSONObject("sectionListRenderer")
             ?.optJSONArray("contents") ?: return emptyList()
 
+        // Parse official song shelves and item sections BEFORE musicCardShelfRenderer
+        // so real official Song entries win deduplication over fan-upload card items.
+        val deferredCards = mutableListOf<JSONObject>()
         for (i in 0 until contents.length()) {
             val section = contents.optJSONObject(i) ?: continue
 
-            // 1. Check musicCardShelfRenderer (Top result)
-            val card = section.optJSONObject("musicCardShelfRenderer")
-            if (card != null) {
-                extractFromCard(card)
-            }
-
-            // 2. Check musicShelfRenderer
+            // 1. Check musicShelfRenderer
             val shelf = section.optJSONObject("musicShelfRenderer")
             if (shelf != null) {
                 val items = shelf.optJSONArray("contents")
@@ -911,7 +920,7 @@ class InnerTubeClient(
                 }
             }
 
-            // 3. Check itemSectionRenderer (Individual rows)
+            // 2. Check itemSectionRenderer (Individual rows)
             val itemSection = section.optJSONObject("itemSectionRenderer")
             if (itemSection != null) {
                 val items = itemSection.optJSONArray("contents")
@@ -922,7 +931,15 @@ class InnerTubeClient(
                     }
                 }
             }
+
+            // 3. Defer musicCardShelfRenderer (top card + nested fan-upload items) as fallback
+            val card = section.optJSONObject("musicCardShelfRenderer")
+            if (card != null) {
+                deferredCards.add(card)
+            }
         }
+
+        deferredCards.forEach { extractFromCard(it) }
 
         // Prioritize songs first, then videos and other results
         return tracks.sortedWith(
@@ -955,7 +972,9 @@ class InnerTubeClient(
         var albumName: String? = null
         var albumBrowseId: String? = null
         var durationSec = 0
-        var itemType = "Song"
+        var explicitVideoBadge = false
+        var explicitSongBadge = false
+        var hasViewsCount = false
         val artistRefs = mutableListOf<InnerTubeArtistRef>()
 
         for (colIdx in 1 until flexColumns.length()) {
@@ -970,9 +989,12 @@ class InnerTubeClient(
                 runsList.add(text)
 
                 if (text.equals("Video", ignoreCase = true)) {
-                    itemType = "Video"
+                    explicitVideoBadge = true
                 } else if (text.equals("Song", ignoreCase = true) || text.equals("Single", ignoreCase = true)) {
-                    itemType = "Song"
+                    explicitSongBadge = true
+                }
+                if (VIEWS_COUNT_REGEX.containsMatchIn(text)) {
+                    hasViewsCount = true
                 }
 
                 val browseId = run.optJSONObject("navigationEndpoint")
@@ -1031,6 +1053,13 @@ class InnerTubeClient(
             ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
         val artworkUrl = thumbList?.optJSONObject(thumbList.length() - 1)?.optString("url")
             ?: "https://i.ytimg.com/vi/$videoId/hq720.jpg"
+
+        val itemType = when {
+            explicitVideoBadge -> "Video"
+            explicitSongBadge -> "Song"
+            hasViewsCount -> "Video"
+            else -> "Song"
+        }
 
         return InnerTubeTrack(
             videoId = videoId,
@@ -1339,8 +1368,31 @@ class InnerTubeClient(
      */
     suspend fun searchSongs(query: String, limit: Int = 30): List<InnerTubeTrack> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
-        val filtered = runCatching { search(query, filter = SONG_SEARCH_FILTER) }.getOrDefault(emptyList())
-        val unfiltered = runCatching { search(query, filter = null) }.getOrDefault(emptyList())
+        val (filtered, unfiltered) = coroutineScope {
+            val filteredDeferred = async {
+                try {
+                    search(query, filter = SONG_SEARCH_FILTER)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "searchSongs filtered search failed for '$query'", e)
+                    emptyList()
+                }
+            }
+            val unfilteredDeferred = async {
+                try {
+                    search(query, filter = null)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    Log.w(TAG, "searchSongs unfiltered search failed for '$query'", e)
+                    emptyList()
+                }
+            }
+            filteredDeferred.await() to unfilteredDeferred.await()
+        }
+
+        if (filtered.isEmpty() && unfiltered.isNotEmpty()) {
+            Log.w(TAG, "searchSongs: SONG_SEARCH_FILTER returned 0 results for '$query'; falling back to ${unfiltered.size} unfiltered results")
+        }
 
         val allTracks = (filtered + unfiltered)
             .distinctBy { it.videoId }
@@ -1353,7 +1405,7 @@ class InnerTubeClient(
 
         for (track in allTracks) {
             val isVid = track.itemType.equals("Video", ignoreCase = true)
-            val matches = isTrackQueryMatch(track.title, track.artist, query)
+            val matches = com.akshay.musicplayer.data.remote.OnlineMusicRepository.isQueryMatch(track.title, track.artist, query)
             when {
                 matches && !isVid -> matchingSongs.add(track)
                 matches && isVid -> matchingVideos.add(track)
@@ -1362,7 +1414,14 @@ class InnerTubeClient(
             }
         }
 
-        (matchingSongs + alikeSongs + matchingVideos + alikeVideos).take(limit)
+        val rankComparator = compareByDescending<InnerTubeTrack> {
+            com.akshay.musicplayer.data.remote.OnlineMusicRepository.computeTrackRelevanceScore(it.title, it.artist, query)
+        }
+
+        (matchingSongs.sortedWith(rankComparator) +
+            matchingVideos.sortedWith(rankComparator) +
+            alikeSongs.sortedWith(rankComparator) +
+            alikeVideos.sortedWith(rankComparator)).take(limit)
     }
 
     private fun isTrackQueryMatch(title: String, artist: String, query: String): Boolean {
