@@ -85,7 +85,8 @@ private val AccentOrange: Color
 @Composable
 fun SettingsScreen(
     viewModel: PlayerViewModel,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onOpenListeningHistory: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDarkMode by viewModel.isDarkMode.collectAsState()
@@ -590,12 +591,20 @@ fun SettingsScreen(
                     ) {
                         SettingsToggleItem(
                             title = "Guest Taste Personalization",
-                            subtitle = "Adapt recommendations without signing in by maintaining an anonymous guest profile.",
+                            subtitle = "Powers on-device listening personalization and sends best-effort anonymous YouTube Music playback signals when signed out.",
                             icon = Icons.Default.Tune,
                             checked = isGuestPersonalizationEnabled,
                             isDarkMode = isDarkMode,
                             accentColor = accentColor,
                             onCheckedChange = { viewModel.setGuestPersonalizationEnabled(it) }
+                        )
+                        HorizontalDivider(color = dividerColor)
+                        SettingsClickableItem(
+                            title = "Listening History",
+                            subtitle = "View, manage, or clear tracks played on this device",
+                            icon = Icons.Default.History,
+                            isDarkMode = isDarkMode,
+                            onClick = onOpenListeningHistory
                         )
                         HorizontalDivider(color = dividerColor)
                         SettingsClickableItem(

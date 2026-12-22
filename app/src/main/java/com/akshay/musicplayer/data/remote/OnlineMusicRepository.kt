@@ -1,6 +1,7 @@
 package com.akshay.musicplayer.data.remote
 
 import android.util.Log
+import com.akshay.musicplayer.data.remote.innertube.GuestCookieJar
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeClient
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeShelf
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeBrowseResult
@@ -258,17 +259,46 @@ class OnlineMusicRepository {
         }
     }
 
+    val guestCookieJar = GuestCookieJar()
+
     private val httpClient = OkHttpClient.Builder()
+        .cookieJar(guestCookieJar)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    val innerTube = InnerTubeClient(httpClient)
+    val innerTube = InnerTubeClient(httpClient, guestCookieJar = guestCookieJar)
     val streamResolver = YouTubeStreamResolver(httpClient)
 
     fun setAuthCookie(cookie: String?) {
+        guestCookieJar.bypassForAuth = !cookie.isNullOrBlank()
         innerTube.setAuthCookie(cookie)
         streamResolver.setAuthCookie(cookie)
+    }
+
+    suspend fun bootstrapVisitorSession(): String? = innerTube.bootstrapVisitorSession()
+
+    suspend fun reportPlaybackStart(videoId: String, cpn: String? = null): String? {
+        return if (cpn.isNullOrBlank()) {
+            innerTube.reportPlaybackStart(videoId)
+        } else {
+            innerTube.reportPlaybackStart(videoId, cpn)
+        }
+    }
+
+    suspend fun reportWatchtime(
+        videoId: String,
+        cpn: String,
+        cmtSec: Float,
+        stSec: Float,
+        etSec: Float,
+        lenSec: Float,
+        state: String,
+        isFinal: Boolean = false
+    ): Boolean = innerTube.reportWatchtime(videoId, cpn, cmtSec, stSec, etSec, lenSec, state, isFinal)
+
+    fun clearGuestSession() {
+        innerTube.clearGuestSession()
     }
 
     // ==========================================
@@ -461,6 +491,32 @@ class OnlineMusicRepository {
         languagePlaylistsMemoryCache.clear()
         chartsMemoryCache.clear()
         trackIdToVideoIdMap.clear()
+    }
+
+    fun clearChartsCache(language: String? = null) {
+        if (language.isNullOrBlank()) {
+            chartsMemoryCache.clear()
+            synchronized(diskCacheLock) {
+                try {
+                    val context = try { com.akshay.musicplayer.AppContainer.getContext() } catch (_: Exception) { null } ?: return@synchronized
+                    val cacheDir = File(context.cacheDir, "language_playlists_cache")
+                    cacheDir.listFiles { _, name -> name.startsWith("charts_") && name.endsWith(".json") }
+                        ?.forEach { it.delete() }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed clearing charts disk cache", e)
+                }
+            }
+        } else {
+            val cleanLang = SupportedLanguages.getLanguageByName(language).name
+            chartsMemoryCache.remove(cleanLang.lowercase())
+            synchronized(diskCacheLock) {
+                try {
+                    getChartsCacheFile(cleanLang)?.delete()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed clearing charts disk cache for $cleanLang", e)
+                }
+            }
+        }
     }
 
     private fun readLanguagePlaylistsFromDisk(language: String): List<InnerTubePlaylist> = synchronized(diskCacheLock) {
@@ -1289,26 +1345,67 @@ class OnlineMusicRepository {
      * Cleanly combines language-specific curated shelves with the dynamic home feed
      * preserving authentic dynamic shelf titles without crushing or overriding them.
      * Deduplicates shelves by title and playlist/track content.
+     *
+     * When [personalizedShelves] is provided, those shelves are prepended (deduped by
+     * normalized title) in BOTH `Auto` and specific-language feeds, while keeping the
+     * strict rule that generic `homeShelves` are NEVER mixed into non-`Auto` language feeds.
      */
     fun combineHomeFeedWithLanguageShelves(
         homeShelves: List<InnerTubeShelf>,
         languageShelves: List<InnerTubeShelf>,
         chartsShelves: List<InnerTubeShelf> = emptyList(),
         languagePlaylists: List<InnerTubePlaylist> = emptyList(),
-        preferredLanguage: String = ""
+        preferredLanguage: String = "",
+        personalizedShelves: List<InnerTubeShelf> = emptyList()
     ): List<InnerTubeShelf> {
         val isAuto = preferredLanguage.isBlank() ||
                 preferredLanguage.equals("Auto", ignoreCase = true) ||
                 preferredLanguage.equals("Default", ignoreCase = true)
 
         if (isAuto) {
-            return homeShelves
+            if (personalizedShelves.isEmpty()) {
+                return homeShelves
+            }
+            val result = mutableListOf<InnerTubeShelf>()
+            val seenTitles = mutableSetOf<String>()
+            (personalizedShelves + homeShelves).forEach { shelf ->
+                val trimmedTitle = shelf.title.trim()
+                if (trimmedTitle.isBlank()) return@forEach
+                val normTitle = trimmedTitle.lowercase()
+                if (!seenTitles.contains(normTitle) && (shelf.tracks.isNotEmpty() || shelf.playlists.isNotEmpty())) {
+                    seenTitles.add(normTitle)
+                    result.add(shelf)
+                }
+            }
+            return result
         }
 
         val result = mutableListOf<InnerTubeShelf>()
         val seenTitles = mutableSetOf<String>()
         val seenTrackIds = mutableSetOf<String>()
         val seenPlaylistIds = mutableSetOf<String>()
+
+        fun addPersonalizedShelf(shelf: InnerTubeShelf) {
+            val trimmedTitle = shelf.title.trim()
+            if (trimmedTitle.isBlank()) return
+            val normTitle = trimmedTitle.lowercase()
+            if (seenTitles.contains(normTitle)) return
+
+            val validTracks = shelf.tracks.filterNot {
+                it.itemType.equals("Video", ignoreCase = true) ||
+                it.title.contains("Official Music Video", ignoreCase = true) ||
+                it.title.contains("Official Video", ignoreCase = true)
+            }
+            val validPlaylists = shelf.playlists.filterNot { isVideoShelf(it.title, it.subtitle) }
+
+            if (validTracks.isEmpty() && validPlaylists.isEmpty()) return
+            seenTitles.add(normTitle)
+            if (validTracks.isNotEmpty()) {
+                result.add(shelf.copy(tracks = validTracks, playlists = emptyList()))
+            } else {
+                result.add(shelf.copy(playlists = validPlaylists, tracks = emptyList()))
+            }
+        }
 
         fun addShelf(shelf: InnerTubeShelf) {
             val trimmedTitle = shelf.title.trim()
@@ -1340,6 +1437,11 @@ class OnlineMusicRepository {
             }
         }
 
+        // 0. Prepend personalized shelves (deduped by normalized title)
+        personalizedShelves.forEach { shelf ->
+            addPersonalizedShelf(shelf)
+        }
+
         // 1. Language curated shelves (fallback to languagePlaylists if empty)
         val effectiveLanguageShelves = if (languageShelves.isEmpty() && languagePlaylists.isNotEmpty()) {
             listOf(
@@ -1353,7 +1455,7 @@ class OnlineMusicRepository {
             languageShelves
         }
 
-        // Specific language feed: strictly effectiveLanguageShelves and chartsShelves (NO homeShelves mixed in)
+        // Specific language feed: strictly personalizedShelves + effectiveLanguageShelves + chartsShelves (NO homeShelves mixed in)
         effectiveLanguageShelves.forEach { shelf ->
             addShelf(shelf)
         }

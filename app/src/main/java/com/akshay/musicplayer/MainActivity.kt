@@ -219,6 +219,7 @@ class MainActivity : ComponentActivity() {
         val db = com.akshay.musicplayer.data.db.AppDatabase.getDatabase(appContext)
         val playlistDao = db.playlistDao()
         val onlinePlaylistDao = db.onlinePlaylistDao()
+        val listeningHistoryDao = db.listeningHistoryDao()
         val prefs = appContext.getSharedPreferences("mueso_prefs", android.content.Context.MODE_PRIVATE)
 
         playerViewModel = ViewModelProvider(
@@ -232,7 +233,8 @@ class MainActivity : ComponentActivity() {
                         controller,
                         playlistDao,
                         onlinePlaylistDao,
-                        prefs
+                        prefs,
+                        listeningHistoryDao = listeningHistoryDao
                     ) as T
                 }
             }

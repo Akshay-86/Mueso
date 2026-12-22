@@ -87,7 +87,8 @@ data class SelectedOnlinePlaylist(
 fun OnlinePlaylistsScreen(
     viewModel: PlayerViewModel,
     onNavigateToPlayer: () -> Unit,
-    onDetailVisibilityChanged: (Boolean) -> Unit = {}
+    onDetailVisibilityChanged: (Boolean) -> Unit = {},
+    onOpenListeningHistory: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -118,16 +119,18 @@ fun OnlinePlaylistsScreen(
     val languagePlaylists by viewModel.languagePlaylists.collectAsState()
     val languagePlaylistShelves by viewModel.languagePlaylistShelves.collectAsState()
     val isLanguageLoading by viewModel.isLanguageLoading.collectAsState()
+    val personalizedShelves by viewModel.personalizedShelves.collectAsState()
 
     // Dynamic data-driven feed shelves with title and content deduplication
-    val displayShelves = remember(exploreShelves, chartsShelves, languagePlaylistShelves, languagePlaylists, selectedMoodCategory, preferredLanguage) {
+    val displayShelves = remember(exploreShelves, chartsShelves, languagePlaylistShelves, languagePlaylists, personalizedShelves, selectedMoodCategory, preferredLanguage) {
         if (selectedMoodCategory == "All") {
             viewModel.combineShelves(
                 homeShelves = exploreShelves,
                 languageShelves = languagePlaylistShelves,
                 chartsShelves = chartsShelves,
                 languagePlaylists = languagePlaylists,
-                preferredLanguage = preferredLanguage
+                preferredLanguage = preferredLanguage,
+                personalizedShelves = personalizedShelves
             )
         } else {
             val cleanMoodShelves = exploreShelves
@@ -298,7 +301,11 @@ fun OnlinePlaylistsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
                         Text(
                             text = "YouTube Music Hub",
                             color = textColor,
@@ -312,15 +319,55 @@ fun OnlinePlaylistsScreen(
                         )
                     }
 
-                    // Create Playlist Button
-                    IconButton(
-                        onClick = { showCreateChoiceDialog = true },
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(AccentColor)
-                            .size(40.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Create Playlist", tint = Color.White)
+                        // Listening History Button (48dp touch target)
+                        IconButton(
+                            onClick = onOpenListeningHistory,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isDarkMode) Color.White.copy(alpha = 0.10f)
+                                        else Color.Black.copy(alpha = 0.06f)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isDarkMode) Color.White.copy(alpha = 0.16f)
+                                        else Color.Black.copy(alpha = 0.10f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.History,
+                                    contentDescription = "Listening History",
+                                    tint = textColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        // Create Playlist Button
+                        IconButton(
+                            onClick = { showCreateChoiceDialog = true },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(AccentColor),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "Create Playlist", tint = Color.White)
+                            }
+                        }
                     }
                 }
             }
@@ -540,21 +587,31 @@ fun OnlinePlaylistsScreen(
                                 }
                             }
 
-                            if (isYouTubeLoggedIn) {
-                                IconButton(
-                                    onClick = {
+                            IconButton(
+                                onClick = {
+                                    if (isYouTubeLoggedIn) {
                                         viewModel.refreshYouTubeLibrary()
-                                        viewModel.loadExploreAndCharts(force = true)
-                                        android.widget.Toast.makeText(context, "Refreshing library & charts...", android.widget.Toast.LENGTH_SHORT).show()
-                                    },
+                                    }
+                                    viewModel.loadExploreAndCharts(force = true)
+                                    val message = if (isYouTubeLoggedIn) {
+                                        "Refreshing library & charts..."
+                                    } else {
+                                        "Refreshing feed..."
+                                    }
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Box(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.2f))
+                                        .background(Color.White.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.Refresh,
-                                        contentDescription = "Refresh",
+                                        contentDescription = "Refresh feed",
                                         tint = Color.White,
                                         modifier = Modifier.size(20.dp)
                                     )

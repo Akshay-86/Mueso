@@ -98,6 +98,9 @@ fun MainScreen(viewModel: PlayerViewModel) {
     val selectedOnlinePlaylist by viewModel.selectedOnlinePlaylist.collectAsState()
 
     var showSettingsScreen by remember { mutableStateOf(false) }
+    var showListeningHistory by remember { mutableStateOf(false) }
+    val listeningHistory by viewModel.listeningHistory.collectAsState()
+    val isGuestPersonalizationEnabled by viewModel.isGuestPersonalizationEnabled.collectAsState()
     val hasUnbackedUpChanges by viewModel.hasUnbackedUpChanges.collectAsState()
     val isBackupInProgress by viewModel.isBackupInProgress.collectAsState()
     val googleAccount by viewModel.googleAccount.collectAsState()
@@ -166,15 +169,19 @@ fun MainScreen(viewModel: PlayerViewModel) {
         viewModel.closeSelectedOnlinePlaylist()
     }
 
-    androidx.activity.compose.BackHandler(enabled = showSettingsScreen) {
+    androidx.activity.compose.BackHandler(enabled = showListeningHistory) {
+        showListeningHistory = false
+    }
+
+    androidx.activity.compose.BackHandler(enabled = showSettingsScreen && !showListeningHistory) {
         showSettingsScreen = false
     }
 
-    androidx.activity.compose.BackHandler(enabled = isSearchActive) {
+    androidx.activity.compose.BackHandler(enabled = isSearchActive && !showListeningHistory) {
         isSearchActive = false
     }
 
-    androidx.activity.compose.BackHandler(enabled = isClassic && classicNavTab != ClassicNavTab.LIBRARY && !isClassicPlayerExpanded && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !isOnlineDetailActive) {
+    androidx.activity.compose.BackHandler(enabled = isClassic && classicNavTab != ClassicNavTab.LIBRARY && !isClassicPlayerExpanded && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !showListeningHistory && !isOnlineDetailActive) {
         classicNavTab = ClassicNavTab.LIBRARY
         coroutineScope.launch {
             classicPagerState.animateScrollToPage(
@@ -184,11 +191,11 @@ fun MainScreen(viewModel: PlayerViewModel) {
         }
     }
 
-    androidx.activity.compose.BackHandler(enabled = isReels && pagerState.currentPage != 1 && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !isOnlineDetailActive) {
+    androidx.activity.compose.BackHandler(enabled = isReels && pagerState.currentPage != 1 && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !showListeningHistory && !isOnlineDetailActive) {
         coroutineScope.launch { pagerState.animateScrollToPage(1) }
     }
 
-    androidx.activity.compose.BackHandler(enabled = isDual && (dualPagerState.currentPage == 0 || dualPagerState.currentPage == 3) && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !isOnlineDetailActive) {
+    androidx.activity.compose.BackHandler(enabled = isDual && (dualPagerState.currentPage == 0 || dualPagerState.currentPage == 3) && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !showListeningHistory && !isOnlineDetailActive) {
         coroutineScope.launch {
             val target = if (dualPagerState.currentPage == 0) 1 else 2
             dualPagerState.animateScrollToPage(target)
@@ -201,7 +208,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
         else -> pagerState.currentPage == 1
     }
 
-    androidx.activity.compose.BackHandler(enabled = isAtHomePlayer && !isClassicPlayerExpanded && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !isOnlineDetailActive && hasUnbackedUpChanges && googleAccount != null) {
+    androidx.activity.compose.BackHandler(enabled = isAtHomePlayer && !isClassicPlayerExpanded && selectedPlaylist == null && selectedArtistPage == null && selectedOnlinePlaylist == null && !isSearchActive && !showSettingsScreen && !showListeningHistory && !isOnlineDetailActive && hasUnbackedUpChanges && googleAccount != null) {
         viewModel.performDriveBackup(context)
         (context as? android.app.Activity)?.moveTaskToBack(true)
     }
@@ -284,7 +291,8 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                 OnlinePlaylistsScreen(
                                     viewModel = viewModel,
                                     onNavigateToPlayer = navigateToPlayer,
-                                    onDetailVisibilityChanged = { isOnlineDetailActive = it }
+                                    onDetailVisibilityChanged = { isOnlineDetailActive = it },
+                                    onOpenListeningHistory = { showListeningHistory = true }
                                 )
                             }
                             2 -> {
@@ -298,7 +306,8 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                 animationSpec = tween(280, easing = FastOutSlowInEasing)
                                             )
                                         }
-                                    }
+                                    },
+                                    onOpenListeningHistory = { showListeningHistory = true }
                                 )
                             }
                         }
@@ -426,7 +435,8 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             onNavigateToPlayer = {
                                 coroutineScope.launch { dualPagerState.animateScrollToPage(2) }
                             },
-                            onDetailVisibilityChanged = { isOnlineDetailActive = it }
+                            onDetailVisibilityChanged = { isOnlineDetailActive = it },
+                            onOpenListeningHistory = { showListeningHistory = true }
                         )
                     }
                 }
@@ -447,7 +457,8 @@ fun MainScreen(viewModel: PlayerViewModel) {
                         2 -> OnlinePlaylistsScreen(
                             viewModel = viewModel,
                             onNavigateToPlayer = navigateToPlayer,
-                            onDetailVisibilityChanged = { isOnlineDetailActive = it }
+                            onDetailVisibilityChanged = { isOnlineDetailActive = it },
+                            onOpenListeningHistory = { showListeningHistory = true }
                         )
                     }
                 }
@@ -1068,7 +1079,51 @@ fun MainScreen(viewModel: PlayerViewModel) {
         ) {
             SettingsScreen(
                 viewModel = viewModel,
-                onBackClick = { showSettingsScreen = false }
+                onBackClick = { showSettingsScreen = false },
+                onOpenListeningHistory = { showListeningHistory = true }
+            )
+        }
+
+        // Dedicated Full-Page Listening History Overlay
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showListeningHistory,
+            enter = androidx.compose.animation.slideInVertically(
+                initialOffsetY = { it },
+                animationSpec = spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+            ) + androidx.compose.animation.fadeIn(tween(250)),
+            exit = androidx.compose.animation.slideOutVertically(
+                targetOffsetY = { it },
+                animationSpec = spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+            ) + androidx.compose.animation.fadeOut(tween(200)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            ListeningHistoryScreen(
+                history = listeningHistory,
+                isDarkMode = isDarkMode,
+                isGuestPersonalizationEnabled = isGuestPersonalizationEnabled,
+                onBack = { showListeningHistory = false },
+                onPlayEntry = { entry ->
+                    viewModel.playHistoryEntry(entry)
+                    showListeningHistory = false
+                    showSettingsScreen = false
+                    navigateToPlayer()
+                },
+                onRemoveEntry = { id -> viewModel.removeListeningHistoryEntry(id) },
+                onClearAll = { viewModel.clearListeningHistory() },
+                onOpenPrivacySettings = {
+                    showListeningHistory = false
+                    if (isClassic) {
+                        classicNavTab = ClassicNavTab.SETTINGS
+                        coroutineScope.launch {
+                            classicPagerState.animateScrollToPage(
+                                page = ClassicNavTab.SETTINGS.ordinal,
+                                animationSpec = tween(280, easing = FastOutSlowInEasing)
+                            )
+                        }
+                    } else {
+                        showSettingsScreen = true
+                    }
+                }
             )
         }
 

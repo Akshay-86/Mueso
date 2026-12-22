@@ -63,7 +63,8 @@ class PlayerViewModel(
     val mediaPlayerController: MediaPlayerController,
     private val playlistDao: com.akshay.musicplayer.data.db.PlaylistDao,
     private val onlinePlaylistDao: com.akshay.musicplayer.data.db.OnlinePlaylistDao,
-    private val sharedPreferences: android.content.SharedPreferences
+    private val sharedPreferences: android.content.SharedPreferences,
+    private val listeningHistoryDao: com.akshay.musicplayer.data.db.ListeningHistoryDao? = null
 ) : ViewModel() {
 
     val onlineRepository = OnlineMusicRepository()
@@ -140,6 +141,102 @@ class PlayerViewModel(
         onYouTubeRefresh = { youtubeAuthManager.refreshLibrary() }
     )
     val updateManager = com.akshay.musicplayer.ui.viewmodel.managers.UpdateManager(viewModelScope)
+
+    val listeningHistoryManager: com.akshay.musicplayer.ui.viewmodel.managers.ListeningHistoryManager? =
+        listeningHistoryDao?.let { dao ->
+            com.akshay.musicplayer.ui.viewmodel.managers.ListeningHistoryManager(
+                dao = dao,
+                onlineRepository = onlineRepository,
+                scope = viewModelScope
+            )
+        }
+
+    private val emptyListeningHistoryFlow: StateFlow<List<com.akshay.musicplayer.data.db.ListeningHistoryEntity>> =
+        MutableStateFlow<List<com.akshay.musicplayer.data.db.ListeningHistoryEntity>>(emptyList()).asStateFlow()
+    val listeningHistory: StateFlow<List<com.akshay.musicplayer.data.db.ListeningHistoryEntity>> =
+        listeningHistoryManager?.history ?: emptyListeningHistoryFlow
+
+    private val emptyPersonalizedShelvesFlow: StateFlow<List<InnerTubeShelf>> =
+        MutableStateFlow<List<InnerTubeShelf>>(emptyList()).asStateFlow()
+    val personalizedShelves: StateFlow<List<InnerTubeShelf>> =
+        listeningHistoryManager?.personalizedShelves ?: emptyPersonalizedShelvesFlow
+
+    fun removeListeningHistoryEntry(id: Long) {
+        listeningHistoryManager?.removeEntry(id)
+    }
+
+    fun clearListeningHistory() {
+        listeningHistoryManager?.clearHistory()
+    }
+
+    fun playHistoryEntry(entry: com.akshay.musicplayer.data.db.ListeningHistoryEntity) {
+        val isOnlineEntry = entry.isOnline || !entry.videoId.isNullOrBlank() ||
+            entry.filePath?.startsWith("online:") == true ||
+            entry.filePath?.startsWith("http") == true
+
+        if (isOnlineEntry) {
+            val cleanVideoId = entry.videoId?.takeIf { it.isNotBlank() }
+                ?: entry.filePath?.removePrefix("online:")?.takeIf { it.isNotBlank() && !it.startsWith("http") }
+                ?: ""
+            val filePath = if (cleanVideoId.isNotBlank()) "online:$cleanVideoId" else entry.filePath.orEmpty()
+            if (filePath.isBlank()) {
+                Log.w("MUESO_HISTORY", "Cannot play online history entry id=${entry.id}: missing videoId/filePath")
+                return
+            }
+            val numericId = entry.trackId.toLongOrNull()
+                ?: (if (cleanVideoId.isNotBlank()) cleanVideoId.hashCode().toLong() else entry.title.hashCode().toLong())
+            val track = TrackEntity(
+                id = numericId,
+                title = entry.title,
+                artist = entry.artist,
+                album = entry.album,
+                duration = entry.durationMs.coerceAtLeast(0L),
+                albumId = 0L,
+                filePath = filePath,
+                artworkUrl = entry.artworkUrl
+            )
+            playTrack(track)
+        } else {
+            val path = entry.filePath
+            if (path.isNullOrBlank()) {
+                Log.w("MUESO_HISTORY", "Cannot play local history entry id=${entry.id}: missing filePath")
+                return
+            }
+            val fileExists = try {
+                java.io.File(path).exists() || path.startsWith("content://")
+            } catch (_: Exception) {
+                false
+            }
+            if (!fileExists) {
+                Log.w("MUESO_HISTORY", "Local history entry file missing: $path")
+                viewModelScope.launch(Dispatchers.Main) {
+                    try {
+                        android.widget.Toast.makeText(
+                            com.akshay.musicplayer.AppContainer.getContext(),
+                            "Local file is no longer available on this device",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } catch (_: Exception) {}
+                }
+                return
+            }
+            viewModelScope.launch {
+                val tracks = getOrFetchLocalTracks()
+                val match = tracks.firstOrNull { it.filePath == path }
+                if (match != null) {
+                    playTrack(match)
+                } else {
+                    try {
+                        android.widget.Toast.makeText(
+                            com.akshay.musicplayer.AppContainer.getContext(),
+                            "Local file is no longer available on this device",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+    }
 
     val isYouTubeLoggedIn = youtubeAuthManager.isLoggedIn
     val youtubeUserName = youtubeAuthManager.userName
@@ -254,6 +351,10 @@ class PlayerViewModel(
                 Log.d("MUESO_EXPLORE", "loadExploreAndCharts called (mood: $mood, isAuthed: $isAuthed, force: $force)")
                 if (mood == "All") {
                     val isAuto = currentLang.equals("Auto", ignoreCase = true) || currentLang.equals("Default", ignoreCase = true)
+                    if (force) {
+                        onlineRepository.clearChartsCache(if (isAuto) null else currentLang)
+                    }
+                    listeningHistoryManager?.refreshPersonalizedShelves(currentLang, force = force)
                     if (isAuto) {
                         val homeFeedResult = onlineRepository.innerTube.getHomeFeedResult()
                         ensureActive()
@@ -425,14 +526,16 @@ class PlayerViewModel(
         languageShelves: List<InnerTubeShelf>,
         chartsShelves: List<InnerTubeShelf> = emptyList(),
         languagePlaylists: List<com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist> = emptyList(),
-        preferredLanguage: String = ""
+        preferredLanguage: String = "",
+        personalizedShelves: List<InnerTubeShelf> = listeningHistoryManager?.personalizedShelves?.value ?: emptyList()
     ): List<InnerTubeShelf> {
         return onlineRepository.combineHomeFeedWithLanguageShelves(
             homeShelves = homeShelves,
             languageShelves = languageShelves,
             chartsShelves = chartsShelves,
             languagePlaylists = languagePlaylists,
-            preferredLanguage = preferredLanguage
+            preferredLanguage = preferredLanguage,
+            personalizedShelves = personalizedShelves
         )
     }
 
@@ -566,19 +669,17 @@ class PlayerViewModel(
     fun setGuestPersonalizationEnabled(enabled: Boolean) {
         settingsManager.setGuestPersonalizationEnabled(enabled)
         onlineRepository.innerTube.isGuestPersonalizationEnabled = enabled
+        if (enabled) {
+            loadExploreAndCharts(force = true)
+            listeningHistoryManager?.refreshPersonalizedShelves(preferredLanguage.value, force = true)
+        }
     }
 
     fun resetGuestPersonalization() {
         settingsManager.resetGuestPersonalization()
-        onlineRepository.innerTube.clearGuestSession()
-    }
-
-    fun reportPlayback(videoId: String) {
-        if (settingsManager.isGuestPersonalizationEnabled.value) {
-            viewModelScope.launch(Dispatchers.IO) {
-                onlineRepository.innerTube.reportPlayback(videoId)
-            }
-        }
+        onlineRepository.clearGuestSession()
+        loadExploreAndCharts(force = true)
+        listeningHistoryManager?.refreshPersonalizedShelves(preferredLanguage.value, force = true)
     }
 
     val searchQuery = searchManager.searchQuery
@@ -934,6 +1035,7 @@ class PlayerViewModel(
     }
 
     override fun onCleared() {
+        flushActivePlaybackSession(reasonEnded = false, useNonCancellable = true)
         super.onCleared()
         previewJobs.forEach { j -> j.cancel() }
         previewPlayer?.release()
@@ -1309,6 +1411,24 @@ class PlayerViewModel(
         loadLocalTracks()
         observePlaybackState()
         observeMediaEvents()
+        if (!isYouTubeLoggedIn.value) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    onlineRepository.bootstrapVisitorSession()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("MUESO_GUEST", "bootstrapVisitorSession failed: ${e.message}")
+                }
+            }
+        }
+        listeningHistoryManager?.let { manager ->
+            viewModelScope.launch {
+                manager.personalizedShelves.collect { shelves ->
+                    Log.d("MUESO_HISTORY", "Personalized shelves updated: ${shelves.size} shelf(s)")
+                }
+            }
+        }
         youtubeAuthManager.onSessionChanged = {
             loadExploreAndCharts(force = true)
             loadLanguagePlaylists(preferredLanguage.value, force = true)
@@ -1980,6 +2100,82 @@ class PlayerViewModel(
         }
     }
 
+    private class ActivePlaybackSession(
+        val track: TrackEntity,
+        var videoId: String,
+        var durationMs: Long,
+        var accumulatedPlayedMs: Long = 0L,
+        var lastTickRealtimeMs: Long = 0L,
+        var lastPositionMs: Long = 0L,
+        var wasPlaying: Boolean = false,
+        var cpn: String? = null,
+        var playbackStartReported: Boolean = false,
+        var playbackStartInFlight: Boolean = false,
+        var lastWatchtimeSentMs: Long = 0L,
+        var lastWatchtimePosSec: Float = 0f
+    )
+
+    private var activePlaybackSession: ActivePlaybackSession? = null
+
+    private fun flushActivePlaybackSession(reasonEnded: Boolean, useNonCancellable: Boolean = false) {
+        val session = activePlaybackSession ?: return
+        activePlaybackSession = null
+
+        val playedMs = session.accumulatedPlayedMs.coerceAtLeast(0L)
+        val durationMs = session.durationMs.coerceAtLeast(0L)
+        val completed = reasonEnded || (durationMs > 0L && playedMs >= (durationMs * 0.75).toLong())
+        val skippedEarly = !completed && playedMs in 1L..19_999L && durationMs >= 30_000L
+
+        val isOnline = isOnlineTrack(session.track)
+        val cleanVideoId = session.videoId.takeIf { it.isNotBlank() }
+
+        listeningHistoryManager?.recordPlay(
+            track = session.track,
+            videoId = if (isOnline) cleanVideoId else null,
+            playedMs = playedMs,
+            durationMs = durationMs,
+            completed = completed,
+            skippedEarly = skippedEarly
+        )
+
+        if (playedMs >= 5_000L || completed) {
+            listeningHistoryManager?.refreshPersonalizedShelves(preferredLanguage.value, force = false)
+        }
+
+        val activeCpn = session.cpn
+        if (isOnline && cleanVideoId != null && activeCpn != null &&
+            isGuestPersonalizationEnabled.value && !isYouTubeLoggedIn.value
+        ) {
+            val lenSec = (durationMs / 1000f).coerceAtLeast(0f)
+            val etSec = (session.lastPositionMs / 1000f).coerceIn(0f, if (lenSec > 0f) lenSec else Float.MAX_VALUE)
+            val stSec = session.lastWatchtimePosSec.coerceIn(0f, etSec)
+            val stateStr = if (completed) "ended" else "paused"
+            val scopeToUse = if (useNonCancellable) {
+                kotlinx.coroutines.CoroutineScope(Dispatchers.IO + NonCancellable)
+            } else {
+                viewModelScope
+            }
+            scopeToUse.launch(Dispatchers.IO) {
+                try {
+                    onlineRepository.reportWatchtime(
+                        videoId = cleanVideoId,
+                        cpn = activeCpn,
+                        cmtSec = etSec,
+                        stSec = stSec,
+                        etSec = etSec,
+                        lenSec = lenSec,
+                        state = stateStr,
+                        isFinal = true
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("MUESO_GUEST", "Final reportWatchtime failed for $cleanVideoId: ${e.message}")
+                }
+            }
+        }
+    }
+
     private fun observePlaybackState() {
         viewModelScope.launch {
             mediaPlayerController.playbackState().collect { state ->
@@ -1996,7 +2192,9 @@ class PlayerViewModel(
                     lastRequestedTrackId = null
                 }
 
-                if (state.currentTrackId != null) {
+                if (state.currentTrackId == null) {
+                    flushActivePlaybackSession(reasonEnded = false)
+                } else {
                     if (_activeRealm.value == PlayerRealm.ONLINE) {
                         savedOnlineTrackId = state.currentTrackId
                         if (state.currentPositionMs > 0L) {
@@ -2029,20 +2227,133 @@ class PlayerViewModel(
                         }
 
                         val curTrack = currentTracks[currentTrackIdx]
-                        if (oldTrackId != state.currentTrackId) {
-                            val isOnline = curTrack.filePath.startsWith("online:") || curTrack.filePath.startsWith("http")
-                            val videoId = if (curTrack.filePath.startsWith("online:")) {
-                                curTrack.filePath.removePrefix("online:")
-                            } else if (curTrack.artworkUrl != null && curTrack.artworkUrl.contains("/vi/")) {
-                                curTrack.artworkUrl.substringAfter("/vi/").substringBefore("/")
-                            } else ""
+                        val isOnline = isOnlineTrack(curTrack)
+                        val videoId = if (isOnline) onlineRepository.extractVideoId(curTrack) else ""
+                        val effectiveDuration = if (state.durationMs > 0L) state.durationMs else curTrack.duration.coerceAtLeast(0L)
+                        val nowRealtime = try {
+                            android.os.SystemClock.elapsedRealtime()
+                        } catch (_: Throwable) {
+                            System.currentTimeMillis()
+                        }
 
-                            if (isOnline && videoId.isNotBlank() && settingsManager.isGuestPersonalizationEnabled.value) {
+                        // Real playback session tracking (handles track change, REPEAT_MODE_ONE replay, watchtime pings)
+                        val currentSession = activePlaybackSession
+                        val isTrackChanged = currentSession == null || currentSession.track.id != curTrack.id
+                        val isReplay = currentSession != null &&
+                            currentSession.track.id == curTrack.id &&
+                            currentSession.durationMs >= 20_000L &&
+                            currentSession.lastPositionMs >= (currentSession.durationMs * 0.75).toLong() &&
+                            state.currentPositionMs < 5_000L &&
+                            state.isPlaying
+
+                        if (isTrackChanged || isReplay) {
+                            if (currentSession != null) {
+                                flushActivePlaybackSession(reasonEnded = isReplay)
+                            }
+                            activePlaybackSession = ActivePlaybackSession(
+                                track = curTrack,
+                                videoId = videoId,
+                                durationMs = effectiveDuration,
+                                lastTickRealtimeMs = if (state.isPlaying) nowRealtime else 0L,
+                                lastPositionMs = state.currentPositionMs.coerceAtLeast(0L),
+                                wasPlaying = state.isPlaying
+                            )
+                        } else if (currentSession != null) {
+                            if (currentSession.videoId.isBlank() && videoId.isNotBlank()) {
+                                currentSession.videoId = videoId
+                            }
+                            if (effectiveDuration > 0L && (currentSession.durationMs <= 0L || effectiveDuration > currentSession.durationMs)) {
+                                currentSession.durationMs = effectiveDuration
+                            }
+                            if (state.isPlaying) {
+                                if (currentSession.wasPlaying && currentSession.lastTickRealtimeMs > 0L) {
+                                    val deltaMs = (nowRealtime - currentSession.lastTickRealtimeMs).coerceIn(0L, 10_000L)
+                                    currentSession.accumulatedPlayedMs += deltaMs
+                                }
+                                currentSession.lastTickRealtimeMs = nowRealtime
+                                currentSession.wasPlaying = true
+                            } else {
+                                if (currentSession.wasPlaying && currentSession.lastTickRealtimeMs > 0L) {
+                                    val deltaMs = (nowRealtime - currentSession.lastTickRealtimeMs).coerceIn(0L, 10_000L)
+                                    currentSession.accumulatedPlayedMs += deltaMs
+                                }
+                                currentSession.lastTickRealtimeMs = 0L
+                                currentSession.wasPlaying = false
+                            }
+                            currentSession.lastPositionMs = state.currentPositionMs.coerceAtLeast(0L)
+
+                            if (isOnline &&
+                                currentSession.videoId.isNotBlank() &&
+                                state.isPlaying &&
+                                currentSession.accumulatedPlayedMs >= 3_000L &&
+                                !currentSession.playbackStartReported &&
+                                !currentSession.playbackStartInFlight &&
+                                isGuestPersonalizationEnabled.value &&
+                                !isYouTubeLoggedIn.value
+                            ) {
+                                val sessionRef = currentSession
+                                val targetVideoId = sessionRef.videoId
+                                sessionRef.playbackStartInFlight = true
                                 viewModelScope.launch(Dispatchers.IO) {
-                                    onlineRepository.innerTube.reportPlayback(videoId)
+                                    try {
+                                        val cpn = onlineRepository.reportPlaybackStart(targetVideoId)
+                                        withContext(Dispatchers.Main) {
+                                            sessionRef.playbackStartInFlight = false
+                                            if (cpn != null) {
+                                                sessionRef.playbackStartReported = true
+                                                sessionRef.cpn = cpn
+                                                sessionRef.lastWatchtimeSentMs = sessionRef.accumulatedPlayedMs
+                                                sessionRef.lastWatchtimePosSec = (sessionRef.lastPositionMs / 1000f).coerceAtLeast(0f)
+                                            }
+                                        }
+                                    } catch (e: CancellationException) {
+                                        sessionRef.playbackStartInFlight = false
+                                        throw e
+                                    } catch (e: Exception) {
+                                        sessionRef.playbackStartInFlight = false
+                                        Log.w("MUESO_GUEST", "reportPlaybackStart failed for $targetVideoId: ${e.message}")
+                                    }
                                 }
                             }
 
+                            val activeCpn = currentSession.cpn
+                            if (isOnline &&
+                                currentSession.videoId.isNotBlank() &&
+                                state.isPlaying &&
+                                activeCpn != null &&
+                                isGuestPersonalizationEnabled.value &&
+                                !isYouTubeLoggedIn.value &&
+                                (currentSession.accumulatedPlayedMs - currentSession.lastWatchtimeSentMs) >= 30_000L
+                            ) {
+                                val sessionRef = currentSession
+                                val targetVideoId = sessionRef.videoId
+                                val lenSec = (sessionRef.durationMs / 1000f).coerceAtLeast(0f)
+                                val etSec = (sessionRef.lastPositionMs / 1000f).coerceIn(0f, if (lenSec > 0f) lenSec else Float.MAX_VALUE)
+                                val stSec = sessionRef.lastWatchtimePosSec.coerceIn(0f, etSec)
+                                sessionRef.lastWatchtimeSentMs = sessionRef.accumulatedPlayedMs
+                                sessionRef.lastWatchtimePosSec = etSec
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    try {
+                                        onlineRepository.reportWatchtime(
+                                            videoId = targetVideoId,
+                                            cpn = activeCpn,
+                                            cmtSec = etSec,
+                                            stSec = stSec,
+                                            etSec = etSec,
+                                            lenSec = lenSec,
+                                            state = "playing",
+                                            isFinal = false
+                                        )
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        Log.w("MUESO_GUEST", "Periodic reportWatchtime failed for $targetVideoId: ${e.message}")
+                                    }
+                                }
+                            }
+                        }
+
+                        if (oldTrackId != state.currentTrackId) {
                             val persistentFilePath = if (isOnline && videoId.isNotBlank()) "online:$videoId" else curTrack.filePath
 
                             sharedPreferences.edit()
