@@ -3,9 +3,12 @@ package com.akshay.musicplayer.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -66,23 +69,27 @@ import com.akshay.musicplayer.data.db.PlaylistEntity
 import com.akshay.musicplayer.ui.components.ClassicBottomBar
 import com.akshay.musicplayer.ui.components.ClassicNavTab
 import com.akshay.musicplayer.ui.components.DockedMiniPlayer
+import com.akshay.musicplayer.ui.components.ExpressiveLoadingIndicator
+import com.akshay.musicplayer.ui.components.ExpressiveSegmentedGroup
+import com.akshay.musicplayer.ui.components.ExpressiveSegmentedItem
+import com.akshay.musicplayer.ui.components.ExpressiveSnackbarHost
+import com.akshay.musicplayer.ui.components.LocalAppSnackbar
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
+import com.akshay.musicplayer.ui.components.rememberAppSnackbarController
 import com.akshay.musicplayer.ui.screens.ClassicPlayerScreen
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import kotlinx.coroutines.launch
 
-private val BgDark: Color
-    @Composable
-    get() = if (com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current) Color(0xFF000000) else MaterialTheme.colorScheme.background
-
-private val AccentOrange: Color
-    @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
-
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun MainScreen(viewModel: PlayerViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val appSnackbar = rememberAppSnackbarController()
     val pagerState = rememberPagerState(initialPage = 1, pageCount = { 3 })
     val classicPagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val dualPagerState = rememberPagerState(
@@ -236,21 +243,21 @@ fun MainScreen(viewModel: PlayerViewModel) {
             android.util.Log.d("MUESO_AUTH", "Google Sign-In success: $email")
 
             if (!email.isNullOrBlank()) {
-                android.widget.Toast.makeText(context, "Verifying Google account $email...", android.widget.Toast.LENGTH_SHORT).show()
+                appSnackbar.show("Verifying Google account $email...")
                 viewModel.connectAndBackupGoogleAccount(context, email) { success, msg ->
                     android.util.Log.d("MUESO_AUTH", "connectAndBackupGoogleAccount result: success=$success, msg=$msg")
                     if (success) {
                         viewModel.setGoogleAccount(account)
                         sharedPreferences.edit().putBoolean("has_seen_google_onboarding", true).apply()
-                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                        appSnackbar.show(msg, duration = SnackbarDuration.Long)
                     } else {
-                        android.widget.Toast.makeText(context, "Backup failed: $msg", android.widget.Toast.LENGTH_LONG).show()
+                        appSnackbar.show("Backup failed: $msg", duration = SnackbarDuration.Long)
                     }
                 }
             }
         } catch (e: com.google.android.gms.common.api.ApiException) {
             android.util.Log.w("MUESO_AUTH", "Google Sign-In failed: statusCode=${e.statusCode}", e)
-            android.widget.Toast.makeText(context, "Sign-in cancelled", android.widget.Toast.LENGTH_SHORT).show()
+            appSnackbar.show("Sign-in cancelled")
         }
     }
 
@@ -258,8 +265,50 @@ fun MainScreen(viewModel: PlayerViewModel) {
         viewModel.initGoogleDriveAccount(context)
     }
 
+    val isClassicMiniPlayerVisible = isClassic &&
+        !isSpotifyImportOpen &&
+        currentTrack != null &&
+        !isClassicPlayerExpanded &&
+        selectedPlaylist == null &&
+        selectedArtistPage == null &&
+        selectedOnlinePlaylist == null &&
+        !isSearchActive &&
+        !showSettingsScreen &&
+        !showListeningHistory
+
+    val isClassicBottomBarVisible = isClassic &&
+        !isSpotifyImportOpen &&
+        !isClassicPlayerExpanded &&
+        !showSettingsScreen &&
+        !showListeningHistory
+
+    val snackbarBottomOffset by animateDpAsState(
+        targetValue = when {
+            isClassicMiniPlayerVisible -> 158.dp
+            isClassicBottomBarVisible -> 84.dp
+            else -> 12.dp
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "snackbarBottomOffset"
+    )
+
+    val bottomOverlayPadding by animateDpAsState(
+        targetValue = if (isClassic) {
+            84.dp + (if (currentTrack != null) 92.dp else 0.dp) + 16.dp
+        } else {
+            24.dp
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "bottomOverlayPadding"
+    )
+
+    CompositionLocalProvider(
+        LocalAppSnackbar provides appSnackbar,
+        LocalBottomOverlayPadding provides bottomOverlayPadding
+    ) {
+    SharedTransitionLayout {
     Scaffold(
-        containerColor = if (isDarkMode) BgDark else Color.White,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Box(
@@ -557,107 +606,63 @@ fun MainScreen(viewModel: PlayerViewModel) {
                 val isSearchingOnline by viewModel.isSearchingOnline.collectAsState()
                 val searchCategory by viewModel.searchCategory.collectAsState()
 
+                val colorScheme = MaterialTheme.colorScheme
                 val hasAnyResults = when (searchCategory.trim().lowercase()) {
                     "artists", "artist" -> artistResults.isNotEmpty()
                     "albums", "album", "playlists", "playlist" -> playlistResults.isNotEmpty()
                     else -> results.isNotEmpty() || artistResults.isNotEmpty() || playlistResults.isNotEmpty()
                 }
 
-                val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-                val accent = AccentOrange
-                val searchOnAccent = if (accent.luminance() > 0.45f) Color(0xFF101216) else Color.White
-                val searchContainerBg = if (!isDarkMode) {
-                    Color(0xFFFAFAFD).copy(alpha = 0.98f)
-                } else if (isPureBlack) {
-                    Color(0xFF101012).copy(alpha = 0.98f)
-                } else {
-                    Color(0xFF1A1A22).copy(alpha = 0.98f)
-                }
-                val searchTileBg = if (!isDarkMode) {
-                    Color(0xFFF0EFF5)
-                } else if (isPureBlack) {
-                    Color(0xFF18181D)
-                } else {
-                    Color.White.copy(alpha = 0.06f)
-                }
-                val searchSectionAccent = if (!isDarkMode && accent.luminance() > 0.6f) Color(0xFF16161C) else accent
-
-                Column(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .heightIn(max = 460.dp)
-                        .shadow(
-                            elevation = 20.dp,
-                            shape = RoundedCornerShape(26.dp),
-                            ambientColor = Color.Black.copy(alpha = if (isDarkMode) 0.50f else 0.16f),
-                            spotColor = Color.Black.copy(alpha = if (isDarkMode) 0.60f else 0.22f)
-                        )
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(searchContainerBg)
                         .clickable(
                             indication = null,
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                        ) { /* consume clicks inside search container */ }
+                        ) { /* consume clicks inside search container */ },
+                    shape = RoundedCornerShape(28.dp),
+                    color = colorScheme.surfaceContainerHigh,
+                    contentColor = colorScheme.onSurface,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 12.dp
+                ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
-                    // Search Category Filter Chips ("All" stays first & default)
+                    // Search Category Filter Chips ("All" stays first & default) using M3E ToggleButton
                     val searchCategories = listOf("All", "Songs", "Albums", "Playlists", "Artists")
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         items(searchCategories) { cat ->
                             val isSelected = cat.equals(searchCategory, ignoreCase = true)
-                            val chipInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                            val isChipPressed by chipInteraction.collectIsPressedAsState()
-                            val chipCorner by androidx.compose.animation.core.animateDpAsState(
-                                targetValue = if (isSelected) 24.dp else 14.dp,
-                                animationSpec = com.akshay.musicplayer.ui.theme.ExpressiveMotion.spatialSpring(),
-                                label = "searchChipCorner"
-                            )
-                            val chipBg by animateColorAsState(
-                                targetValue = if (isSelected) accent
-                                else if (isDarkMode) Color.White.copy(alpha = 0.08f)
-                                else Color(0xFFECEBF2),
-                                animationSpec = com.akshay.musicplayer.ui.theme.ExpressiveMotion.effectsSpring(),
-                                label = "chipBg"
-                            )
-                            val chipTextColor by animateColorAsState(
-                                targetValue = if (isSelected) searchOnAccent
-                                else if (isDarkMode) Color.White.copy(alpha = 0.78f)
-                                else Color(0xFF3A3A46),
-                                animationSpec = com.akshay.musicplayer.ui.theme.ExpressiveMotion.effectsSpring(),
-                                label = "chipTextColor"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .expressivePressScale(pressed = isChipPressed, pressedScale = 0.92f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .clickable(
-                                        interactionSource = chipInteraction,
-                                        indication = null,
-                                        onClick = { viewModel.setSearchCategory(cat) }
-                                    ),
-                                contentAlignment = Alignment.Center
+                            ToggleButton(
+                                checked = isSelected,
+                                onCheckedChange = { viewModel.setSearchCategory(cat) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                colors = ToggleButtonDefaults.colors(
+                                    containerColor = colorScheme.surfaceContainerHighest,
+                                    contentColor = colorScheme.onSurfaceVariant,
+                                    checkedContainerColor = colorScheme.primaryContainer,
+                                    checkedContentColor = colorScheme.onPrimaryContainer
+                                )
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(chipCorner))
-                                        .background(chipBg)
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = cat,
-                                        color = chipTextColor,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        letterSpacing = (-0.1).sp
-                                    )
-                                }
+                                Text(
+                                    text = cat,
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    letterSpacing = (-0.1).sp,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -670,15 +675,15 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularProgressIndicator(
-                                color = accent,
-                                strokeWidth = 2.5.dp,
-                                modifier = Modifier.size(22.dp)
+                            ExpressiveLoadingIndicator(
+                                color = colorScheme.primary,
+                                size = 34.dp
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 "Searching $searchCategory online...",
-                                color = if (isDarkMode) Color.White.copy(alpha = 0.75f) else Color(0xFF454552),
+                                color = colorScheme.onSurfaceVariant,
+                                fontFamily = RobotoFlexFamily,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -694,163 +699,180 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             com.akshay.musicplayer.ui.components.ExpressiveIconBadge(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
-                                containerColor = accent.copy(alpha = if (isDarkMode) 0.16f else 0.12f),
-                                contentColor = searchSectionAccent,
-                                shape = com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape,
+                                containerColor = colorScheme.primaryContainer,
+                                contentColor = colorScheme.onPrimaryContainer,
+                                shape = ExpressiveCookie9Shape,
                                 size = 48.dp,
                                 iconSize = 22.dp
                             )
                             Text(
                                 "No matching $searchCategory found",
-                                color = if (isDarkMode) Color.White.copy(alpha = 0.68f) else Color(0xFF5D5D6B),
+                                color = colorScheme.onSurfaceVariant,
+                                fontFamily = RobotoFlexFamily,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                     } else {
+                        val showSongs = !searchCategory.equals("Artists", ignoreCase = true) &&
+                            !searchCategory.equals("Albums", ignoreCase = true) &&
+                            !searchCategory.equals("Playlists", ignoreCase = true)
+                        val showPlaylists = searchCategory.equals("Albums", ignoreCase = true) ||
+                            searchCategory.equals("Playlists", ignoreCase = true) ||
+                            (searchCategory.equals("All", ignoreCase = true) && playlistResults.isNotEmpty())
+                        val showArtists = searchCategory.equals("Artists", ignoreCase = true) ||
+                            (searchCategory.equals("All", ignoreCase = true) && artistResults.isNotEmpty())
+
                         LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             // 1. Songs / Tracks
-                            if (!searchCategory.equals("Artists", ignoreCase = true) && !searchCategory.equals("Albums", ignoreCase = true) && !searchCategory.equals("Playlists", ignoreCase = true)) {
-                                if (searchCategory.equals("All", ignoreCase = true) && results.isNotEmpty() && (artistResults.isNotEmpty() || playlistResults.isNotEmpty())) {
-                                    item {
-                                        Text(
-                                            "Songs",
-                                            color = searchSectionAccent,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = (-0.2).sp,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                                items(results.size) { index ->
-                                    val track = results[index]
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(22.dp))
-                                            .background(searchTileBg)
-                                            .clickable {
-                                                viewModel.playTrack(track)
-                                                isSearchActive = false
-                                                viewModel.setSearchQuery("")
-                                                navigateToPlayer()
-                                            }
-                                            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        val thumbModel = track.artworkUrl ?: "content://media/external/audio/albumart/${track.albumId}"
-                                        Box(
-                                            modifier = Modifier
-                                                .size(46.dp)
-                                                .clip(com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape)
-                                                .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            com.akshay.musicplayer.ui.components.SmartArtworkImage(
-                                                artworkUrl = thumbModel,
-                                                contentDescription = null,
-                                                modifier = Modifier.fillMaxSize(),
-                                                thumbnailQuality = "Low (Fast)"
-                                            )
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
+                            if (showSongs && results.isNotEmpty()) {
+                                item(key = "section_songs") {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (searchCategory.equals("All", ignoreCase = true) && results.isNotEmpty() && (artistResults.isNotEmpty() || playlistResults.isNotEmpty())) {
                                             Text(
-                                                text = track.title,
-                                                color = if (isDarkMode) Color.White else Color(0xFF16161C),
-                                                fontSize = 14.5.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                "Songs",
+                                                color = colorScheme.primary,
+                                                fontFamily = RobotoFlexFamily,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = (-0.2).sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = track.artist,
-                                                color = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6B),
-                                                fontSize = 12.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                                             )
                                         }
+                                        ExpressiveSegmentedGroup {
+                                            results.forEachIndexed { index, track ->
+                                                ExpressiveSegmentedItem(
+                                                    index = index,
+                                                    count = results.size,
+                                                    containerColor = colorScheme.surfaceContainer,
+                                                    onClick = {
+                                                        viewModel.playTrack(track)
+                                                        isSearchActive = false
+                                                        viewModel.setSearchQuery("")
+                                                        navigateToPlayer()
+                                                    }
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                    ) {
+                                                        val thumbModel = track.artworkUrl ?: "content://media/external/audio/albumart/${track.albumId}"
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(46.dp)
+                                                                .clip(ExpressiveSquircleShape)
+                                                                .background(colorScheme.surfaceContainerHighest),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            com.akshay.musicplayer.ui.components.SmartArtworkImage(
+                                                                artworkUrl = thumbModel,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.fillMaxSize(),
+                                                                thumbnailQuality = "Low (Fast)"
+                                                            )
+                                                        }
 
-                                        var showSearchMenu by remember { mutableStateOf(false) }
-                                        val menuBg = if (isPureBlack) Color(0xFF151519) else if (isDarkMode) Color(0xFF22222C) else Color(0xFFFFFFFF)
-                                        val itemTextColor = if (isDarkMode) Color.White else Color(0xFF16161C)
-                                        val itemIconTint = searchSectionAccent
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = track.title,
+                                                                color = colorScheme.onSurface,
+                                                                fontFamily = RobotoFlexFamily,
+                                                                fontSize = 14.5.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                letterSpacing = (-0.2).sp,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                text = track.artist,
+                                                                color = colorScheme.onSurfaceVariant,
+                                                                fontFamily = RobotoFlexFamily,
+                                                                fontSize = 12.sp,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
 
-                                        Box {
-                                            IconButton(
-                                                onClick = { showSearchMenu = true },
-                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.MoreVert,
-                                                    contentDescription = "Options",
-                                                    tint = if (isDarkMode) Color.White.copy(alpha = 0.72f) else Color(0xFF454552),
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                            DropdownMenu(
-                                                expanded = showSearchMenu,
-                                                onDismissRequest = { showSearchMenu = false },
-                                                shape = RoundedCornerShape(24.dp),
-                                                containerColor = menuBg,
-                                                shadowElevation = 12.dp
-                                            ) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Play Next", color = itemTextColor, fontWeight = FontWeight.SemiBold) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.AutoMirrored.Filled.PlaylistPlay,
-                                                            contentDescription = null,
-                                                            tint = itemIconTint,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    },
-                                                    modifier = Modifier.heightIn(min = 48.dp),
-                                                    onClick = {
-                                                        showSearchMenu = false
-                                                        viewModel.playNext(track)
-                                                        android.widget.Toast.makeText(context, "Playing next: \"${track.title}\"", android.widget.Toast.LENGTH_SHORT).show()
+                                                        var showSearchMenu by remember { mutableStateOf(false) }
+
+                                                        Box {
+                                                            IconButton(
+                                                                onClick = { showSearchMenu = true },
+                                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.MoreVert,
+                                                                    contentDescription = "Options",
+                                                                    tint = colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.size(20.dp)
+                                                                )
+                                                            }
+                                                            DropdownMenu(
+                                                                expanded = showSearchMenu,
+                                                                onDismissRequest = { showSearchMenu = false },
+                                                                shape = RoundedCornerShape(24.dp),
+                                                                containerColor = colorScheme.surfaceContainerHighest,
+                                                                shadowElevation = 12.dp
+                                                            ) {
+                                                                DropdownMenuItem(
+                                                                    text = { Text("Play Next", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                                                    leadingIcon = {
+                                                                        Icon(
+                                                                            Icons.AutoMirrored.Filled.PlaylistPlay,
+                                                                            contentDescription = null,
+                                                                            tint = colorScheme.primary,
+                                                                            modifier = Modifier.size(20.dp)
+                                                                        )
+                                                                    },
+                                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                                    onClick = {
+                                                                        showSearchMenu = false
+                                                                        viewModel.playNext(track)
+                                                                        appSnackbar.show("Playing next: \"${track.title}\"")
+                                                                    }
+                                                                )
+                                                                DropdownMenuItem(
+                                                                    text = { Text("Add to Queue", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                                                    leadingIcon = {
+                                                                        Icon(
+                                                                            Icons.AutoMirrored.Filled.QueueMusic,
+                                                                            contentDescription = null,
+                                                                            tint = colorScheme.primary,
+                                                                            modifier = Modifier.size(20.dp)
+                                                                        )
+                                                                    },
+                                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                                    onClick = {
+                                                                        showSearchMenu = false
+                                                                        viewModel.addToQueue(track)
+                                                                        appSnackbar.show("Added to queue: \"${track.title}\"")
+                                                                    }
+                                                                )
+                                                                DropdownMenuItem(
+                                                                    text = { Text("Add to Playlist", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                                                    leadingIcon = {
+                                                                        Icon(
+                                                                            Icons.AutoMirrored.Filled.PlaylistAdd,
+                                                                            contentDescription = null,
+                                                                            tint = colorScheme.primary,
+                                                                            modifier = Modifier.size(20.dp)
+                                                                        )
+                                                                    },
+                                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                                    onClick = {
+                                                                        showSearchMenu = false
+                                                                        selectedTrackForPlaylist = track
+                                                                    }
+                                                                )
+                                                            }
+                                                        }
                                                     }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Add to Queue", color = itemTextColor, fontWeight = FontWeight.SemiBold) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.AutoMirrored.Filled.QueueMusic,
-                                                            contentDescription = null,
-                                                            tint = itemIconTint,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    },
-                                                    modifier = Modifier.heightIn(min = 48.dp),
-                                                    onClick = {
-                                                        showSearchMenu = false
-                                                        viewModel.addToQueue(track)
-                                                        android.widget.Toast.makeText(context, "Added to queue: \"${track.title}\"", android.widget.Toast.LENGTH_SHORT).show()
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Add to Playlist", color = itemTextColor, fontWeight = FontWeight.SemiBold) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.AutoMirrored.Filled.PlaylistAdd,
-                                                            contentDescription = null,
-                                                            tint = itemIconTint,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    },
-                                                    modifier = Modifier.heightIn(min = 48.dp),
-                                                    onClick = {
-                                                        showSearchMenu = false
-                                                        selectedTrackForPlaylist = track
-                                                    }
-                                                )
+                                                }
                                             }
                                         }
                                     }
@@ -858,83 +880,94 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             }
 
                             // 2. Playlists / Albums items
-                            if (searchCategory.equals("Albums", ignoreCase = true) || searchCategory.equals("Playlists", ignoreCase = true) || (searchCategory.equals("All", ignoreCase = true) && playlistResults.isNotEmpty())) {
-                                if (searchCategory.equals("All", ignoreCase = true)) {
-                                    item {
-                                        Text(
-                                            "Albums & Playlists",
-                                            color = searchSectionAccent,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = (-0.2).sp,
-                                            modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp)
-                                        )
-                                    }
-                                }
-                                items(playlistResults) { pl ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(22.dp))
-                                            .background(searchTileBg)
-                                            .clickable {
-                                                viewModel.setSelectedOnlinePlaylist(
-                                                    SelectedOnlinePlaylist(
-                                                        id = pl.id,
-                                                        title = pl.title,
-                                                        subtitle = pl.subtitle,
-                                                        artworkUrl = pl.artworkUrl
-                                                    )
-                                                )
-                                                isSearchActive = false
-                                                viewModel.setSearchQuery("")
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(46.dp)
-                                                .clip(com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape)
-                                                .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (!pl.artworkUrl.isNullOrBlank()) {
-                                                com.akshay.musicplayer.ui.components.SmartArtworkImage(
-                                                    artworkUrl = pl.artworkUrl,
-                                                    contentDescription = pl.title,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    thumbnailQuality = "Low (Fast)"
-                                                )
-                                            } else {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                                    contentDescription = null,
-                                                    tint = searchSectionAccent,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
+                            if (showPlaylists && playlistResults.isNotEmpty()) {
+                                item(key = "section_playlists") {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (searchCategory.equals("All", ignoreCase = true)) {
                                             Text(
-                                                text = pl.title,
-                                                color = if (isDarkMode) Color.White else Color(0xFF16161C),
-                                                fontSize = 14.5.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                "Albums & Playlists",
+                                                color = colorScheme.primary,
+                                                fontFamily = RobotoFlexFamily,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = (-0.2).sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                                             )
-                                            if (pl.subtitle.isNotBlank()) {
-                                                Text(
-                                                    text = pl.subtitle,
-                                                    color = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6B),
-                                                    fontSize = 12.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                        }
+                                        ExpressiveSegmentedGroup {
+                                            playlistResults.forEachIndexed { index, pl ->
+                                                ExpressiveSegmentedItem(
+                                                    index = index,
+                                                    count = playlistResults.size,
+                                                    containerColor = colorScheme.surfaceContainer,
+                                                    onClick = {
+                                                        viewModel.setSelectedOnlinePlaylist(
+                                                            SelectedOnlinePlaylist(
+                                                                id = pl.id,
+                                                                title = pl.title,
+                                                                subtitle = pl.subtitle,
+                                                                artworkUrl = pl.artworkUrl
+                                                            )
+                                                        )
+                                                        isSearchActive = false
+                                                        viewModel.setSearchQuery("")
+                                                    }
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(46.dp)
+                                                                .clip(ExpressiveSquircleShape)
+                                                                .background(colorScheme.surfaceContainerHighest),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            if (!pl.artworkUrl.isNullOrBlank()) {
+                                                                com.akshay.musicplayer.ui.components.SmartArtworkImage(
+                                                                    artworkUrl = pl.artworkUrl,
+                                                                    contentDescription = pl.title,
+                                                                    modifier = Modifier.fillMaxSize(),
+                                                                    thumbnailQuality = "Low (Fast)"
+                                                                )
+                                                            } else {
+                                                                Icon(
+                                                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                                                    contentDescription = null,
+                                                                    tint = colorScheme.primary,
+                                                                    modifier = Modifier.size(22.dp)
+                                                                )
+                                                            }
+                                                        }
+
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = pl.title,
+                                                                color = colorScheme.onSurface,
+                                                                fontFamily = RobotoFlexFamily,
+                                                                fontSize = 14.5.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                letterSpacing = (-0.2).sp,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            if (pl.subtitle.isNotBlank()) {
+                                                                Text(
+                                                                    text = pl.subtitle,
+                                                                    color = colorScheme.onSurfaceVariant,
+                                                                    fontFamily = RobotoFlexFamily,
+                                                                    fontSize = 12.sp,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -942,82 +975,94 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             }
 
                             // 3. Artist items
-                            if (searchCategory.equals("Artists", ignoreCase = true) || (searchCategory.equals("All", ignoreCase = true) && artistResults.isNotEmpty())) {
-                                if (searchCategory.equals("All", ignoreCase = true)) {
-                                    item {
-                                        Text(
-                                            "Artists",
-                                            color = searchSectionAccent,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = (-0.2).sp,
-                                            modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp)
-                                        )
-                                    }
-                                }
-                                items(artistResults) { artist ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(22.dp))
-                                            .background(searchTileBg)
-                                            .clickable {
-                                                viewModel.openArtist(artist.id, artist.name, artist.thumbnailUrl)
-                                                isSearchActive = false
-                                                viewModel.setSearchQuery("")
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(46.dp)
-                                                .clip(com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape)
-                                                .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (!artist.thumbnailUrl.isNullOrBlank()) {
-                                                com.akshay.musicplayer.ui.components.SmartArtworkImage(
-                                                    artworkUrl = artist.thumbnailUrl,
-                                                    contentDescription = artist.name,
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    thumbnailQuality = "Low (Fast)"
-                                                )
-                                            } else {
-                                                Icon(
-                                                    imageVector = Icons.Default.MusicNote,
-                                                    contentDescription = null,
-                                                    tint = searchSectionAccent,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
+                            if (showArtists && artistResults.isNotEmpty()) {
+                                item(key = "section_artists") {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (searchCategory.equals("All", ignoreCase = true)) {
                                             Text(
-                                                text = artist.name,
-                                                color = if (isDarkMode) Color.White else Color(0xFF16161C),
-                                                fontSize = 14.5.sp,
+                                                "Artists",
+                                                color = colorScheme.primary,
+                                                fontFamily = RobotoFlexFamily,
+                                                fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = (-0.2).sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                                             )
-                                            val sub = if (artist.subscribers.isNotBlank()) "Artist • ${artist.subscribers}" else "Artist"
-                                            Text(
-                                                text = sub,
-                                                color = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6B),
-                                                fontSize = 12.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                        }
+                                        ExpressiveSegmentedGroup {
+                                            artistResults.forEachIndexed { index, artist ->
+                                                ExpressiveSegmentedItem(
+                                                    index = index,
+                                                    count = artistResults.size,
+                                                    containerColor = colorScheme.surfaceContainer,
+                                                    onClick = {
+                                                        viewModel.openArtist(artist.id, artist.name, artist.thumbnailUrl)
+                                                        isSearchActive = false
+                                                        viewModel.setSearchQuery("")
+                                                    }
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(46.dp)
+                                                                .clip(ExpressiveCookie9Shape)
+                                                                .background(colorScheme.surfaceContainerHighest),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            if (!artist.thumbnailUrl.isNullOrBlank()) {
+                                                                com.akshay.musicplayer.ui.components.SmartArtworkImage(
+                                                                    artworkUrl = artist.thumbnailUrl,
+                                                                    contentDescription = artist.name,
+                                                                    modifier = Modifier.fillMaxSize(),
+                                                                    thumbnailQuality = "Low (Fast)"
+                                                                )
+                                                            } else {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.MusicNote,
+                                                                    contentDescription = null,
+                                                                    tint = colorScheme.primary,
+                                                                    modifier = Modifier.size(20.dp)
+                                                                )
+                                                            }
+                                                        }
+
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = artist.name,
+                                                                color = colorScheme.onSurface,
+                                                                fontFamily = RobotoFlexFamily,
+                                                                fontSize = 14.5.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                letterSpacing = (-0.2).sp,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            val sub = if (artist.subscribers.isNotBlank()) "Artist • ${artist.subscribers}" else "Artist"
+                                                            Text(
+                                                                text = sub,
+                                                                color = colorScheme.onSurfaceVariant,
+                                                                fontFamily = RobotoFlexFamily,
+                                                                fontSize = 12.sp,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -1213,6 +1258,19 @@ fun MainScreen(viewModel: PlayerViewModel) {
                 }
             )
         }
+
+        // App-wide expressive pill snackbar positioned above floating bottom bar & mini-player
+        Box(modifier = Modifier.fillMaxSize()) {
+            ExpressiveSnackbarHost(
+                hostState = appSnackbar.hostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = snackbarBottomOffset.coerceAtLeast(0.dp))
+            )
+        }
+    }
+    }
     }
 }
 
@@ -1251,9 +1309,10 @@ fun TopNavigationBarWithSearch(
         label = "syncPulseAlpha"
     )
 
+    val colorScheme = MaterialTheme.colorScheme
     val syncStatusColor = when {
         googleAccount == null -> Color.Transparent
-        isBackupInProgress -> AccentOrange
+        isBackupInProgress -> colorScheme.primary
         hasUnbackedUpChanges -> Color(0xFFFFB300)
         else -> Color(0xFF4CAF50)
     }
@@ -1261,22 +1320,19 @@ fun TopNavigationBarWithSearch(
     val activeHaloColor = if (isBackupInProgress) syncStatusColor.copy(alpha = syncPulseAlpha) else syncStatusColor
 
     val textColor = when {
-        isPlayerPageNoTrackLightMode -> Color(0xFF1D1D1F)
+        isPlayerPageNoTrackLightMode -> colorScheme.onBackground
         isPlayerPage -> Color.White
-        isDarkMode -> Color.White
-        else -> Color(0xFF1D1D1F)
+        else -> colorScheme.onBackground
     }
     val textSub = when {
-        isPlayerPageNoTrackLightMode -> Color.Black.copy(alpha = 0.5f)
-        isPlayerPage -> Color.White.copy(alpha = 0.6f)
-        isDarkMode -> Color.White.copy(alpha = 0.4f)
-        else -> Color.Black.copy(alpha = 0.4f)
+        isPlayerPageNoTrackLightMode -> colorScheme.onSurfaceVariant
+        isPlayerPage -> Color.White.copy(alpha = 0.72f)
+        else -> colorScheme.onSurfaceVariant
     }
     val searchBg = when {
-        isPlayerPageNoTrackLightMode -> Color.Black.copy(alpha = 0.05f)
+        isPlayerPageNoTrackLightMode -> colorScheme.surfaceContainerHigh
         isPlayerPage -> Color.White.copy(alpha = 0.2f)
-        isDarkMode -> Color.White.copy(alpha = 0.1f)
-        else -> Color.Black.copy(alpha = 0.05f)
+        else -> colorScheme.surfaceContainerHigh
     }
 
     LaunchedEffect(isSearchActive) {
@@ -1285,7 +1341,7 @@ fun TopNavigationBarWithSearch(
         }
     }
 
-    val topBarBg = if (isDarkMode) BgDark else Color.White
+    val topBarBg = colorScheme.background
 
     Row(
         modifier = modifier
@@ -1354,7 +1410,7 @@ fun TopNavigationBarWithSearch(
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = "Settings",
-                                tint = if (isPlayerPageNoTrackLightMode) Color(0xFF1D1D1F) else AccentOrange,
+                                tint = if (isPlayerPageNoTrackLightMode) colorScheme.onBackground else colorScheme.primary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -1362,6 +1418,7 @@ fun TopNavigationBarWithSearch(
                     Text(
                         text = "Mueso",
                         color = textColor,
+                        fontFamily = RobotoFlexFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp,
                         letterSpacing = (-0.5).sp
@@ -1373,7 +1430,7 @@ fun TopNavigationBarWithSearch(
             androidx.compose.animation.AnimatedVisibility(
                 visible = isSearchActive,
                 enter = expandHorizontally(
-                    animationSpec = com.akshay.musicplayer.ui.theme.ExpressiveMotion.spatialSpring(),
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                     expandFrom = Alignment.End
                 ) + fadeIn(tween(200)),
                 exit = shrinkHorizontally(
@@ -1386,7 +1443,7 @@ fun TopNavigationBarWithSearch(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clip(com.akshay.musicplayer.ui.theme.ExpressivePillShape)
+                        .clip(ExpressivePillShape)
                         .background(searchBg)
                         .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1403,11 +1460,12 @@ fun TopNavigationBarWithSearch(
                     onValueChange = onQueryChange,
                     textStyle = TextStyle(
                         color = textColor,
+                        fontFamily = RobotoFlexFamily,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Medium
                     ),
                     singleLine = true,
-                    cursorBrush = SolidColor(AccentOrange),
+                    cursorBrush = SolidColor(colorScheme.primary),
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(focusRequester),

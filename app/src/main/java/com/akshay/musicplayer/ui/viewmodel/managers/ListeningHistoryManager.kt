@@ -51,6 +51,9 @@ class ListeningHistoryManager(
     @Volatile
     private var lastHistorySignature: Int = 0
 
+    @Volatile
+    private var lastSeedArtists: Set<String> = emptySet()
+
     private var refreshJob: Job? = null
 
     fun recordPlay(
@@ -103,6 +106,7 @@ class ListeningHistoryManager(
         lastRefreshTimeMs = 0L
         lastRefreshLanguage = ""
         lastHistorySignature = 0
+        lastSeedArtists = emptySet()
         _personalizedShelves.value = emptyList()
         _isRefreshingShelves.value = false
 
@@ -117,12 +121,18 @@ class ListeningHistoryManager(
         }
     }
 
-    fun refreshPersonalizedShelves(preferredLanguage: String, force: Boolean = false) {
+    fun refreshPersonalizedShelves(
+        preferredLanguage: String,
+        force: Boolean = false,
+        seedArtists: Set<String> = emptySet()
+    ) {
         val normalizedLanguage = preferredLanguage.trim()
+        val normalizedSeeds = seedArtists.map { it.trim() }.filter { it.isNotBlank() }.toSet()
         val nowMs = System.currentTimeMillis()
         val languageChanged = !normalizedLanguage.equals(lastRefreshLanguage, ignoreCase = true)
+        val seedsChanged = normalizedSeeds != lastSeedArtists
 
-        if (!force && !languageChanged) {
+        if (!force && !languageChanged && !seedsChanged) {
             if (refreshJob?.isActive == true) return
             val withinCooldown = (nowMs - lastRefreshTimeMs) < REFRESH_COOLDOWN_MS
             val hasShelves = _personalizedShelves.value.isNotEmpty()
@@ -132,7 +142,7 @@ class ListeningHistoryManager(
             }
         }
 
-        if (force || languageChanged) {
+        if (force || languageChanged || seedsChanged) {
             refreshJob?.cancel()
         }
 
@@ -143,16 +153,18 @@ class ListeningHistoryManager(
                 val signature = computeSignature(recent)
 
                 if (!isActive) return@launch
-                if (recent.isEmpty()) {
+                if (recent.isEmpty() && normalizedSeeds.isEmpty()) {
                     _personalizedShelves.value = emptyList()
                     lastRefreshTimeMs = System.currentTimeMillis()
                     lastRefreshLanguage = normalizedLanguage
                     lastHistorySignature = signature
+                    lastSeedArtists = normalizedSeeds
                     return@launch
                 }
 
                 if (!force &&
                     !languageChanged &&
+                    !seedsChanged &&
                     _personalizedShelves.value.isNotEmpty() &&
                     signature == lastHistorySignature &&
                     (System.currentTimeMillis() - lastRefreshTimeMs) < REFRESH_COOLDOWN_MS
@@ -163,7 +175,8 @@ class ListeningHistoryManager(
                 val shelves = repository.buildPersonalizedShelves(
                     history = recent,
                     onlineRepo = onlineRepository,
-                    preferredLanguage = normalizedLanguage
+                    preferredLanguage = normalizedLanguage,
+                    seedArtists = normalizedSeeds
                 )
                 if (!isActive) return@launch
 
@@ -171,6 +184,7 @@ class ListeningHistoryManager(
                 lastRefreshTimeMs = System.currentTimeMillis()
                 lastRefreshLanguage = normalizedLanguage
                 lastHistorySignature = signature
+                lastSeedArtists = normalizedSeeds
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

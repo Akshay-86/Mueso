@@ -2,7 +2,7 @@ package com.akshay.musicplayer.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,17 +23,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,19 +44,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.Morph
 import com.akshay.musicplayer.ui.state.PlaybackState
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
+import com.akshay.musicplayer.ui.theme.MorphPolygonShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlayerControls(
     playbackState: PlaybackState,
@@ -71,7 +72,7 @@ fun PlayerControls(
     modifier: Modifier = Modifier
 ) {
     var isSeeking by remember { mutableStateOf(false) }
-    var userSeekPosition by remember { mutableFloatStateOf(0f) }
+    var userSeekFraction by remember { mutableFloatStateOf(0f) }
     var pendingSeekPosition by remember { mutableStateOf<Long?>(null) }
     var showRemainingTime by remember { mutableStateOf(false) }
 
@@ -87,16 +88,26 @@ fun PlayerControls(
         pendingSeekPosition = null
     }
 
-    val currentSliderPosition = if (isSeeking) userSeekPosition else pendingSeekPosition?.toFloat() ?: playbackState.currentPositionMs.toFloat()
+    val durationMs = playbackState.durationMs.coerceAtLeast(1L)
+    val effectivePositionMs = if (isSeeking) {
+        (userSeekFraction * durationMs).toLong()
+    } else {
+        pendingSeekPosition ?: playbackState.currentPositionMs
+    }
+    val currentProgress = (effectivePositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
 
     val showLoading = isSeeking || isResolvingTrack || (playbackState.isBuffering && playbackState.isPlaying)
-    val accentColor = LocalAccentColor.current
-    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val colorScheme = MaterialTheme.colorScheme
+    val accentColor = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
 
-    val playCorner by animateDpAsState(
-        targetValue = if (playbackState.isPlaying) 16.dp else 28.dp,
+    val playMorph = remember {
+        Morph(MaterialShapes.Square.normalized(), MaterialShapes.Circle.normalized())
+    }
+    val morphFraction by animateFloatAsState(
+        targetValue = if (playbackState.isPlaying) 0f else 1f,
         animationSpec = ExpressiveMotion.spatialSpring(),
-        label = "playerControlsPlayCorner"
+        label = "playerControlsPlayMorph"
     )
     val playContainerColor by animateColorAsState(
         targetValue = if (playbackState.isPlaying) accentColor else Color.White.copy(alpha = 0.20f),
@@ -110,11 +121,14 @@ fun PlayerControls(
     )
 
     val playButton: @Composable () -> Unit = {
+        val playShape = remember(morphFraction) {
+            MorphPolygonShape(morph = playMorph, percentage = morphFraction, fitSquare = true)
+        }
         Box(
             modifier = Modifier
                 .expressivePressScale(pressed = isPlayPressed, pressedScale = 0.90f)
                 .size(56.dp)
-                .clip(RoundedCornerShape(playCorner))
+                .clip(playShape)
                 .background(playContainerColor)
                 .clickable(
                     interactionSource = playInteractionSource,
@@ -125,10 +139,9 @@ fun PlayerControls(
             contentAlignment = Alignment.Center
         ) {
             if (showLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(26.dp),
-                    color = playIconTint,
-                    strokeWidth = 3.dp
+                ExpressiveLoadingIndicator(
+                    size = 28.dp,
+                    color = playIconTint
                 )
             } else {
                 AnimatedContent(
@@ -193,28 +206,13 @@ fun PlayerControls(
         }
     }
 
-    val slider: @Composable (Modifier) -> Unit = { sliderModifier ->
-        Slider(
-            value = currentSliderPosition,
-            onValueChange = {
-                isSeeking = true
-                userSeekPosition = it
-            },
-            onValueChangeFinished = {
-                val target = userSeekPosition.toLong()
-                pendingSeekPosition = target
-                onSeek(target)
-                isSeeking = false
-            },
-            valueRange = 0f..playbackState.durationMs.toFloat().coerceAtLeast(1f),
-            modifier = sliderModifier,
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = accentColor,
-                inactiveTrackColor = Color.White.copy(alpha = 0.22f)
-            )
+    val timeStyle = tabularTextStyle(
+        MaterialTheme.typography.labelMedium.copy(
+            fontFamily = RobotoFlexFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
         )
-    }
+    )
 
     val timeRow: @Composable (Modifier) -> Unit = { timeModifier ->
         Row(
@@ -223,39 +221,50 @@ fun PlayerControls(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = formatTime(playbackState.currentPositionMs),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFeatureSettings = "tnum"
-                ),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.80f),
+                text = formatTime(effectivePositionMs),
+                style = timeStyle,
+                color = Color.White.copy(alpha = 0.84f),
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
-            val remainingMs = (playbackState.durationMs - playbackState.currentPositionMs).coerceAtLeast(0L)
+            val remainingMs = (playbackState.durationMs - effectivePositionMs).coerceAtLeast(0L)
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(ExpressivePillShape)
                     .clickable { showRemainingTime = !showRemainingTime }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 Text(
                     text = if (showRemainingTime) "-${formatTime(remainingMs)}" else formatTime(playbackState.durationMs),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFeatureSettings = "tnum"
-                    ),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.80f)
+                    style = timeStyle,
+                    color = Color.White.copy(alpha = 0.84f)
                 )
             }
         }
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        slider(Modifier.fillMaxWidth())
+        ExpressiveWavyScrubber(
+            progress = currentProgress,
+            isPlaying = playbackState.isPlaying && !isSeeking,
+            onSeek = { fraction ->
+                isSeeking = true
+                userSeekFraction = fraction
+            },
+            onSeekFinished = {
+                val target = (userSeekFraction * durationMs).toLong()
+                pendingSeekPosition = target
+                onSeek(target)
+                isSeeking = false
+            },
+            modifier = Modifier.fillMaxWidth(),
+            color = accentColor,
+            trackColor = Color.White.copy(alpha = 0.24f),
+            thumbColor = Color.White,
+            showThumb = true,
+            interactive = true
+        )
         timeRow(Modifier.padding(horizontal = 4.dp))
         Spacer(modifier = Modifier.height(6.dp))
         when (playButtonPosition) {

@@ -2,7 +2,6 @@ package com.akshay.musicplayer.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -17,25 +16,37 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,14 +65,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.MusicLanguage
 import com.akshay.musicplayer.domain.models.SupportedLanguages
-import com.akshay.musicplayer.ui.theme.ExpressiveCookie12Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
-import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 
 @Composable
@@ -71,27 +79,56 @@ fun LanguageBadge(
     isSelected: Boolean = false,
     size: Dp = 26.dp,
     fontSize: TextUnit = 12.sp,
-    accentColor: Color = LocalAccentColor.current
+    accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val colorScheme = MaterialTheme.colorScheme
+    val onAccent = if (accentColor == colorScheme.primary) colorScheme.onPrimary else colorScheme.onPrimaryContainer
     Box(
         modifier = modifier
             .size(size)
             .clip(ExpressiveSquircleShape)
             .background(
                 if (isSelected) accentColor
-                else accentColor.copy(alpha = 0.16f)
+                else colorScheme.primaryContainer
             ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = script,
-            color = if (isSelected) onAccent else accentColor,
-            fontSize = fontSize,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = RobotoFlexFamily,
+                fontSize = fontSize,
+                fontWeight = FontWeight.ExtraBold
+            ),
+            color = if (isSelected) onAccent else colorScheme.onPrimaryContainer,
             maxLines = 1
         )
     }
+}
+
+private fun isAutoLanguage(name: String): Boolean {
+    val trimmed = name.trim()
+    return trimmed.isBlank() ||
+        trimmed.equals("Auto", ignoreCase = true) ||
+        trimmed.equals("Default", ignoreCase = true)
+}
+
+private fun normalizeDraftLanguages(rawLanguages: Set<String>): Set<String> {
+    val specific = linkedSetOf<String>()
+    val seenLower = mutableSetOf<String>()
+    for (entry in rawLanguages) {
+        for (part in entry.split(",")) {
+            val trimmed = part.trim()
+            if (isAutoLanguage(trimmed)) continue
+            val canonical = SupportedLanguages.ALL.firstOrNull {
+                it.name.equals(trimmed, ignoreCase = true) || it.code.equals(trimmed, ignoreCase = true)
+            }?.name ?: trimmed
+            if (seenLower.add(canonical.lowercase())) {
+                specific.add(canonical)
+            }
+        }
+    }
+    return if (specific.isEmpty()) setOf("Auto") else specific
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,28 +137,68 @@ fun LanguageSelectorBottomSheet(
     selectedLanguage: String,
     isDarkMode: Boolean = true,
     onLanguageSelected: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    selectedLanguages: Set<String> = setOf(selectedLanguage),
+    onApplyLanguages: ((Set<String>) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isPureBlack = LocalIsPureBlack.current
-    val accentColor = LocalAccentColor.current
-    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val colorScheme = MaterialTheme.colorScheme
+    val accentColor = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
 
-    val sheetBg = when {
-        isPureBlack -> Color(0xFF0A0A0D)
-        isDarkMode -> Color(0xFF16161F)
-        else -> Color(0xFFFBFBFF)
-    }
-    val cardBg = when {
-        isPureBlack -> Color(0xFF15151B)
-        isDarkMode -> Color(0xFF21212E)
-        else -> Color(0xFFF0F0F6)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6A)
-    val closeBtnBg = if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val sheetBg = colorScheme.surfaceContainerLow
+    val cardBg = colorScheme.surfaceContainer
+    val textPrimary = colorScheme.onSurface
+    val textSub = colorScheme.onSurfaceVariant
+    val closeBtnBg = colorScheme.surfaceContainerHighest
 
     var searchQuery by remember { mutableStateOf("") }
+    var selectedSet by remember(selectedLanguages, selectedLanguage) {
+        mutableStateOf(normalizeDraftLanguages(selectedLanguages))
+    }
+
+    val isAutoSelected = remember(selectedSet) {
+        selectedSet.isEmpty() || (selectedSet.size == 1 && isAutoLanguage(selectedSet.first()))
+    }
+    val selectedSpecificCount = remember(selectedSet, isAutoSelected) {
+        if (isAutoSelected) 0 else selectedSet.size
+    }
+    val summaryText = remember(isAutoSelected, selectedSpecificCount, selectedSet) {
+        when {
+            isAutoSelected -> "Auto"
+            selectedSpecificCount == 1 -> "1 language selected (${selectedSet.first()})"
+            else -> "$selectedSpecificCount languages selected"
+        }
+    }
+
+    fun toggleDraftLanguage(languageName: String) {
+        if (isAutoLanguage(languageName)) {
+            selectedSet = setOf("Auto")
+            return
+        }
+        val currentSpecific = if (isAutoSelected) {
+            linkedSetOf()
+        } else {
+            selectedSet.filterNot { isAutoLanguage(it) }.toMutableSet()
+        }
+        val existing = currentSpecific.firstOrNull { it.equals(languageName, ignoreCase = true) }
+        if (existing != null) {
+            currentSpecific.remove(existing)
+        } else {
+            currentSpecific.add(languageName)
+        }
+        selectedSet = if (currentSpecific.isEmpty()) setOf("Auto") else currentSpecific.toSet()
+    }
+
+    fun applySelection() {
+        val finalSelection = if (isAutoSelected) setOf("Auto") else selectedSet
+        if (onApplyLanguages != null) {
+            onApplyLanguages(finalSelection)
+        } else {
+            onLanguageSelected(finalSelection.joinToString(", "))
+        }
+        onDismiss()
+    }
 
     val filteredLanguages = remember(searchQuery) {
         if (searchQuery.isBlank()) {
@@ -144,19 +221,7 @@ fun LanguageSelectorBottomSheet(
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(ExpressivePillShape)
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.20f))
-                )
-            }
+            BottomSheetDefaults.DragHandle(color = colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
         }
     ) {
         Column(
@@ -181,25 +246,46 @@ fun LanguageSelectorBottomSheet(
                     ExpressiveIconBadge(
                         imageVector = Icons.Default.Translate,
                         contentDescription = null,
-                        containerColor = accentColor.copy(alpha = 0.18f),
-                        contentColor = accentColor,
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
                         shape = ExpressiveCookie9Shape,
                         size = 44.dp,
                         iconSize = 22.dp
                     )
                     Column {
                         Text(
-                            text = "Music & Content Language",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.4).sp,
+                            text = "Music & Content Languages",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp
+                            ),
                             color = textPrimary
                         )
-                        Text(
-                            text = "Personalizes online hub, charts & lyrics",
-                            fontSize = 12.sp,
-                            color = textSub
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isAutoSelected) colorScheme.surfaceContainerHighest else colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = summaryText,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (isAutoSelected) textSub else colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -222,7 +308,10 @@ fun LanguageSelectorBottomSheet(
                 placeholder = {
                     Text(
                         text = "Search language (e.g. Telugu, Hindi, Tamil...)",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 13.sp
+                        ),
                         color = textSub
                     )
                 },
@@ -247,6 +336,9 @@ fun LanguageSelectorBottomSheet(
                     }
                 },
                 singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = RobotoFlexFamily
+                ),
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color.Transparent,
@@ -262,18 +354,23 @@ fun LanguageSelectorBottomSheet(
                     .padding(bottom = 12.dp)
             )
 
-            // Languages List
+            // Segmented Multi-Select Languages List
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 440.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                    .heightIn(max = 390.dp),
+                verticalArrangement = Arrangement.spacedBy(2.5.dp),
+                contentPadding = PaddingValues(bottom = 12.dp)
             ) {
-                items(filteredLanguages, key = { it.code }) { lang: MusicLanguage ->
-                    val isSelected = lang.name.equals(selectedLanguage, ignoreCase = true)
+                itemsIndexed(filteredLanguages, key = { _, lang -> lang.code }) { index, lang: MusicLanguage ->
+                    val isSelected = if (isAutoLanguage(lang.name)) {
+                        isAutoSelected
+                    } else {
+                        !isAutoSelected && selectedSet.any { it.equals(lang.name, ignoreCase = true) }
+                    }
+                    val itemShape = expressiveSegmentedShape(index, filteredLanguages.size)
                     val itemBg by animateColorAsState(
-                        targetValue = if (isSelected) accentColor.copy(alpha = 0.18f) else cardBg,
+                        targetValue = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.65f) else cardBg,
                         animationSpec = ExpressiveMotion.effectsSpring(),
                         label = "ItemBg"
                     )
@@ -281,24 +378,24 @@ fun LanguageSelectorBottomSheet(
                     val isPressed by interaction.collectIsPressedAsState()
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = itemShape,
                         color = itemBg,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 60.dp)
-                            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
-                            .clickable(
+                            .expressivePressScale(pressed = isPressed, pressedScale = 0.985f)
+                            .toggleable(
+                                value = isSelected,
+                                role = Role.Checkbox,
                                 interactionSource = interaction,
-                                indication = null
-                            ) {
-                                onLanguageSelected(lang.name)
-                                onDismiss()
-                            }
+                                indication = ripple(),
+                                onValueChange = { toggleDraftLanguage(lang.name) }
+                            )
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -322,21 +419,32 @@ fun LanguageSelectorBottomSheet(
                                     ) {
                                         Text(
                                             text = lang.name,
-                                            fontSize = 15.sp,
-                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = RobotoFlexFamily,
+                                                fontSize = 15.sp,
+                                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
+                                            ),
                                             color = textPrimary
                                         )
                                         Text(
                                             text = "(${lang.nativeName})",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = if (isSelected) accentColor else textSub
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = RobotoFlexFamily,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) colorScheme.onPrimaryContainer else textSub,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     if (lang.sampleArtists.isNotBlank()) {
                                         Text(
                                             text = lang.sampleArtists,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = RobotoFlexFamily,
+                                                fontSize = 11.sp
+                                            ),
                                             color = textSub,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -346,24 +454,16 @@ fun LanguageSelectorBottomSheet(
                                 }
                             }
 
-                            if (isSelected) {
-                                ExpressiveIconBadge(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    containerColor = accentColor,
-                                    contentColor = onAccent,
-                                    shape = ExpressiveCookie12Shape,
-                                    size = 28.dp,
-                                    iconSize = 16.dp
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(ExpressiveSquircleShape)
-                                        .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f))
-                                )
-                            }
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = null,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = accentColor,
+                                    checkmarkColor = onAccent,
+                                    uncheckedColor = colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                ),
+                                modifier = Modifier.padding(end = 4.dp)
+                            )
                         }
                     }
                 }
@@ -383,21 +483,82 @@ fun LanguageSelectorBottomSheet(
                                 ExpressiveIconBadge(
                                     imageVector = Icons.Default.SearchOff,
                                     contentDescription = null,
-                                    containerColor = accentColor.copy(alpha = 0.14f),
-                                    contentColor = accentColor,
+                                    containerColor = colorScheme.primaryContainer,
+                                    contentColor = colorScheme.onPrimaryContainer,
                                     shape = ExpressiveSoftBurstShape,
                                     size = 56.dp,
                                     iconSize = 26.dp
                                 )
                                 Text(
                                     text = "No languages matching \"$searchQuery\"",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
                                     color = textSub
                                 )
                             }
                         }
                     }
+                }
+            }
+
+            // Bottom Action Bar: Reset to Auto + Apply / Done Pill CTA
+            HorizontalDivider(
+                color = colorScheme.outlineVariant.copy(alpha = 0.45f),
+                thickness = 1.dp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TextButton(
+                    onClick = { selectedSet = setOf("Auto") },
+                    enabled = !isAutoSelected,
+                    shape = CircleShape,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Reset to Auto",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                }
+
+                Button(
+                    onClick = { applySelection() },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = onAccent
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = if (isAutoSelected) "Done" else "Apply ($selectedSpecificCount)",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        maxLines = 1
+                    )
                 }
             }
         }

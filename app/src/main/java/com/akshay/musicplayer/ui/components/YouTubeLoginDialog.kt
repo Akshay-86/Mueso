@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,8 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,10 +44,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-
-private val AccentColor: Color
-    @Composable get() = LocalAccentColor.current
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -61,13 +54,19 @@ fun YouTubeLoginDialog(
     onLoginSuccess: (cookieString: String, userName: String?) -> Unit
 ) {
     val context = LocalContext.current
+    val snackbar = LocalAppSnackbar.current
     var isLoading by remember { mutableStateOf(true) }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
 
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val isDark = surfaceColor.luminance() < 0.5f
-    val buttonBg = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val colorScheme = MaterialTheme.colorScheme
+    val headerBg = colorScheme.surfaceContainer
+    val onSurface = colorScheme.onSurface
+    val onSurfaceVariant = colorScheme.onSurfaceVariant
+    val buttonBg = colorScheme.surfaceContainerHighest
+
+    val showFeedback: (String) -> Unit = { message ->
+        snackbar?.show(message) ?: Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -75,14 +74,14 @@ fun YouTubeLoginDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+            color = colorScheme.surface
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Borderless Tonal Header Bar
+                // Borderless HCT Tonal Header Bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(surfaceColor)
+                        .background(headerBg)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -103,17 +102,22 @@ fun YouTubeLoginDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Connect YouTube Music",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 17.sp,
-                            letterSpacing = (-0.3).sp,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 17.sp,
+                                letterSpacing = (-0.3).sp
+                            ),
                             color = onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Sync your Liked Songs & Playlists",
-                            fontSize = 12.sp,
-                            color = onSurface.copy(alpha = 0.65f),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = RobotoFlexFamily
+                            ),
+                            color = onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -123,14 +127,13 @@ fun YouTubeLoginDialog(
                         Box(
                             modifier = Modifier
                                 .clip(ExpressivePillShape)
-                                .background(AccentColor.copy(alpha = 0.16f))
-                                .padding(8.dp),
+                                .background(colorScheme.primaryContainer)
+                                .padding(6.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = AccentColor,
-                                strokeWidth = 2.dp
+                            ExpressiveLoadingIndicator(
+                                size = 24.dp,
+                                color = colorScheme.onPrimaryContainer
                             )
                         }
                     }
@@ -152,7 +155,7 @@ fun YouTubeLoginDialog(
                                 webViewInstance?.clearHistory()
                                 webViewInstance?.loadUrl("https://accounts.google.com/AddSession?continue=https://music.youtube.com/")
                             }
-                            Toast.makeText(context, "Session cleared. Sign into another account", Toast.LENGTH_SHORT).show()
+                            showFeedback("Session cleared. Sign into another account")
                         }
                     )
 
@@ -205,7 +208,7 @@ fun YouTubeLoginDialog(
                                             val ytmCookies = cookieManager.getCookie("https://music.youtube.com") ?: ""
                                             if (ytmCookies.contains("SAPISID") || ytmCookies.contains("__Secure-1PAPISID") || ytmCookies.contains("SID")) {
                                                 Log.d("MUESO_YTM_LOGIN", "Authenticated cookies detected on music.youtube.com")
-                                                Toast.makeText(context, "YouTube Music Connected Successfully!", Toast.LENGTH_SHORT).show()
+                                                showFeedback("YouTube Music Connected Successfully!")
                                                 onLoginSuccess(ytmCookies, null)
                                                 onDismiss()
                                             }
@@ -218,7 +221,7 @@ fun YouTubeLoginDialog(
                                             val cookies = cookieManager.getCookie("https://music.youtube.com") ?: ""
                                             if (cookies.contains("SAPISID") || cookies.contains("__Secure-1PAPISID") || cookies.contains("SID")) {
                                                 Log.d("MUESO_YTM_LOGIN", "Captured valid auth cookies before redirect to music.youtube.com")
-                                                Toast.makeText(context, "YouTube Music Connected Successfully!", Toast.LENGTH_SHORT).show()
+                                                showFeedback("YouTube Music Connected Successfully!")
                                                 onLoginSuccess(cookies, null)
                                                 onDismiss()
                                                 return true

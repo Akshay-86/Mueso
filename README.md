@@ -18,7 +18,7 @@
 
 <br />
 
-**Mueso** is a next-generation, high-performance, 100% native Android music player built with **Kotlin**, **Jetpack Compose**, **Material 3**, and **AndroidX Media3 ExoPlayer**. It requires **zero external backend servers or Python microservices**—running entirely client-side on-device. It seamlessly bridges local offline audio libraries with online streaming, native YouTube Music personalization, rich artist pages, mood & genre exploration, real-time LRCLIB synced lyrics, smart SponsorBlock segment filtering, native ID3/MP4 metadata tagging, offline downloads, and network-loss auto-resumption.
+**Mueso** is a next-generation, high-performance, 100% native Android music player built with **Kotlin**, **Jetpack Compose**, **Material 3 Expressive**, and **AndroidX Media3 ExoPlayer**. It requires **zero external backend servers or Python microservices**—running entirely client-side on-device. It seamlessly bridges local offline audio libraries with online streaming, on-device listening history & taste learning, multi-language YouTube Music exploration, rich artist pages, real-time LRCLIB synced lyrics, smart SponsorBlock segment filtering, native ID3/MP4 metadata tagging, offline downloads, and network-loss auto-resumption.
 
 > [!WARNING]
 > **DO NOT USE THIS PLAYER AS YOUR DAILY DRIVER!**
@@ -80,19 +80,24 @@
 
 ## ✨ Features
 
-- **📱 Reels-Style Vertical Swipe Player**: Modern fullscreen Vertical Pager layout for smooth swipe-up/down gestures to transition between tracks like reels, complete with dynamic background artwork blur, animated playback controls, and quick lyrics view (101% inspired by the legendary Resso app).
-- **📻 Classic Player & Floating Mini Player**: Switch anytime between the immersive reels player and a classic player layout featuring an animated floating mini-player capsule with gesture controls.
+- **📱 Swipe Player (Reels) & Separate Offline/Online Players**: Modern fullscreen Vertical Pager layout for smooth swipe-up/down transitions between tracks like reels, with an optional **Separate Offline & Online Players (Dual Realm)** toggle so local files and YouTube Music streams keep independent player pages and queues (101% inspired by the legendary Resso app).
+- **📻 Classic Player, Floating Toolbar & Mini-Player**: Switch anytime to the Classic layout featuring a **living randomized `MaterialShapes` album-art backdrop**, **wavy progress scrubber** (`LinearWavyProgressIndicator` that waves while playing and flattens on pause), **morphing Square ↔ Circle Play/Pause**, `HorizontalFloatingToolbar` dock with live queue count badge, and a sleek tonal `DockedMiniPlayer` showing inline codec/bitrate info (`OPUS 160k`, `FLAC`, `Hi-Res`).
 - **🖼️ Interactive Player Background Framing**: Long-press and drag sideways on the fullscreen player background to custom-frame and position album art. Customized positions are persisted and synced per playlist track.
-- **🎨 Dynamic Theming & Pure Black AMOLED**: Pitch-black pure AMOLED dark mode for OLED battery savings, light mode, vibrant multi-shade accent color palettes, dynamic font scaling, and adjustable card corner radius.
-- **⚡ Pure Dynamic YouTube Music Hub**: 100% data-driven shelves parsed verbatim from YouTube's InnerTube backend (*India's biggest hits*, *Trending community playlists*, *Today's Global Hits*, *Romance Right Now*, *Dancing on your own*, *New releases*, etc.) with multi-batch continuation auto-hydration for rich, deep scrolling.
-- **🌐 Auto Language Mode (Default)**: Intelligent default mode that lets YouTube's recommendation engine deliver localized regional and time-of-day shelves dynamically without hardcoded section rules or artificial content blending.
-- **🛡️ Anonymous Guest Personalization & Privacy Architecture**:
-  - **Default: OFF (100% Private)**: Operates with strict privacy out of the box. Server-issued anonymous guest session tokens (`visitorData`) are used solely for multi-batch shelf continuation and pagination. Zero listening history, zero telemetry, and zero playback statistics are ever transmitted to YouTube.
-  - **Opt-In Taste Adaptation**: When enabled during Onboarding or in Settings, anonymous guest playback pings allow YouTube's algorithm to gradually adapt and personalize recommendations ("Quick picks", tailored mixes) without requiring a Google account or login.
-  - **1-Tap Session Reset**: One-tap "Reset Guest Session" in Settings instantly wipes the guest token and purges recommendation history, resetting recommendations back to clean regional charts immediately.
-- **🔐 Optional YouTube Music Account Sync**: Connect your Google account anytime to stream your personal library, private playlists, and cloud favorites without third-party servers.
-- **🎤 Dedicated Artist Detail Pages**: Full-featured artist exploration screen featuring artist banner, subscriber count, bio, and organized sections for **Top Songs**, **Albums**, **Singles & EPs**, **Music Videos**, **Live Performances**, **Featured On**, and **Similar Artists**, plus instant **Radio** and **Shuffle** launch buttons.
-- **🔍 Multi-Category Search & LRU Caching**: Fast search across **All**, **Songs**, **Videos**, **Albums**, **Playlists**, and **Artists** with in-memory caching for instant tab switches without redundant network calls.
+- **🎨 Live Color Theme (HCT Engine), Typography & Reduce Motion**:
+  - Real **MaterialKolor HCT** color engine seeded dynamically from **Playing Album Art**, **Wallpaper Dynamic**, or **Preset Seed Colors** across **9 live `PaletteStyle` schemes** (`Expressive`, `Tonal Spot`, `Vibrant`, `Fruit Salad`, `Rainbow`, `Fidelity`, `Content`, `Neutral`, `Monochrome`), plus **Pure Black (AMOLED)** and **System / Dark / Light** modes.
+  - **In-App Font Switcher** (`Roboto Flex (Expressive)` variable font, `System Default`, `Editorial Serif`, `Tech Mono`), working **0.9x–1.2x** text scaling, and a **Reduce Motion (Stop Animations)** accessibility toggle.
+- **⚡ Material 3 Expressive Explore Hub & Multi-Language Discovery**:
+  - **Cross-Shelf `Featured Picks` Carousel** (`HorizontalMultiBrowseCarousel`), peeking **`HorizontalUncontainedCarousel`** playlist/album shelves, **3-row snapped Quick Picks** song grids, and native **`PullToRefreshBox`** with shape-morphing `LoadingIndicator`s.
+  - **Multi-Select Languages**: Pick **Auto** (localized dynamic feed) or combine multiple languages via checkboxes (e.g., *Telugu + Hindi*) to interleave curated language shelves and charts cleanly.
+  - **2-Step Onboarding**: Configure player style, permissions, languages, and **live-fetched, searchable Favorite Artists** right on first launch to immediately seed personalized shelves.
+- **🛡️ On-Device Taste Learning, Listening History & Privacy Architecture**:
+  - **100% On-Device Listening History**: Local Room database (`listening_history`, capped at 1,000 entries / 90 days) tracks completed plays and early skips to power **"Recently Played"** and **"Because you like / listened to..."** shelves — viewable, searchable, and clearable anytime from the History screen or Settings.
+  - **Default: OFF (100% Private)**: Zero playback stats are transmitted to YouTube by default; server-issued `visitorData` tokens are used solely for feed pagination.
+  - **Opt-In Taste Learning**: When enabled during Onboarding or in Settings, powers on-device personalization and sends best-effort anonymous YouTube Music playback/watchtime signals when signed out, with **1-Tap Reset** in Settings.
+- **⚙️ Categorized M3E Settings Hub**: Clean top-level hub ordered most-used to least-used with **7 animated inner sub-pages**, plain-English labels, honest audio/DSP descriptions, and **`(i)` Info popups** for non-obvious options.
+- **🔐 Optional YouTube Music Account Sync**: Connect your Google account anytime from the compact Explore account card to stream your personal library, private playlists, and cloud favorites without third-party servers.
+- **🎤 Dedicated Artist Detail Pages**: Full-featured artist exploration screen featuring artist banner, subscriber count, bio, `SplitButtonLayout` Play/Shuffle controls, and segmented lists for **Top Songs**, **Albums**, **Singles & EPs**, **Music Videos**, **Live Performances**, **Featured On**, and **Similar Artists**.
+- **🔍 Relevance-Ranked Multi-Category Search**: Fast search defaulting to **All** (**Songs → Albums & Playlists → Artists** ordering) with relevance scoring that prioritizes official tracks and remixes above derivative fan uploads, plus 5-minute TTL caching.
 - **🎭 Moods, Genres & Curated Shelves**: Explore dynamic categories (Chill, Focus, Workout, Party, Romance, Charts, and more) with customized row shelves and direct playlist playback.
 - **🚀 Pure Native Audio Streaming & Continuous Background Playback**: High-performance streaming with multi-strategy InnerTube extraction, proactive next-track prefetching, partial WakeLock, and battery-optimization guard for uninterrupted listening when the screen is off or in the background.
 - **🎵 Synced Lyrics & Interactive Candidate Picker**: Automatic real-time synced lyrics via LRCLIB with line-by-line karaoke highlights, manual timing offset adjusters (+/- 500ms), and an interactive search dialog to match alternate lyrics.
@@ -150,14 +155,14 @@ Mueso is built as a **100% Native Kotlin** Android application adhering strictly
 
 | Component | Technology |
 | :--- | :--- |
-| **UI Framework** | Jetpack Compose (1.6+), Material 3 Design System |
+| **UI Framework** | Jetpack Compose (BOM `2026.09.00`), Material 3 Expressive (`1.5.0-alpha29`), `graphics-shapes` (`1.1.0`), MaterialKolor (`4.1.1`), Variable Roboto Flex |
 | **Audio Engine** | AndroidX Media3 ExoPlayer |
 | **Headless Audio Engine** | android-youtube-player (Official IFrame wrapper for fallback audio streams) |
 | **Media Service** | AndroidX MediaSessionService & MediaController IPC |
 | **Online Client & Stream Resolver** | Native Kotlin InnerTube Client & Multi-Client Extraction Strategies (reference from Zuno) with Dynamic Shelf Auto-Hydration & Anonymous Guest Session Architecture |
 | **Network Resilience** | Real-time ConnectivityManager Callback & StateFlow Auto-Recovery |
 | **State Management** | Kotlin Coroutines, StateFlow, SharedFlow, ViewModel |
-| **Database** | Room Persistence Library |
+| **Database** | Room Persistence Library (local playlists, cached online playlists, and on-device listening history) |
 | **Networking & HTTP** | OkHttp 3, Moshi JSON |
 | **Metadata Tagging** | JAudioTagger (Native Kotlin ID3v2.3 & MP4 Box Audio Tagger) |
 | **Lyrics API** | LRCLIB Synced Lyrics API |
@@ -171,10 +176,11 @@ Mueso is built as a **100% Native Kotlin** Android application adhering strictly
 ## 🚀 Building & Setup
 
 ### Prerequisites
-- **Android Studio**: Ladybug / Koala / Jellyfish (2024.1+)
-- **JDK**: Version 17+
+- **Android Studio**: Ladybug / Koala / Narwhal (2024.1+)
+- **JDK**: Version 17+ (JDK 21 recommended)
 - **Min SDK**: 24 (Android 7.0)
-- **Target SDK**: 36 (Android 15)
+- **Compile SDK**: 37
+- **Target SDK**: 36 (Android 16)
 
 ### Clone & Compile
 

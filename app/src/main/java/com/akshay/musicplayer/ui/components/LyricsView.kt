@@ -32,10 +32,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -45,7 +47,6 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -66,10 +67,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -80,21 +79,19 @@ import com.akshay.musicplayer.domain.models.LrclibSearchResultItem
 import com.akshay.musicplayer.domain.models.LyricsData
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
-import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
 import com.akshay.musicplayer.ui.theme.LocalLyricsFontSize
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.LyricsFetchStatus
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val SavedGreen = Color(0xFF34C759)
-private val SyncedGreen = Color(0xFF2ECC71)
 private val ExpandedCardShape = RoundedCornerShape(28.dp)
-private val CandidateCardShape = RoundedCornerShape(22.dp)
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -116,7 +113,8 @@ fun LyricsView(
     modifier: Modifier = Modifier
 ) {
     val lyricsFont = LocalLyricsFontSize.current
-    val accentColor = LocalAccentColor.current
+    val colorScheme = MaterialTheme.colorScheme
+    val motionScheme = MaterialTheme.motionScheme
     val adjustedPositionMs = (currentPositionMs + lyricsOffsetMs).coerceAtLeast(0L)
 
     val (prevLine, currLine, nextLine) = when (lyricsFetchStatus) {
@@ -132,19 +130,19 @@ fun LyricsView(
     AnimatedContent(
         targetState = isExpanded,
         transitionSpec = {
-            (fadeIn(ExpressiveMotion.effectsSpring()) + scaleIn(
+            (fadeIn(motionScheme.defaultEffectsSpec()) + scaleIn(
                 initialScale = 0.96f,
-                animationSpec = ExpressiveMotion.spatialSpring()
-            )) togetherWith (fadeOut(ExpressiveMotion.effectsSpring()) + scaleOut(
+                animationSpec = motionScheme.defaultSpatialSpec()
+            )) togetherWith (fadeOut(motionScheme.defaultEffectsSpec()) + scaleOut(
                 targetScale = 0.96f,
-                animationSpec = ExpressiveMotion.effectsSpring()
+                animationSpec = motionScheme.defaultEffectsSpec()
             ))
         },
         label = "LyricsViewExpandTransition",
         modifier = modifier.fillMaxWidth()
     ) { expanded ->
         if (!expanded) {
-            // Normal Player View: Clean 3-Line Synced Lyrics with Expressive Motion
+            // Normal Reel Player View: Clean 3-Line Synced Lyrics over dark AlbumArtBackground scrim
             val collapsedInteraction = remember { MutableInteractionSource() }
             val isPressed by collapsedInteraction.collectIsPressedAsState()
 
@@ -169,10 +167,10 @@ fun LyricsView(
                     AnimatedContent(
                         targetState = Triple(prevLine, currLine, nextLine),
                         transitionSpec = {
-                            (slideInVertically(ExpressiveMotion.spatialSpring()) { height -> height / 2 } +
-                                fadeIn(ExpressiveMotion.effectsSpring())) togetherWith
-                                (slideOutVertically(ExpressiveMotion.effectsSpring()) { height -> -height / 2 } +
-                                    fadeOut(ExpressiveMotion.effectsSpring()))
+                            (slideInVertically(motionScheme.defaultSpatialSpec()) { height -> height / 2 } +
+                                fadeIn(motionScheme.defaultEffectsSpec())) togetherWith
+                                (slideOutVertically(motionScheme.defaultEffectsSpec()) { height -> -height / 2 } +
+                                    fadeOut(motionScheme.defaultEffectsSpec()))
                         },
                         label = "LyricsAnimation"
                     ) { (previous, current, next) ->
@@ -183,10 +181,11 @@ fun LyricsView(
                                 Text(
                                     text = previous,
                                     style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = RobotoFlexFamily,
                                         fontSize = prevFontSize,
                                         lineHeight = (prevFontSize.value * 1.32f).sp
                                     ),
-                                    color = Color.White.copy(alpha = 0.36f),
+                                    color = Color.White.copy(alpha = 0.40f),
                                     fontWeight = FontWeight.SemiBold,
                                     textAlign = TextAlign.Start,
                                     modifier = Modifier.fillMaxWidth()
@@ -194,18 +193,19 @@ fun LyricsView(
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
 
-                            // Current Active Line — Bold expressive emphasis
+                            // Current Active Line — Emphasized RobotoFlexItalicFamily / ExtraBold
                             val activeFontSize = lyricsFont.activeSp.sp
                             val isPlaceholder = lyricsFetchStatus == LyricsFetchStatus.FETCHING || lyrics == null
                             Text(
                                 text = if (current.equals("null", ignoreCase = true)) "" else current,
                                 style = MaterialTheme.typography.displayMedium.copy(
+                                    fontFamily = if (isPlaceholder) RobotoFlexFamily else RobotoFlexItalicFamily,
                                     fontSize = activeFontSize,
-                                    lineHeight = (activeFontSize.value * 1.26f).sp,
-                                    letterSpacing = (-0.4).sp
+                                    lineHeight = (activeFontSize.value * 1.24f).sp,
+                                    letterSpacing = (-0.5).sp
                                 ),
-                                color = Color.White.copy(alpha = if (isPlaceholder) 0.56f else 1f),
-                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White.copy(alpha = if (isPlaceholder) 0.62f else 1f),
+                                fontWeight = if (isPlaceholder) FontWeight.Bold else FontWeight.ExtraBold,
                                 textAlign = TextAlign.Start,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -217,10 +217,11 @@ fun LyricsView(
                                 Text(
                                     text = next,
                                     style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = RobotoFlexFamily,
                                         fontSize = nextFontSize,
                                         lineHeight = (nextFontSize.value * 1.32f).sp
                                     ),
-                                    color = Color.White.copy(alpha = 0.38f),
+                                    color = Color.White.copy(alpha = 0.42f),
                                     fontWeight = FontWeight.SemiBold,
                                     textAlign = TextAlign.Start,
                                     modifier = Modifier.fillMaxWidth()
@@ -229,7 +230,7 @@ fun LyricsView(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,7 +240,7 @@ fun LyricsView(
                         Row(
                             modifier = Modifier
                                 .clip(ExpressivePillShape)
-                                .background(Color.White.copy(alpha = 0.08f))
+                                .background(colorScheme.primaryContainer.copy(alpha = 0.88f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -247,14 +248,16 @@ fun LyricsView(
                             Icon(
                                 imageVector = if (isPlainOnly) Icons.Default.MusicNote else Icons.Default.Search,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = if (isPlainOnly) "Plain text lyrics" else "Tap for sync & search",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accentColor.copy(alpha = 0.95f)
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = colorScheme.onPrimaryContainer
                             )
                         }
 
@@ -262,7 +265,7 @@ fun LyricsView(
                             Row(
                                 modifier = Modifier
                                     .clip(ExpressivePillShape)
-                                    .background(SavedGreen.copy(alpha = 0.16f))
+                                    .background(colorScheme.tertiaryContainer.copy(alpha = 0.90f))
                                     .padding(horizontal = 8.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -270,14 +273,16 @@ fun LyricsView(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = "Saved in Playlist",
-                                    tint = SavedGreen,
+                                    tint = colorScheme.onTertiaryContainer,
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
                                     text = "Saved",
-                                    color = SavedGreen,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = RobotoFlexFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = colorScheme.onTertiaryContainer
                                 )
                             }
                         }
@@ -285,8 +290,8 @@ fun LyricsView(
                 }
             }
         } else {
-            // Expanded Borderless Tonal Glass Window (3-line view is hidden)
-            InlineLyricsGlassCard(
+            // Expanded Borderless HCT Tonal Card floating in Player Center
+            InlineLyricsTonalCard(
                 lyrics = lyrics,
                 adjustedPositionMs = adjustedPositionMs,
                 lyricsFetchStatus = lyricsFetchStatus,
@@ -309,7 +314,7 @@ fun LyricsView(
 }
 
 @Composable
-private fun InlineLyricsGlassCard(
+private fun InlineLyricsTonalCard(
     lyrics: LyricsData?,
     adjustedPositionMs: Long,
     lyricsFetchStatus: LyricsFetchStatus,
@@ -324,8 +329,8 @@ private fun InlineLyricsGlassCard(
     onApplyCandidate: (LrclibSearchResultItem) -> Unit,
     onSeekTo: (Long) -> Unit
 ) {
-    val accentColor = LocalAccentColor.current
-    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val colorScheme = MaterialTheme.colorScheme
+    val motionScheme = MaterialTheme.motionScheme
     val lyricsFont = LocalLyricsFontSize.current
 
     var isSearchInputActive by remember { mutableStateOf(false) }
@@ -364,15 +369,19 @@ private fun InlineLyricsGlassCard(
         }
     }
 
-    // Borderless 28dp Tonal Card floating in Player Center
-    // Tapping empty background space inside card collapses back to 3-line view!
+    // Borderless 28dp pure HCT tonal card
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 240.dp, max = 340.dp)
-            .shadow(16.dp, ExpandedCardShape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .heightIn(min = 240.dp, max = 360.dp)
+            .shadow(
+                elevation = 16.dp,
+                shape = ExpandedCardShape,
+                ambientColor = colorScheme.scrim.copy(alpha = 0.35f),
+                spotColor = colorScheme.scrim.copy(alpha = 0.45f)
+            )
             .clip(ExpandedCardShape)
-            .background(Color(0xFF101015).copy(alpha = 0.90f))
+            .background(colorScheme.surfaceContainer.copy(alpha = 0.96f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -387,7 +396,7 @@ private fun InlineLyricsGlassCard(
                 modifier = Modifier
                     .padding(bottom = 8.dp)
                     .clip(ExpressivePillShape)
-                    .background(SavedGreen.copy(alpha = 0.16f))
+                    .background(colorScheme.tertiaryContainer)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -395,14 +404,16 @@ private fun InlineLyricsGlassCard(
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = SavedGreen,
+                    tint = colorScheme.onTertiaryContainer,
                     modifier = Modifier.size(13.dp)
                 )
                 Text(
                     text = "Lyrics saved to playlist",
-                    color = SavedGreen,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = colorScheme.onTertiaryContainer
                 )
             }
         }
@@ -419,13 +430,12 @@ private fun InlineLyricsGlassCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isSearchInputActive) {
-                // Expanded Left Search Bar Pill Capsule
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .clip(ExpressivePillShape)
-                        .background(Color.White.copy(alpha = 0.09f))
+                        .background(colorScheme.surfaceContainerHigh)
                         .padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -434,12 +444,12 @@ private fun InlineLyricsGlassCard(
                         onValueChange = { searchQuery = it },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        textStyle = TextStyle(
-                            color = Color.White,
-                            fontSize = 13.5.sp,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = RobotoFlexFamily,
+                            color = colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold
                         ),
-                        cursorBrush = SolidColor(accentColor),
+                        cursorBrush = SolidColor(colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
                             keyboardController?.hide()
@@ -450,8 +460,10 @@ private fun InlineLyricsGlassCard(
                                 if (searchQuery.isEmpty()) {
                                     Text(
                                         text = "Search song or artist...",
-                                        color = Color.White.copy(alpha = 0.45f),
-                                        fontSize = 13.5.sp,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = RobotoFlexFamily
+                                        ),
+                                        color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -479,7 +491,7 @@ private fun InlineLyricsGlassCard(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Clear text",
-                                tint = Color.White.copy(alpha = 0.7f),
+                                tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -488,7 +500,7 @@ private fun InlineLyricsGlassCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // Right Expressive Cookie9 Search Button (Clicking triggers search!)
+                // Right Expressive Cookie9 Search Trigger
                 val searchInteraction = remember { MutableInteractionSource() }
                 val searchPressed by searchInteraction.collectIsPressedAsState()
                 Box(
@@ -509,20 +521,19 @@ private fun InlineLyricsGlassCard(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(ExpressiveCookie9Shape)
-                            .background(accentColor),
+                            .background(colorScheme.primary),
                         contentAlignment = Alignment.Center
                     ) {
                         if (isSearching) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = onAccent,
-                                strokeWidth = 2.dp
+                            ExpressiveLoadingIndicator(
+                                color = colorScheme.onPrimary,
+                                size = 24.dp
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Search",
-                                tint = onAccent,
+                                tint = colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -541,7 +552,7 @@ private fun InlineLyricsGlassCard(
                         .weight(1f, fill = false)
                         .heightIn(min = 48.dp)
                         .clip(ExpressivePillShape)
-                        .background(Color.White.copy(alpha = 0.08f))
+                        .background(colorScheme.surfaceContainerHigh)
                         .padding(start = 12.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -549,30 +560,31 @@ private fun InlineLyricsGlassCard(
                     Icon(
                         imageVector = Icons.Default.Sync,
                         contentDescription = null,
-                        tint = accentColor,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = formattedOffset,
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.94f),
-                            fontFeatureSettings = "tnum"
+                        style = tabularTextStyle(
+                            MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontWeight = FontWeight.Bold
+                            )
                         ),
+                        color = colorScheme.onSurface,
                         maxLines = 1
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
 
                     OffsetPillAction(
                         label = "−0.5s",
-                        color = accentColor,
+                        color = colorScheme.primary,
                         onClick = { onAdjustOffset(-500L) }
                     )
                     OffsetPillAction(
                         label = "+0.5s",
-                        color = accentColor,
+                        color = colorScheme.primary,
                         onClick = { onAdjustOffset(500L) }
                     )
 
@@ -591,7 +603,7 @@ private fun InlineLyricsGlassCard(
                         Icon(
                             imageVector = Icons.Default.RestartAlt,
                             contentDescription = "Reset offset",
-                            tint = if (resetEnabled) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.25f),
+                            tint = if (resetEnabled) colorScheme.onSurface else colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                             modifier = Modifier.size(17.dp)
                         )
                     }
@@ -603,8 +615,8 @@ private fun InlineLyricsGlassCard(
                 ExpressiveIconBadge(
                     imageVector = Icons.Default.Search,
                     contentDescription = "Expand Search",
-                    containerColor = Color.White.copy(alpha = 0.12f),
-                    contentColor = Color.White,
+                    containerColor = colorScheme.primaryContainer,
+                    contentColor = colorScheme.onPrimaryContainer,
                     shape = ExpressiveSquircleShape,
                     size = 44.dp,
                     iconSize = 20.dp,
@@ -620,9 +632,9 @@ private fun InlineLyricsGlassCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Main Content Area: Candidate Results List OR Synced Karaoke Lyrics List
+        // Main Content Area: Candidate Results (ExpressiveSegmentedGroup) OR Synced Karaoke Lyrics List
         val currentCandidates = candidateResults
-        if (isSearching) {
+        if (isSearching || lyricsFetchStatus == LyricsFetchStatus.FETCHING && currentCandidates == null && lyrics == null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -630,17 +642,18 @@ private fun InlineLyricsGlassCard(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(
-                        color = accentColor,
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.5.dp
+                    ExpressiveLoadingIndicator(
+                        color = colorScheme.primary,
+                        size = 44.dp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Searching candidates...",
-                        color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        text = if (isSearching) "Searching candidates..." else "Fetching synced lyrics...",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -657,12 +670,13 @@ private fun InlineLyricsGlassCard(
                 ) {
                     Text(
                         text = "Matches (${currentCandidates.size})",
-                        style = TextStyle(
-                            color = accentColor,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFeatureSettings = "tnum"
-                        )
+                        style = tabularTextStyle(
+                            MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        ),
+                        color = colorScheme.primary
                     )
                     Surface(
                         onClick = {
@@ -670,7 +684,7 @@ private fun InlineLyricsGlassCard(
                             isSearchInputActive = false
                         },
                         shape = ExpressivePillShape,
-                        color = Color.White.copy(alpha = 0.08f),
+                        color = colorScheme.surfaceContainerHigh,
                         modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                     ) {
                         Box(
@@ -679,15 +693,17 @@ private fun InlineLyricsGlassCard(
                         ) {
                             Text(
                                 text = "Show Lyrics",
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = colorScheme.onSurface
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (currentCandidates.isEmpty()) {
                     Column(
@@ -698,8 +714,8 @@ private fun InlineLyricsGlassCard(
                         ExpressiveIconBadge(
                             imageVector = Icons.Default.SearchOff,
                             contentDescription = null,
-                            containerColor = Color.White.copy(alpha = 0.08f),
-                            contentColor = Color.White.copy(alpha = 0.55f),
+                            containerColor = colorScheme.surfaceContainerHigh,
+                            contentColor = colorScheme.onSurfaceVariant,
                             shape = ExpressiveSoftBurstShape,
                             size = 48.dp,
                             iconSize = 22.dp
@@ -707,30 +723,37 @@ private fun InlineLyricsGlassCard(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "No matches for '$searchQuery'",
-                            color = Color.White.copy(alpha = 0.82f),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Try searching with song title or artist above",
-                            color = Color.White.copy(alpha = 0.48f),
-                            fontSize = 11.sp
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                     ) {
-                        items(currentCandidates, key = { it.id }) { item ->
-                            CandidateResultCard(
-                                item = item,
-                                onClick = {
-                                    onApplyCandidate(item)
-                                    candidateResults = null
-                                }
-                            )
+                        ExpressiveSegmentedGroup {
+                            currentCandidates.forEachIndexed { index, item ->
+                                CandidateResultSegmentedItem(
+                                    index = index,
+                                    count = currentCandidates.size,
+                                    item = item,
+                                    onClick = {
+                                        onApplyCandidate(item)
+                                        candidateResults = null
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -746,17 +769,17 @@ private fun InlineLyricsGlassCard(
             ) {
                 itemsIndexed(lyrics.lines) { index, line ->
                     val isActive = index == activeIndex
-                    val activeFontSize = (lyricsFont.activeSp * 0.78f).coerceAtLeast(16.5f).sp
+                    val activeFontSize = (lyricsFont.activeSp * 0.80f).coerceAtLeast(17f).sp
                     val inactiveFontSize = (lyricsFont.inactiveSp * 0.82f).coerceAtLeast(13.5f).sp
 
                     val animatedScale by animateFloatAsState(
-                        targetValue = if (isActive) 1.035f else 1.0f,
-                        animationSpec = ExpressiveMotion.spatialSpring(),
+                        targetValue = if (isActive) 1.04f else 1.0f,
+                        animationSpec = motionScheme.defaultSpatialSpec(),
                         label = "inlineLyricScale"
                     )
                     val animatedAlpha by animateFloatAsState(
-                        targetValue = if (isActive) 1f else 0.36f,
-                        animationSpec = ExpressiveMotion.effectsSpring(),
+                        targetValue = if (isActive) 1f else 0.42f,
+                        animationSpec = motionScheme.defaultEffectsSpec(),
                         label = "inlineLyricAlpha"
                     )
 
@@ -772,11 +795,12 @@ private fun InlineLyricsGlassCard(
                         Text(
                             text = line.text,
                             style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = if (isActive) RobotoFlexItalicFamily else RobotoFlexFamily,
                                 fontSize = if (isActive) activeFontSize else inactiveFontSize,
-                                lineHeight = if (isActive) (activeFontSize.value * 1.28f).sp else (inactiveFontSize.value * 1.3f).sp,
-                                letterSpacing = if (isActive) (-0.3).sp else 0.sp
+                                lineHeight = if (isActive) (activeFontSize.value * 1.26f).sp else (inactiveFontSize.value * 1.3f).sp,
+                                letterSpacing = if (isActive) (-0.35).sp else 0.sp
                             ),
-                            color = Color.White.copy(alpha = animatedAlpha),
+                            color = (if (isActive) colorScheme.primary else colorScheme.onSurface).copy(alpha = animatedAlpha),
                             fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
                             textAlign = TextAlign.Start,
                             modifier = Modifier
@@ -803,7 +827,7 @@ private fun InlineLyricsGlassCard(
                 Row(
                     modifier = Modifier
                         .clip(ExpressivePillShape)
-                        .background(accentColor.copy(alpha = 0.14f))
+                        .background(colorScheme.primaryContainer)
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -811,14 +835,16 @@ private fun InlineLyricsGlassCard(
                     Icon(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = null,
-                        tint = accentColor,
+                        tint = colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = "Synced unavailable • Plain text",
-                        color = accentColor,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = colorScheme.onPrimaryContainer
                     )
                 }
 
@@ -832,9 +858,12 @@ private fun InlineLyricsGlassCard(
                     items(plainLines) { lineText ->
                         Text(
                             text = lineText,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            color = Color.White.copy(alpha = 0.9f),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 15.sp,
+                                lineHeight = 22.sp
+                            ),
+                            color = colorScheme.onSurface,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Start,
                             modifier = Modifier.fillMaxWidth()
@@ -853,8 +882,8 @@ private fun InlineLyricsGlassCard(
                     ExpressiveIconBadge(
                         imageVector = Icons.Default.Language,
                         contentDescription = null,
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White.copy(alpha = 0.5f),
+                        containerColor = colorScheme.surfaceContainerHigh,
+                        contentColor = colorScheme.onSurfaceVariant,
                         shape = ExpressiveSoftBurstShape,
                         size = 54.dp,
                         iconSize = 24.dp
@@ -862,15 +891,17 @@ private fun InlineLyricsGlassCard(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "No lyrics loaded",
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = "Tap search above to pick a candidate",
-                        color = Color.White.copy(alpha = 0.52f),
-                        fontSize = 11.5.sp
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -903,116 +934,118 @@ private fun OffsetPillAction(
     ) {
         Text(
             text = label,
-            style = TextStyle(
-                fontSize = 11.5.sp,
-                color = color,
-                fontWeight = FontWeight.ExtraBold,
-                fontFeatureSettings = "tnum"
+            style = tabularTextStyle(
+                MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontWeight = FontWeight.ExtraBold
+                )
             ),
+            color = color,
             maxLines = 1
         )
     }
 }
 
 @Composable
-private fun CandidateResultCard(
+private fun CandidateResultSegmentedItem(
+    index: Int,
+    count: Int,
     item: LrclibSearchResultItem,
     onClick: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val durationMin = item.durationSeconds / 60
     val durationSec = item.durationSeconds % 60
     val formattedDuration = String.format(Locale.US, "%d:%02d", durationMin, durationSec)
 
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
-            .clip(CandidateCardShape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.16f)),
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ExpressiveSegmentedItem(
+        index = index,
+        count = count,
+        containerColor = colorScheme.surfaceContainerHigh,
+        onClick = onClick
     ) {
-        ExpressiveIconBadge(
-            imageVector = if (item.isSynced) Icons.Default.Sync else Icons.Default.MusicNote,
-            contentDescription = null,
-            containerColor = if (item.isSynced) SyncedGreen.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.1f),
-            contentColor = if (item.isSynced) SyncedGreen else Color.White.copy(alpha = 0.72f),
-            shape = if (item.isSynced) ExpressiveClover4Shape else ExpressiveSquircleShape,
-            size = 38.dp,
-            iconSize = 18.dp
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExpressiveIconBadge(
+                imageVector = if (item.isSynced) Icons.Default.Sync else Icons.Default.MusicNote,
+                contentDescription = null,
+                containerColor = if (item.isSynced) colorScheme.tertiaryContainer else colorScheme.surfaceContainerHighest,
+                contentColor = if (item.isSynced) colorScheme.onTertiaryContainer else colorScheme.onSurfaceVariant,
+                shape = if (item.isSynced) ExpressiveClover4Shape else ExpressiveSquircleShape,
+                size = 38.dp,
+                iconSize = 18.dp
+            )
 
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = item.trackName,
-                    color = Color.White,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
+            Column(modifier = Modifier.weight(1f)) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = formattedDuration,
-                        style = TextStyle(
-                            color = Color.White.copy(alpha = 0.62f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        )
+                        text = item.trackName,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
 
-                    Box(
-                        modifier = Modifier
-                            .clip(ExpressivePillShape)
-                            .background(
-                                if (item.isSynced) SyncedGreen.copy(alpha = 0.2f)
-                                else Color.White.copy(alpha = 0.14f)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = if (item.isSynced) "Synced" else "Plain",
-                            color = if (item.isSynced) SyncedGreen else Color.White.copy(alpha = 0.78f),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            text = formattedDuration,
+                            style = tabularTextStyle(
+                                MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+                            ),
+                            color = colorScheme.onSurfaceVariant
                         )
+
+                        Box(
+                            modifier = Modifier
+                                .clip(ExpressivePillShape)
+                                .background(
+                                    if (item.isSynced) colorScheme.tertiaryContainer
+                                    else colorScheme.surfaceContainerHighest
+                                )
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = if (item.isSynced) "Synced" else "Plain",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 9.5.sp
+                                ),
+                                color = if (item.isSynced) colorScheme.onTertiaryContainer else colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
-            }
 
-            val subtitle = listOf(item.albumName, item.artistName).filter { it.isNotBlank() }.joinToString(" • ")
-            if (subtitle.isNotBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    color = Color.White.copy(alpha = 0.56f),
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                val subtitle = listOf(item.albumName, item.artistName).filter { it.isNotBlank() }.joinToString(" • ")
+                if (subtitle.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Stream
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,7 +73,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -92,17 +93,22 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 
-private val AccentOrange: Color
+private val YouTubeAccent: Color
     @Composable
-    get() = LocalAccentColor.current
+    get() = MaterialTheme.colorScheme.error
 
-private val YouTubeRed = Color(0xFFFF0000)
-private val PurpleGradient = listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0))
+private val OnlineAccent: Color
+    @Composable
+    get() = MaterialTheme.colorScheme.secondary
+
+private val LocalAccent: Color
+    @Composable
+    get() = MaterialTheme.colorScheme.tertiary
 
 sealed class PlaylistItemWrapper {
     data class YouTube(val playlist: InnerTubePlaylist) : PlaylistItemWrapper()
@@ -121,6 +127,10 @@ fun AddToPlaylistBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState()
     val context = LocalContext.current
+    val snackbar = LocalAppSnackbar.current
+    val showFeedback: (String) -> Unit = { message ->
+        snackbar?.show(message) ?: Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
     val effectiveTracks = remember(track, tracks) {
         if (track != null) listOf(track) else tracks
     }
@@ -135,21 +145,13 @@ fun AddToPlaylistBottomSheet(
     var showCreateDialogType by remember { mutableStateOf<String?>(null) } // "online", "local", "youtube"
     var showCreateChoiceDialog by remember { mutableStateOf(false) }
 
-    val isPureBlack = LocalIsPureBlack.current
-    val accent = AccentOrange
-    val sheetBg = when {
-        isPureBlack -> Color(0xFF0A0A0D)
-        isDarkMode -> Color(0xFF15151F)
-        else -> Color(0xFFFBFBFF)
-    }
-    val cardBg = when {
-        isPureBlack -> Color(0xFF15151B)
-        isDarkMode -> Color(0xFF21212E)
-        else -> Color(0xFFF0F0F6)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6A)
-    val closeBtnBg = if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = colorScheme.primary
+    val sheetBg = colorScheme.surfaceContainerLow
+    val cardBg = colorScheme.surfaceContainer
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val closeBtnBg = colorScheme.surfaceContainerHighest
 
     // Dialog for creating YouTube playlist
     if (showCreateDialogType == "youtube") {
@@ -167,10 +169,10 @@ fun AddToPlaylistBottomSheet(
                         val msg = if (effectiveTracks.isEmpty()) "Created YouTube Playlist \"$name\""
                         else if (effectiveTracks.size == 1) "Added \"${effectiveTracks.first().title}\" to \"$name\" (YouTube)"
                         else "Added ${effectiveTracks.size} tracks to \"$name\" (YouTube)"
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        showFeedback(msg)
                         onDismiss()
                     } else {
-                        Toast.makeText(context, "Failed to create YouTube Playlist", Toast.LENGTH_SHORT).show()
+                        showFeedback("Failed to create YouTube Playlist")
                     }
                 }
                 showCreateDialogType = null
@@ -193,7 +195,7 @@ fun AddToPlaylistBottomSheet(
                 val msg = if (effectiveTracks.isEmpty()) "Created Online Playlist \"$name\""
                 else if (effectiveTracks.size == 1) "Added \"${effectiveTracks.first().title}\" to \"$name\""
                 else "Added ${effectiveTracks.size} tracks to \"$name\""
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                showFeedback(msg)
                 onDismiss()
             },
             isDarkMode = isDarkMode
@@ -218,7 +220,7 @@ fun AddToPlaylistBottomSheet(
                 val msg = if (effectiveTracks.isEmpty()) "Created Local Playlist \"$name\""
                 else if (effectiveTracks.size == 1) "Added \"${effectiveTracks.first().title}\" to \"$name\""
                 else "Added ${effectiveTracks.size} tracks to \"$name\""
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                showFeedback(msg)
                 onDismiss()
             },
             onDismiss = { showCreateDialogType = null }
@@ -274,19 +276,7 @@ fun AddToPlaylistBottomSheet(
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(ExpressivePillShape)
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.20f))
-                )
-            }
+            BottomSheetDefaults.DragHandle(color = colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
         }
     ) {
         Column(
@@ -309,18 +299,21 @@ fun AddToPlaylistBottomSheet(
                     ExpressiveIconBadge(
                         imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
                         contentDescription = null,
-                        containerColor = accent.copy(alpha = 0.18f),
-                        contentColor = accent,
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
                         shape = ExpressiveCookie12Shape,
                         size = 44.dp,
                         iconSize = 22.dp
                     )
                     Text(
                         text = "Add to Playlist",
-                        color = textPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.4).sp
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.4).sp
+                        ),
+                        color = textPrimary
                     )
                 }
                 ExpressiveIconBadge(
@@ -488,19 +481,24 @@ fun AddToPlaylistBottomSheet(
             } else {
                 Text(
                     text = if (searchQuery.isNotBlank()) "Search Results (${filteredItems.size})" else "Choose Destination Playlist",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    style = tabularTextStyle(
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.3.sp
+                        )
+                    ),
                     color = textSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.3.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 340.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
-                    items(filteredItems) { item ->
+                    itemsIndexed(filteredItems) { index, item ->
+                        val itemShape = expressiveSegmentedShape(index, filteredItems.size)
                         when (item) {
                             is PlaylistItemWrapper.YouTube -> {
                                 YouTubePlaylistItemRow(
@@ -508,6 +506,7 @@ fun AddToPlaylistBottomSheet(
                                     effectiveTracks = effectiveTracks,
                                     viewModel = viewModel,
                                     cardBg = cardBg,
+                                    shape = itemShape,
                                     textPrimary = textPrimary,
                                     textSecondary = textSecondary,
                                     onDismiss = onDismiss
@@ -520,6 +519,7 @@ fun AddToPlaylistBottomSheet(
                                     effectiveTracks = effectiveTracks,
                                     viewModel = viewModel,
                                     cardBg = cardBg,
+                                    shape = itemShape,
                                     textPrimary = textPrimary,
                                     textSecondary = textSecondary,
                                     onDismiss = onDismiss
@@ -532,6 +532,7 @@ fun AddToPlaylistBottomSheet(
                                     effectiveTracks = effectiveTracks,
                                     viewModel = viewModel,
                                     cardBg = cardBg,
+                                    shape = itemShape,
                                     textPrimary = textPrimary,
                                     textSecondary = textSecondary,
                                     onDismiss = onDismiss
@@ -681,7 +682,8 @@ private fun CategoryFilterChip(
     textPrimary: Color,
     onClick: () -> Unit
 ) {
-    val onActive = if (activeColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val colorScheme = MaterialTheme.colorScheme
+    val onActive = colorScheme.onPrimary
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -729,9 +731,7 @@ private fun CategoryFilterChip(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isSelected) onActive
-                else if (isDarkMode) Color.White.copy(alpha = 0.72f)
-                else Color.Black.copy(alpha = 0.62f),
+                tint = if (isSelected) onActive else colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .size(15.dp)
                     .graphicsLayer {
@@ -747,10 +747,14 @@ private fun CategoryFilterChip(
                     "Local" -> "Local ($count)"
                     else -> "$label ($count)"
                 },
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = textColor,
-                fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                style = tabularTextStyle(
+                    MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                    )
+                ),
+                color = textColor
             )
         }
     }
@@ -765,7 +769,8 @@ private fun CreatePlaylistElevatedCard(
     isDarkMode: Boolean,
     onClick: () -> Unit
 ) {
-    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val colorScheme = MaterialTheme.colorScheme
+    val onAccent = colorScheme.onPrimary
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -773,7 +778,7 @@ private fun CreatePlaylistElevatedCard(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(20.dp),
-        color = accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f),
+        color = colorScheme.primaryContainer.copy(alpha = 0.68f),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
@@ -797,9 +802,12 @@ private fun CreatePlaylistElevatedCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Create New Playlist",
-                    color = textPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    ),
+                    color = colorScheme.onPrimaryContainer
                 )
                 Text(
                     text = when (selectedFilter) {
@@ -808,8 +816,11 @@ private fun CreatePlaylistElevatedCard(
                         "Local" -> "Create Local Device Playlist"
                         else -> "YouTube, Online, or Device playlist"
                     },
-                    color = textSecondary,
-                    fontSize = 11.sp
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 11.sp
+                    ),
+                    color = colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                 )
             }
 
@@ -817,16 +828,13 @@ private fun CreatePlaylistElevatedCard(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(ExpressiveSquircleShape)
-                    .background(
-                        if (isDarkMode) Color.White.copy(alpha = 0.10f)
-                        else Color.Black.copy(alpha = 0.06f)
-                    ),
+                    .background(colorScheme.onPrimaryContainer.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = null,
-                    tint = textPrimary.copy(alpha = 0.72f),
+                    tint = colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -840,11 +848,17 @@ private fun YouTubePlaylistItemRow(
     effectiveTracks: List<TrackEntity>,
     viewModel: PlayerViewModel,
     cardBg: Color,
+    shape: Shape,
     textPrimary: Color,
     textSecondary: Color,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val snackbar = LocalAppSnackbar.current
+    val showFeedback: (String) -> Unit = { message ->
+        snackbar?.show(message) ?: Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+    val colorScheme = MaterialTheme.colorScheme
     var ytTracks by remember(ytPlaylist.id) { mutableStateOf<List<TrackEntity>?>(null) }
 
     LaunchedEffect(ytPlaylist.id) {
@@ -866,29 +880,30 @@ private fun YouTubePlaylistItemRow(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val addedGreen = Color(0xFF34C759)
+    val addedColor = colorScheme.tertiary
+    val ytAccent = YouTubeAccent
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isAlreadyInYtPlaylist) addedGreen.copy(alpha = 0.14f) else cardBg)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.985f)
+            .clip(shape)
+            .background(if (isAlreadyInYtPlaylist) colorScheme.tertiaryContainer.copy(alpha = 0.65f) else cardBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
             ) {
                 if (isAlreadyInYtPlaylist && effectiveTracks.size == 1) {
-                    Toast.makeText(context, "Already in \"${ytPlaylist.title}\"", Toast.LENGTH_SHORT).show()
+                    showFeedback("Already in \"${ytPlaylist.title}\"")
                     onDismiss()
                     return@clickable
                 }
-                Toast.makeText(context, "Adding to \"${ytPlaylist.title}\"...", Toast.LENGTH_SHORT).show()
+                showFeedback("Adding to \"${ytPlaylist.title}\"...")
                 effectiveTracks.forEach { trk ->
                     viewModel.addTrackToYouTubePlaylist(ytPlaylist, trk) { _ -> }
                 }
-                Toast.makeText(context, "Added ${effectiveTracks.size} song(s) to \"${ytPlaylist.title}\" (YouTube Music)", Toast.LENGTH_SHORT).show()
+                showFeedback("Added ${effectiveTracks.size} song(s) to \"${ytPlaylist.title}\" (YouTube Music)")
                 onDismiss()
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -908,10 +923,10 @@ private fun YouTubePlaylistItemRow(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(ExpressiveSquircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFFFF0000), Color(0xFFCC0000)))),
+                    .background(Brush.linearGradient(listOf(colorScheme.errorContainer, colorScheme.error.copy(alpha = 0.85f)))),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = colorScheme.onError)
             }
         }
 
@@ -922,9 +937,8 @@ private fun YouTubePlaylistItemRow(
             ) {
                 Text(
                     text = ytPlaylist.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                     color = textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -932,14 +946,13 @@ private fun YouTubePlaylistItemRow(
                 Box(
                     modifier = Modifier
                         .clip(ExpressivePillShape)
-                        .background(YouTubeRed.copy(alpha = 0.16f))
+                        .background(colorScheme.errorContainer)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "YouTube",
-                        color = YouTubeRed,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        color = colorScheme.onErrorContainer
                     )
                 }
             }
@@ -949,8 +962,8 @@ private fun YouTubePlaylistItemRow(
             ) {
                 Text(
                     text = if (ytPlaylist.subtitle.isNotBlank()) ytPlaylist.subtitle else "YouTube Music Playlist",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = RobotoFlexFamily, fontSize = 11.sp),
                     color = textSecondary,
-                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -958,9 +971,8 @@ private fun YouTubePlaylistItemRow(
                 if (isAlreadyInYtPlaylist) {
                     Text(
                         text = "• Added",
-                        color = addedGreen,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        color = addedColor
                     )
                 }
             }
@@ -977,8 +989,8 @@ private fun YouTubePlaylistItemRow(
             ExpressiveIconBadge(
                 imageVector = if (alreadyIn) Icons.Default.CheckCircle else Icons.Default.Add,
                 contentDescription = if (alreadyIn) "Already Added" else "Add",
-                containerColor = if (alreadyIn) addedGreen.copy(alpha = 0.18f) else YouTubeRed.copy(alpha = 0.14f),
-                contentColor = if (alreadyIn) addedGreen else YouTubeRed,
+                containerColor = if (alreadyIn) colorScheme.tertiaryContainer else colorScheme.errorContainer,
+                contentColor = if (alreadyIn) colorScheme.onTertiaryContainer else ytAccent,
                 shape = if (alreadyIn) ExpressiveCookie12Shape else ExpressiveSquircleShape,
                 size = 34.dp,
                 iconSize = 18.dp
@@ -993,11 +1005,17 @@ private fun CustomOnlinePlaylistItemRow(
     effectiveTracks: List<TrackEntity>,
     viewModel: PlayerViewModel,
     cardBg: Color,
+    shape: Shape,
     textPrimary: Color,
     textSecondary: Color,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val snackbar = LocalAppSnackbar.current
+    val showFeedback: (String) -> Unit = { message ->
+        snackbar?.show(message) ?: Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+    val colorScheme = MaterialTheme.colorScheme
     val userTracksFlow = remember(onlinePl.id) { viewModel.getOnlinePlaylistTracks(onlinePl.id) }
     val userTracks by userTracksFlow.collectAsState(initial = emptyList())
     val isAlreadyInPlaylist = remember(userTracks, effectiveTracks) {
@@ -1009,22 +1027,21 @@ private fun CustomOnlinePlaylistItemRow(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val addedGreen = Color(0xFF34C759)
-    val onlinePurple = Color(0xFF9C4DFF)
+    val addedColor = colorScheme.tertiary
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isAlreadyInPlaylist) addedGreen.copy(alpha = 0.14f) else cardBg)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.985f)
+            .clip(shape)
+            .background(if (isAlreadyInPlaylist) colorScheme.tertiaryContainer.copy(alpha = 0.65f) else cardBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
             ) {
                 if (isAlreadyInPlaylist && effectiveTracks.size == 1) {
-                    Toast.makeText(context, "Already in \"${onlinePl.name}\"", Toast.LENGTH_SHORT).show()
+                    showFeedback("Already in \"${onlinePl.name}\"")
                     onDismiss()
                     return@clickable
                 }
@@ -1033,7 +1050,7 @@ private fun CustomOnlinePlaylistItemRow(
                 } else {
                     viewModel.addTracksToOnlinePlaylist(onlinePl.id, effectiveTracks)
                 }
-                Toast.makeText(context, "Added ${effectiveTracks.size} track(s) to \"${onlinePl.name}\"", Toast.LENGTH_SHORT).show()
+                showFeedback("Added ${effectiveTracks.size} track(s) to \"${onlinePl.name}\"")
                 onDismiss()
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1046,7 +1063,7 @@ private fun CustomOnlinePlaylistItemRow(
                 .size(44.dp)
                 .clip(ExpressiveSquircleShape),
             cornerRadius = 12.dp,
-            fallbackGradient = PurpleGradient
+            fallbackGradient = listOf(colorScheme.secondary, colorScheme.primary)
         )
 
         Column(modifier = Modifier.weight(1f)) {
@@ -1056,9 +1073,8 @@ private fun CustomOnlinePlaylistItemRow(
             ) {
                 Text(
                     text = onlinePl.name,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                     color = textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -1066,14 +1082,13 @@ private fun CustomOnlinePlaylistItemRow(
                 Box(
                     modifier = Modifier
                         .clip(ExpressivePillShape)
-                        .background(onlinePurple.copy(alpha = 0.16f))
+                        .background(colorScheme.secondaryContainer)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "Online",
-                        color = onlinePurple,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        color = colorScheme.onSecondaryContainer
                     )
                 }
             }
@@ -1083,9 +1098,8 @@ private fun CustomOnlinePlaylistItemRow(
             ) {
                 Text(
                     text = if (!onlinePl.description.isNullOrBlank()) onlinePl.description else "${userTracks.size} songs",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    style = tabularTextStyle(MaterialTheme.typography.bodySmall.copy(fontFamily = RobotoFlexFamily, fontSize = 11.sp)),
                     color = textSecondary,
-                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -1093,9 +1107,8 @@ private fun CustomOnlinePlaylistItemRow(
                 if (isAlreadyInPlaylist) {
                     Text(
                         text = "• Added",
-                        color = addedGreen,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        color = addedColor
                     )
                 }
             }
@@ -1112,8 +1125,8 @@ private fun CustomOnlinePlaylistItemRow(
             ExpressiveIconBadge(
                 imageVector = if (alreadyIn) Icons.Default.CheckCircle else Icons.Default.Add,
                 contentDescription = if (alreadyIn) "Already Added" else "Add",
-                containerColor = if (alreadyIn) addedGreen.copy(alpha = 0.18f) else AccentOrange.copy(alpha = 0.14f),
-                contentColor = if (alreadyIn) addedGreen else AccentOrange,
+                containerColor = if (alreadyIn) colorScheme.tertiaryContainer else colorScheme.primaryContainer,
+                contentColor = if (alreadyIn) colorScheme.onTertiaryContainer else colorScheme.onPrimaryContainer,
                 shape = if (alreadyIn) ExpressiveCookie12Shape else ExpressiveSquircleShape,
                 size = 34.dp,
                 iconSize = 18.dp
@@ -1128,11 +1141,17 @@ private fun LocalPlaylistItemRow(
     effectiveTracks: List<TrackEntity>,
     viewModel: PlayerViewModel,
     cardBg: Color,
+    shape: Shape,
     textPrimary: Color,
     textSecondary: Color,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val snackbar = LocalAppSnackbar.current
+    val showFeedback: (String) -> Unit = { message ->
+        snackbar?.show(message) ?: Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+    val colorScheme = MaterialTheme.colorScheme
     val localTracksFlow = remember(localPl.id) { viewModel.getPlaylistTracks(localPl.id) }
     val localTracks by localTracksFlow.collectAsState(initial = emptyList())
     val isAlreadyInPlaylist = remember(localTracks, effectiveTracks) {
@@ -1144,21 +1163,21 @@ private fun LocalPlaylistItemRow(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val addedGreen = Color(0xFF34C759)
+    val addedColor = LocalAccent
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .expressivePressScale(pressed = isPressed, pressedScale = 0.97f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isAlreadyInPlaylist) addedGreen.copy(alpha = 0.14f) else cardBg)
+            .expressivePressScale(pressed = isPressed, pressedScale = 0.985f)
+            .clip(shape)
+            .background(if (isAlreadyInPlaylist) colorScheme.tertiaryContainer.copy(alpha = 0.65f) else cardBg)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
             ) {
                 if (isAlreadyInPlaylist && effectiveTracks.size == 1) {
-                    Toast.makeText(context, "Already in \"${localPl.name}\"", Toast.LENGTH_SHORT).show()
+                    showFeedback("Already in \"${localPl.name}\"")
                     onDismiss()
                     return@clickable
                 }
@@ -1167,7 +1186,7 @@ private fun LocalPlaylistItemRow(
                 } else {
                     viewModel.addTracksToPlaylist(localPl.id, effectiveTracks.map { it.id })
                 }
-                Toast.makeText(context, "Added ${effectiveTracks.size} track(s) to \"${localPl.name}\"", Toast.LENGTH_SHORT).show()
+                showFeedback("Added ${effectiveTracks.size} track(s) to \"${localPl.name}\"")
                 onDismiss()
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1180,7 +1199,7 @@ private fun LocalPlaylistItemRow(
                 .size(44.dp)
                 .clip(ExpressiveSquircleShape),
             cornerRadius = 12.dp,
-            fallbackGradient = listOf(Color(0xFF34C759), Color(0xFF1B8A38))
+            fallbackGradient = listOf(colorScheme.tertiary, colorScheme.primary)
         )
 
         Column(modifier = Modifier.weight(1f)) {
@@ -1190,9 +1209,8 @@ private fun LocalPlaylistItemRow(
             ) {
                 Text(
                     text = localPl.name,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                     color = textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -1200,14 +1218,13 @@ private fun LocalPlaylistItemRow(
                 Box(
                     modifier = Modifier
                         .clip(ExpressivePillShape)
-                        .background(addedGreen.copy(alpha = 0.16f))
+                        .background(colorScheme.tertiaryContainer)
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "Local",
-                        color = addedGreen,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        color = colorScheme.onTertiaryContainer
                     )
                 }
             }
@@ -1217,9 +1234,8 @@ private fun LocalPlaylistItemRow(
             ) {
                 Text(
                     text = "${localTracks.size} songs",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    style = tabularTextStyle(MaterialTheme.typography.bodySmall.copy(fontFamily = RobotoFlexFamily, fontSize = 11.sp)),
                     color = textSecondary,
-                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -1227,9 +1243,8 @@ private fun LocalPlaylistItemRow(
                 if (isAlreadyInPlaylist) {
                     Text(
                         text = "• Added",
-                        color = addedGreen,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        color = addedColor
                     )
                 }
             }
@@ -1246,8 +1261,8 @@ private fun LocalPlaylistItemRow(
             ExpressiveIconBadge(
                 imageVector = if (alreadyIn) Icons.Default.CheckCircle else Icons.Default.Add,
                 contentDescription = if (alreadyIn) "Already Added" else "Add",
-                containerColor = addedGreen.copy(alpha = if (alreadyIn) 0.18f else 0.14f),
-                contentColor = addedGreen,
+                containerColor = colorScheme.tertiaryContainer,
+                contentColor = colorScheme.onTertiaryContainer,
                 shape = if (alreadyIn) ExpressiveCookie12Shape else ExpressiveSquircleShape,
                 size = 34.dp,
                 iconSize = 18.dp
@@ -1263,19 +1278,49 @@ fun CreatePlaylistChoiceDialog(
     onSelectType: (type: String) -> Unit, // "youtube", "online", "local"
     onDismiss: () -> Unit
 ) {
-    val isPureBlack = LocalIsPureBlack.current
-    val sheetBg = when {
-        isPureBlack -> Color(0xFF111115)
-        isDarkMode -> Color(0xFF1B1B26)
-        else -> Color(0xFFFBFBFF)
+    val colorScheme = MaterialTheme.colorScheme
+    val sheetBg = colorScheme.surfaceContainerHigh
+    val cardBg = colorScheme.surfaceContainer
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+
+    val options = buildList {
+        if (isYouTubeLoggedIn) {
+            add(
+                ChoiceOptionSpec(
+                    type = "youtube",
+                    title = "YouTube Music Playlist",
+                    subtitle = "Syncs with your YouTube account",
+                    icon = Icons.Default.CloudQueue,
+                    containerColor = colorScheme.errorContainer,
+                    contentColor = colorScheme.onErrorContainer,
+                    badgeShape = ExpressiveSoftBurstShape
+                )
+            )
+        }
+        add(
+            ChoiceOptionSpec(
+                type = "online",
+                title = "Custom Online Playlist",
+                subtitle = "Online streaming playlist with cloud backup",
+                icon = Icons.Default.Stream,
+                containerColor = colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
+                badgeShape = ExpressiveCookie9Shape
+            )
+        )
+        add(
+            ChoiceOptionSpec(
+                type = "local",
+                title = "Device Local Playlist",
+                subtitle = "Stored locally on your phone",
+                icon = Icons.Default.LibraryMusic,
+                containerColor = colorScheme.tertiaryContainer,
+                contentColor = colorScheme.onTertiaryContainer,
+                badgeShape = ExpressiveClover4Shape
+            )
+        )
     }
-    val cardBg = when {
-        isPureBlack -> Color(0xFF1B1B23)
-        isDarkMode -> Color(0xFF262636)
-        else -> Color(0xFFF0F0F6)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6A)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1285,54 +1330,62 @@ fun CreatePlaylistChoiceDialog(
         title = {
             Text(
                 text = "Create New Playlist",
-                color = textPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
-                letterSpacing = (-0.4).sp
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    letterSpacing = (-0.4).sp
+                ),
+                color = textPrimary
             )
         },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (isYouTubeLoggedIn) {
-                    ChoiceDialogOption(
-                        title = "YouTube Music Playlist",
-                        subtitle = "Syncs with your YouTube account",
-                        icon = Icons.Default.CloudQueue,
-                        iconTint = YouTubeRed,
-                        badgeShape = ExpressiveSoftBurstShape,
-                        cardBg = cardBg,
-                        textPrimary = textPrimary,
-                        textSecondary = textSecondary,
-                        onClick = { onSelectType("youtube") }
-                    )
+            ExpressiveSegmentedGroup {
+                options.forEachIndexed { index, spec ->
+                    ExpressiveSegmentedItem(
+                        index = index,
+                        count = options.size,
+                        containerColor = cardBg,
+                        onClick = { onSelectType(spec.type) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ExpressiveIconBadge(
+                                imageVector = spec.icon,
+                                contentDescription = null,
+                                containerColor = spec.containerColor,
+                                contentColor = spec.contentColor,
+                                shape = spec.badgeShape,
+                                size = 42.dp,
+                                iconSize = 20.dp
+                            )
+                            Column {
+                                Text(
+                                    text = spec.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = RobotoFlexFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    ),
+                                    color = textPrimary
+                                )
+                                Text(
+                                    text = spec.subtitle,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = textSecondary
+                                )
+                            }
+                        }
+                    }
                 }
-
-                ChoiceDialogOption(
-                    title = "Custom Online Playlist",
-                    subtitle = "Online streaming playlist with cloud backup",
-                    icon = Icons.Default.Stream,
-                    iconTint = AccentOrange,
-                    badgeShape = ExpressiveCookie9Shape,
-                    cardBg = cardBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    onClick = { onSelectType("online") }
-                )
-
-                ChoiceDialogOption(
-                    title = "Device Local Playlist",
-                    subtitle = "Stored locally on your phone",
-                    icon = Icons.Default.LibraryMusic,
-                    iconTint = Color(0xFF34C759),
-                    badgeShape = ExpressiveClover4Shape,
-                    cardBg = cardBg,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    onClick = { onSelectType("local") }
-                )
             }
         },
         confirmButton = {},
@@ -1342,55 +1395,25 @@ fun CreatePlaylistChoiceDialog(
                 shape = ExpressivePillShape,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Cancel", color = textSecondary, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Cancel",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = textSecondary
+                )
             }
         }
     )
 }
 
-@Composable
-private fun ChoiceDialogOption(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    iconTint: Color,
-    badgeShape: Shape,
-    cardBg: Color,
-    textPrimary: Color,
-    textSecondary: Color,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(18.dp),
-        color = cardBg,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .expressivePressScale(pressed = isPressed, pressedScale = 0.96f)
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            ExpressiveIconBadge(
-                imageVector = icon,
-                contentDescription = null,
-                containerColor = iconTint.copy(alpha = 0.18f),
-                contentColor = iconTint,
-                shape = badgeShape,
-                size = 42.dp,
-                iconSize = 20.dp
-            )
-            Column {
-                Text(title, color = textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(subtitle, color = textSecondary, fontSize = 11.sp)
-            }
-        }
-    }
-}
+private data class ChoiceOptionSpec(
+    val type: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val containerColor: Color,
+    val contentColor: Color,
+    val badgeShape: Shape
+)

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -61,17 +63,9 @@ import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
-
-private val AccentOrange: Color
-    @Composable
-    get() = LocalAccentColor.current
-
-private val SurfaceDark: Color
-    @Composable
-    get() = if (LocalIsPureBlack.current) Color(0xFF0A0A0D) else Color(0xFF16161F)
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
 private data class QueueHolder(
     val stableId: Long,
@@ -93,16 +87,12 @@ fun QueueBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val isPureBlack = LocalIsPureBlack.current
-    val sheetBg = if (isDarkMode) SurfaceDark else Color(0xFFFBFBFF)
-    val cardBg = when {
-        isPureBlack -> Color(0xFF15151B)
-        isDarkMode -> Color(0xFF21212E)
-        else -> Color(0xFFF0F0F6)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF13131A)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF5D5D6A)
-    val accent = AccentOrange
+    val colorScheme = MaterialTheme.colorScheme
+    val sheetBg = colorScheme.surfaceContainerLow
+    val cardBg = colorScheme.surfaceContainer
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val accent = colorScheme.primary
 
     // Only show tracks AFTER the currently playing one (upcoming queue)
     val currentIndex = tracks.indexOfFirst { it.id == currentTrackId }
@@ -122,19 +112,7 @@ fun QueueBottomSheet(
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(ExpressivePillShape)
-                        .background(if (isDarkMode) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.20f))
-                )
-            }
+            BottomSheetDefaults.DragHandle(color = colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
         }
     ) {
         Column(
@@ -158,8 +136,8 @@ fun QueueBottomSheet(
                     ExpressiveIconBadge(
                         imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                         contentDescription = null,
-                        containerColor = accent.copy(alpha = 0.18f),
-                        contentColor = accent,
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
                         shape = ExpressiveCookie9Shape,
                         size = 42.dp,
                         iconSize = 20.dp
@@ -167,17 +145,24 @@ fun QueueBottomSheet(
                     Column {
                         Text(
                             text = "Playing Queue",
-                            color = textPrimary,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.4).sp
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp
+                            ),
+                            color = textPrimary
                         )
                         Text(
                             text = "${tracks.size} tracks total",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            style = tabularTextStyle(
+                                MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            ),
+                            color = textSecondary
                         )
                     }
                 }
@@ -227,20 +212,17 @@ fun QueueBottomSheet(
             if (currentTrack != null) {
                 Card(
                     shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = if (isDarkMode) 0.14f else 0.10f)),
+                    colors = CardDefaults.cardColors(containerColor = colorScheme.primaryContainer.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 10.dp)
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .offset(x = 18.dp)
-                                .size(92.dp)
-                                .graphicsLayer { rotationZ = 16f }
-                                .clip(ExpressiveSoftBurstShape)
-                                .background(accent.copy(alpha = 0.14f))
+                        LivingShapeBackdrop(
+                            modifier = Modifier.matchParentSize(),
+                            seedKey = currentTrack.id,
+                            shapeCount = 3,
+                            motionIntensity = 0.85f
                         )
                         Row(
                             modifier = Modifier
@@ -304,11 +286,15 @@ fun QueueBottomSheet(
             // Up Next Section Header
             Text(
                 text = "UP NEXT (${upcomingTracks.size})",
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                style = tabularTextStyle(
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.9.sp
+                    )
+                ),
                 color = textSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.9.sp,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             )
 
@@ -360,12 +346,13 @@ fun QueueBottomSheet(
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
                     contentPadding = PaddingValues(bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
                     itemsIndexed(localUpcomingTracks, key = { _, holder -> holder.stableId }) { localIndex, holder ->
                         val track = holder.track
                         val isDragging = draggedHolderId == holder.stableId
                         val globalIndex = upcomingStartIndex + localIndex
+                        val itemShape = expressiveSegmentedShape(localIndex, localUpcomingTracks.size)
 
                         Column(
                             modifier = Modifier.animateItem()
@@ -376,7 +363,7 @@ fun QueueBottomSheet(
                                 isPlaying = false,
                                 isDragging = isDragging,
                                 dragOffsetY = if (isDragging) dragOffset else 0f,
-                                isDarkMode = isDarkMode,
+                                shape = itemShape,
                                 rowBg = cardBg,
                                 onClick = { onTrackClick(globalIndex) },
                                 onRemove = {
@@ -471,8 +458,8 @@ fun QueueBottomSheet(
                                         .background(
                                             Brush.horizontalGradient(
                                                 listOf(
-                                                    accent.copy(alpha = 0.20f),
-                                                    Color(0xFF8E2DE2).copy(alpha = 0.20f)
+                                                    colorScheme.primaryContainer,
+                                                    colorScheme.tertiaryContainer
                                                 )
                                             )
                                         )
@@ -481,10 +468,13 @@ fun QueueBottomSheet(
                                 ) {
                                     Text(
                                         text = "END OF PLAYLIST  •  RADIO RECOMMENDATIONS NEXT",
-                                        color = accent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.7.sp
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = RobotoFlexFamily,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 0.7.sp
+                                        ),
+                                        color = colorScheme.onPrimaryContainer
                                     )
                                 }
                             }
@@ -503,23 +493,17 @@ private fun QueueTrackItem(
     isPlaying: Boolean,
     isDragging: Boolean,
     dragOffsetY: Float,
-    isDarkMode: Boolean = true,
+    shape: Shape,
     rowBg: Color,
     onClick: () -> Unit,
     onRemove: () -> Unit,
     dragModifier: Modifier
 ) {
-    val bgBrush = when {
-        isDragging -> Brush.horizontalGradient(
-            listOf(
-                if (isDarkMode) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f),
-                if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-            )
-        )
-        isPlaying -> Brush.horizontalGradient(
-            listOf(Color(0x33FF512F), Color(0x33DD2476))
-        )
-        else -> Brush.horizontalGradient(listOf(rowBg, rowBg))
+    val colorScheme = MaterialTheme.colorScheme
+    val bgColor = when {
+        isDragging -> colorScheme.surfaceContainerHighest
+        isPlaying -> colorScheme.primaryContainer.copy(alpha = 0.72f)
+        else -> rowBg
     }
 
     Row(
@@ -532,19 +516,23 @@ private fun QueueTrackItem(
                 scaleY = if (isDragging) 1.02f else 1f
                 shadowElevation = if (isDragging) 10f else 0f
             }
-            .clip(RoundedCornerShape(16.dp))
-            .background(bgBrush)
+            .clip(shape)
+            .background(bgColor)
             .clickable(onClick = onClick)
-            .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = "$indexNumber",
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = if (isDarkMode) Color.White.copy(alpha = 0.46f) else Color(0xFF6E6E73),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            style = tabularTextStyle(
+                MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            ),
+            color = colorScheme.onSurfaceVariant,
             modifier = Modifier.width(18.dp)
         )
 
@@ -553,7 +541,7 @@ private fun QueueTrackItem(
             modifier = Modifier
                 .size(42.dp)
                 .clip(ExpressiveSquircleShape)
-                .background(if (isDarkMode) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f)),
+                .background(colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center
         ) {
             SmartArtworkImage(
@@ -568,16 +556,22 @@ private fun QueueTrackItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
-                color = if (isDarkMode) Color.White else Color(0xFF15151C),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = track.artist,
-                color = if (isDarkMode) Color.White.copy(alpha = 0.56f) else Color(0xFF5D5D6A),
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 12.sp
+                ),
+                color = colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -587,10 +581,14 @@ private fun QueueTrackItem(
         val seconds = (track.duration / 1000) % 60
         Text(
             text = "%d:%02d".format(minutes, seconds),
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = if (isDarkMode) Color.White.copy(alpha = 0.50f) else Color(0xFF5D5D6A),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
+            style = tabularTextStyle(
+                MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            ),
+            color = colorScheme.onSurfaceVariant
         )
 
         // Dedicated Reorder Handle (48dp touch target)
@@ -604,7 +602,7 @@ private fun QueueTrackItem(
             Icon(
                 imageVector = Icons.Default.DragHandle,
                 contentDescription = "Reorder",
-                tint = if (isDarkMode) Color.White.copy(alpha = 0.50f) else Color.Black.copy(alpha = 0.38f),
+                tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -620,13 +618,13 @@ private fun QueueTrackItem(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(ExpressiveSquircleShape)
-                    .background(if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)),
+                    .background(colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Remove from Queue",
-                    tint = if (isDarkMode) Color.White.copy(alpha = 0.78f) else Color(0xFF5D5D6A),
+                    tint = colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }

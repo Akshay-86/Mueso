@@ -1,7 +1,7 @@
 package com.akshay.musicplayer.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,9 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,30 +32,21 @@ import com.akshay.musicplayer.data.remote.innertube.InnerTubeArtist
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeArtistPage
 import com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeTrack
-import com.akshay.musicplayer.domain.models.TrackEntity
+import com.akshay.musicplayer.ui.components.ExpressiveContainedLoadingIndicator
 import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
+import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
-
-private val AccentOrange: Color
-    @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
-
-private val DarkBg: Color
-    @Composable
-    get() = if (com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current) Color(0xFF000000) else Color(0xFF0F0F13)
-
-private val SurfaceDark: Color
-    @Composable
-    get() = if (com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current) Color(0xFF0D0D0D) else Color(0xFF1E1E2E)
-
-private val TextMuted = Color(0xFF8E8E93)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,22 +62,24 @@ fun ArtistDetailScreen(
 ) {
     BackHandler(onBack = onBackClick)
 
-    val isPureBlack = LocalIsPureBlack.current
-    val accent = AccentOrange
-    val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141418) else Color.White
-    val textColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSubColor = if (isDarkMode) TextMuted else Color(0xFF6E6E73)
-    val cardBg = when {
-        isPureBlack -> Color(0xFF141418)
-        isDarkMode -> Color(0xFF212129)
-        else -> Color(0xFFEEEEF4)
-    }
+    val colorScheme = MaterialTheme.colorScheme
+    val bgColor = colorScheme.background
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
+    val textColor = colorScheme.onBackground
+    val textSubColor = colorScheme.onSurfaceVariant
+    val cardBg = colorScheme.surfaceContainer
+    val menuBg = colorScheme.surfaceContainerHigh
     var isBioExpanded by remember { mutableStateOf(false) }
+    var showSplitMenu by remember { mutableStateOf(false) }
+
+    val bottomClearance = LocalBottomOverlayPadding.current +
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isDarkMode) DarkBg else Color(0xFFF6F6F9))
+            .background(bgColor)
     ) {
         if (artistPage == null && isLoading) {
             Box(
@@ -98,18 +90,11 @@ fun ArtistDetailScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier
-                                .size(92.dp)
-                                .clip(ExpressiveSoftBurstShape)
-                                .background(accent.copy(alpha = 0.14f))
-                        )
-                        CircularProgressIndicator(color = accent, strokeWidth = 3.5.dp, modifier = Modifier.size(40.dp))
-                    }
+                    ExpressiveContainedLoadingIndicator(size = 64.dp)
                     Text(
                         "Loading artist details...",
                         color = textSubColor,
+                        fontFamily = RobotoFlexFamily,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -118,7 +103,7 @@ fun ArtistDetailScreen(
         } else if (artistPage != null) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 120.dp)
+                contentPadding = PaddingValues(bottom = bottomClearance)
             ) {
                 // 1. Hero Header Section
                 item {
@@ -142,28 +127,23 @@ fun ArtistDetailScreen(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(accent.copy(alpha = 0.7f), Color(0xFF4A00E0))
+                                            listOf(colorScheme.primaryContainer, colorScheme.tertiaryContainer)
                                         )
                                     )
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 40.dp, y = (-30).dp)
-                                        .size(180.dp)
-                                        .clip(ExpressiveSoftBurstShape)
-                                        .background(Color.White.copy(alpha = 0.10f))
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .offset(x = (-40).dp, y = (-20).dp)
-                                        .size(130.dp)
-                                        .clip(ExpressiveCookie9Shape)
-                                        .background(Color.White.copy(alpha = 0.08f))
-                                )
-                            }
+                            )
                         }
+
+                        // Living animated M3E shapes backdrop over banner scrim edge
+                        LivingShapeBackdrop(
+                            modifier = Modifier.fillMaxSize(),
+                            seedKey = artistPage.name,
+                            colors = listOf(
+                                colorScheme.primary.copy(alpha = 0.14f),
+                                colorScheme.tertiaryContainer.copy(alpha = 0.18f),
+                                colorScheme.secondaryContainer.copy(alpha = 0.14f)
+                            ),
+                            shapeCount = 3
+                        )
 
                         // Gradient Scrim
                         Box(
@@ -172,10 +152,10 @@ fun ArtistDetailScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            Color.Black.copy(alpha = 0.42f),
+                                            colorScheme.scrim.copy(alpha = 0.42f),
                                             Color.Transparent,
-                                            if (isDarkMode) DarkBg.copy(alpha = 0.88f) else Color(0xFFF6F6F9).copy(alpha = 0.88f),
-                                            if (isDarkMode) DarkBg else Color(0xFFF6F6F9)
+                                            bgColor.copy(alpha = 0.88f),
+                                            bgColor
                                         ),
                                         startY = 0f,
                                         endY = Float.POSITIVE_INFINITY
@@ -191,7 +171,7 @@ fun ArtistDetailScreen(
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.45f))
+                                .background(colorScheme.scrim.copy(alpha = 0.45f))
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -200,7 +180,7 @@ fun ArtistDetailScreen(
                             )
                         }
 
-                        // Hero Info (Name, Audience, Action Buttons)
+                        // Hero Info (Name, Audience, SplitButtonLayout Actions)
                         Column(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
@@ -210,6 +190,7 @@ fun ArtistDetailScreen(
                             Text(
                                 text = artistPage.name,
                                 color = textColor,
+                                fontFamily = RobotoFlexFamily,
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.6).sp,
@@ -222,15 +203,13 @@ fun ArtistDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(ExpressivePillShape)
-                                        .background(cardBg.copy(alpha = 0.9f))
+                                        .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
                                         .padding(horizontal = 12.dp, vertical = 5.dp)
                                 ) {
                                     Text(
                                         text = artistPage.subscribers,
                                         color = textSubColor,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                        style = tabularTextStyle(MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                                     )
                                 }
                             }
@@ -239,7 +218,8 @@ fun ArtistDetailScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = artistPage.description,
-                                    color = if (isDarkMode) Color.White.copy(alpha = 0.82f) else Color(0xFF3C3C43),
+                                    color = textColor.copy(alpha = 0.82f),
+                                    fontFamily = RobotoFlexFamily,
                                     fontSize = 13.sp,
                                     maxLines = if (isBioExpanded) Int.MAX_VALUE else 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -248,6 +228,7 @@ fun ArtistDetailScreen(
                                 Text(
                                     text = if (isBioExpanded) "Show less" else "Read more",
                                     color = accent,
+                                    fontFamily = RobotoFlexFamily,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier
@@ -260,47 +241,128 @@ fun ArtistDetailScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Action Buttons (Shuffle & Radio)
+                            // Action Controls: M3E SplitButtonLayout (Play All + Quick Shuffle/Radio Menu)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Button(
-                                    onClick = {
-                                        viewModel.playArtistRadio(artistPage)
-                                        onNavigateToPlayer()
-                                    },
-                                    modifier = Modifier.height(50.dp),
-                                    colors = ButtonDefaults.buttonColors(
+                                Box {
+                                    val leadingShapes = SplitButtonDefaults.leadingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight)
+                                    val trailingShapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight)
+                                    val primaryColors = ButtonDefaults.buttonColors(
                                         containerColor = accent,
                                         contentColor = onAccent
-                                    ),
-                                    shape = ExpressivePillShape,
-                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Shuffle,
-                                        contentDescription = "Shuffle",
-                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        "Shuffle",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                    SplitButtonLayout(
+                                        leadingButton = {
+                                            SplitButtonDefaults.LeadingButton(
+                                                onClick = {
+                                                    if (artistPage.topSongs.isNotEmpty()) {
+                                                        viewModel.playArtistTopSongs(artistPage.topSongs, startIndex = 0)
+                                                    } else {
+                                                        viewModel.playArtistRadio(artistPage)
+                                                    }
+                                                    onNavigateToPlayer()
+                                                },
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                                shapes = leadingShapes,
+                                                colors = primaryColors
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.PlayArrow,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize)
+                                                )
+                                                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                                                Text(
+                                                    "Play All",
+                                                    fontFamily = RobotoFlexFamily,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            }
+                                        },
+                                        trailingButton = {
+                                            SplitButtonDefaults.TrailingButton(
+                                                checked = showSplitMenu,
+                                                onCheckedChange = { showSplitMenu = it },
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                                shapes = trailingShapes,
+                                                colors = primaryColors
+                                            ) {
+                                                val rotation by animateFloatAsState(
+                                                    targetValue = if (showSplitMenu) 180f else 0f,
+                                                    animationSpec = ExpressiveMotion.spatialSpring(),
+                                                    label = "artistSplitChevron"
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                                    contentDescription = "Quick actions",
+                                                    modifier = Modifier
+                                                        .size(SplitButtonDefaults.TrailingIconSize)
+                                                        .graphicsLayer { rotationZ = rotation }
+                                                )
+                                            }
+                                        }
                                     )
+
+                                    DropdownMenu(
+                                        expanded = showSplitMenu,
+                                        onDismissRequest = { showSplitMenu = false },
+                                        shape = RoundedCornerShape(22.dp),
+                                        containerColor = menuBg
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    "Shuffle Artist",
+                                                    color = textColor,
+                                                    fontFamily = RobotoFlexFamily,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.Shuffle, contentDescription = null, tint = accent)
+                                            },
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            onClick = {
+                                                showSplitMenu = false
+                                                viewModel.playArtistRadio(artistPage)
+                                                onNavigateToPlayer()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    "Start Radio Mix",
+                                                    color = textColor,
+                                                    fontFamily = RobotoFlexFamily,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.Radio, contentDescription = null, tint = accent)
+                                            },
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            onClick = {
+                                                showSplitMenu = false
+                                                viewModel.playArtistRadio(artistPage)
+                                                onNavigateToPlayer()
+                                            }
+                                        )
+                                    }
                                 }
 
-                                Button(
+                                FilledTonalButton(
                                     onClick = {
                                         viewModel.playArtistRadio(artistPage)
                                         onNavigateToPlayer()
                                     },
-                                    modifier = Modifier.height(50.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = cardBg,
-                                        contentColor = textColor
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = colorScheme.secondaryContainer,
+                                        contentColor = colorScheme.onSecondaryContainer
                                     ),
                                     shape = ExpressivePillShape,
                                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
@@ -308,12 +370,12 @@ fun ArtistDetailScreen(
                                     Icon(
                                         imageVector = Icons.Default.Radio,
                                         contentDescription = "Radio",
-                                        modifier = Modifier.size(18.dp),
-                                        tint = accent
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "Radio Mix",
+                                        fontFamily = RobotoFlexFamily,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -340,11 +402,13 @@ fun ArtistDetailScreen(
 
                     itemsIndexed(artistPage.topSongs) { index, track ->
                         ArtistTrackRow(
-                            index = index + 1,
+                            index = index,
+                            totalCount = artistPage.topSongs.size,
                             track = track,
                             textColor = textColor,
                             textSubColor = textSubColor,
-                            artBg = cardBg,
+                            rowBg = cardBg,
+                            artBg = colorScheme.surfaceContainerHigh,
                             onClick = {
                                 viewModel.playArtistTopSongs(artistPage.topSongs, startIndex = index)
                                 onNavigateToPlayer()
@@ -487,6 +551,7 @@ private fun SectionHeader(
     actionText: String? = null,
     onAction: (() -> Unit)? = null
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -497,6 +562,7 @@ private fun SectionHeader(
         Text(
             text = title,
             color = textColor,
+            fontFamily = RobotoFlexFamily,
             fontSize = 21.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.4).sp
@@ -506,14 +572,15 @@ private fun SectionHeader(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 40.dp)
                     .clip(ExpressivePillShape)
-                    .background(AccentOrange.copy(alpha = 0.14f))
+                    .background(colorScheme.primaryContainer)
                     .clickable { onAction() }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = actionText,
-                    color = AccentOrange,
+                    color = colorScheme.onPrimaryContainer,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -525,27 +592,30 @@ private fun SectionHeader(
 @Composable
 private fun ArtistTrackRow(
     index: Int,
+    totalCount: Int,
     track: InnerTubeTrack,
     textColor: Color,
     textSubColor: Color,
-    artBg: Color = Color.White.copy(alpha = 0.08f),
+    rowBg: Color,
+    artBg: Color,
     onClick: () -> Unit
 ) {
+    val shape = expressiveSegmentedShape(index = index, count = totalCount)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .padding(start = 16.dp, end = 16.dp, bottom = if (index < totalCount - 1) 2.5.dp else 0.dp)
+            .clip(shape)
+            .background(rowBg)
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = index.toString(),
+            text = (index + 1).toString(),
             color = textSubColor,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Bold,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = tabularTextStyle(MaterialTheme.typography.labelLarge),
             textAlign = TextAlign.Center,
             modifier = Modifier.width(26.dp)
         )
@@ -574,6 +644,7 @@ private fun ArtistTrackRow(
             Text(
                 text = track.title,
                 color = textColor,
+                fontFamily = RobotoFlexFamily,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -587,6 +658,7 @@ private fun ArtistTrackRow(
                 Text(
                     text = subText,
                     color = textSubColor,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -601,9 +673,7 @@ private fun ArtistTrackRow(
             Text(
                 text = durString,
                 color = textSubColor,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                style = tabularTextStyle(MaterialTheme.typography.labelMedium),
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
@@ -618,6 +688,7 @@ private fun PlaylistShelfRow(
     cardBg: Color,
     onPlaylistClick: (InnerTubePlaylist) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -649,8 +720,8 @@ private fun PlaylistShelfRow(
                             ExpressiveIconBadge(
                                 imageVector = Icons.Default.Album,
                                 contentDescription = null,
-                                containerColor = AccentOrange.copy(alpha = 0.18f),
-                                contentColor = AccentOrange,
+                                containerColor = colorScheme.primaryContainer,
+                                contentColor = colorScheme.onPrimaryContainer,
                                 shape = ExpressiveClover4Shape,
                                 size = 56.dp,
                                 iconSize = 26.dp
@@ -662,6 +733,7 @@ private fun PlaylistShelfRow(
                 Text(
                     text = pl.title,
                     color = textColor,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp,
@@ -673,9 +745,7 @@ private fun PlaylistShelfRow(
                     Text(
                         text = pl.subtitle,
                         color = textSubColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = tabularTextStyle(MaterialTheme.typography.labelSmall),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 2.dp)
@@ -694,6 +764,7 @@ private fun VideoShelfRow(
     cardBg: Color,
     onVideoClick: (InnerTubeTrack) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -727,7 +798,7 @@ private fun VideoShelfRow(
                     ExpressiveIconBadge(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = "Play",
-                        containerColor = Color.Black.copy(alpha = 0.68f),
+                        containerColor = colorScheme.scrim.copy(alpha = 0.68f),
                         contentColor = Color.White,
                         shape = ExpressiveCookie9Shape,
                         size = 42.dp,
@@ -738,6 +809,7 @@ private fun VideoShelfRow(
                 Text(
                     text = vid.title,
                     color = textColor,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -756,6 +828,7 @@ private fun SimilarArtistsShelfRow(
     textSubColor: Color,
     onArtistClick: (InnerTubeArtist) -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -774,7 +847,7 @@ private fun SimilarArtistsShelfRow(
                     modifier = Modifier
                         .size(102.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f)),
+                        .background(colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center
                 ) {
                     if (!artist.thumbnailUrl.isNullOrBlank()) {
@@ -798,6 +871,7 @@ private fun SimilarArtistsShelfRow(
                 Text(
                     text = artist.name,
                     color = textColor,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp,
@@ -809,9 +883,7 @@ private fun SimilarArtistsShelfRow(
                     Text(
                         text = artist.subscribers,
                         color = textSubColor,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = tabularTextStyle(MaterialTheme.typography.labelSmall),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center

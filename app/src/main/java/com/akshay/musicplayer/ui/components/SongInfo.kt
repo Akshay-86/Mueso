@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 
 @Composable
@@ -35,6 +37,7 @@ fun SongInfo(
     onArtistClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -46,6 +49,7 @@ fun SongInfo(
         Text(
             text = track.title,
             style = MaterialTheme.typography.headlineMedium.copy(
+                fontFamily = RobotoFlexFamily,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.45).sp
             ),
@@ -59,8 +63,9 @@ fun SongInfo(
         Box(
             modifier = Modifier
                 .expressivePressScale(pressed = isPressed)
+                .heightIn(min = 32.dp)
                 .clip(ExpressivePillShape)
-                .background(Color.White.copy(alpha = 0.14f))
+                .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.28f))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -71,9 +76,12 @@ fun SongInfo(
         ) {
             Text(
                 text = track.artist,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.90f),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = Color.White.copy(alpha = 0.92f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

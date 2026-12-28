@@ -39,6 +39,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,27 +55,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.data.db.ListeningHistoryEntity
 import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
+import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -84,9 +84,6 @@ private data class HistoryDayGroup(
     val label: String,
     val entries: List<ListeningHistoryEntity>
 )
-
-private fun historyOnAccent(accent: Color): Color =
-    if (accent.luminance() > 0.45f) Color(0xFF101216) else Color.White
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,29 +99,17 @@ fun ListeningHistoryScreen(
 ) {
     BackHandler { onBack() }
 
-    val accentColor = LocalAccentColor.current
-    val isPureBlack = LocalIsPureBlack.current
-    val cardCorner = 22.dp
-
-    val bgColor = when {
-        isPureBlack -> Color(0xFF000000)
-        isDarkMode -> Color(0xFF0D0D12)
-        else -> Color(0xFFF5F4F9)
-    }
-    val cardBg = when {
-        isPureBlack -> Color(0xFF131317)
-        isDarkMode -> Color(0xFF191922)
-        else -> Color(0xFFFFFFFF)
-    }
-    val innerTonalBg = when {
-        isPureBlack -> Color(0xFF1D1D24)
-        isDarkMode -> Color(0xFF232330)
-        else -> Color(0xFFECEAF4)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF16161C)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6B)
-    val accentInk = if (!isDarkMode && accentColor.luminance() > 0.6f) Color(0xFF16161C) else accentColor
-    val destructiveRed = Color(0xFFFF453A)
+    val colorScheme = MaterialTheme.colorScheme
+    val bgColor = colorScheme.background
+    val cardBg = colorScheme.surfaceContainer
+    val innerTonalBg = colorScheme.surfaceContainerHigh
+    val menuBg = colorScheme.surfaceContainerHigh
+    val textPrimary = colorScheme.onSurface
+    val textSub = colorScheme.onSurfaceVariant
+    val accentColor = colorScheme.primary
+    val accentInk = colorScheme.primary
+    val destructiveRed = colorScheme.error
+    val onDestructive = colorScheme.onError
 
     var showClearConfirmDialog by remember { mutableStateOf(false) }
 
@@ -142,13 +127,13 @@ fun ListeningHistoryScreen(
                         modifier = Modifier
                             .size(64.dp)
                             .clip(ExpressiveSoftBurstShape)
-                            .background(destructiveRed.copy(alpha = if (isDarkMode) 0.10f else 0.08f))
+                            .background(colorScheme.errorContainer.copy(alpha = 0.5f))
                     )
                     ExpressiveIconBadge(
                         imageVector = Icons.Default.DeleteSweep,
                         contentDescription = null,
-                        containerColor = destructiveRed.copy(alpha = if (isDarkMode) 0.22f else 0.16f),
-                        contentColor = destructiveRed,
+                        containerColor = colorScheme.errorContainer,
+                        contentColor = colorScheme.onErrorContainer,
                         shape = ExpressiveCookie9Shape,
                         size = 48.dp,
                         iconSize = 24.dp
@@ -159,6 +144,7 @@ fun ListeningHistoryScreen(
                 Text(
                     text = "Clear Listening History?",
                     color = textPrimary,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.4).sp,
@@ -169,9 +155,7 @@ fun ListeningHistoryScreen(
                 Text(
                     text = "This will permanently remove ${history.size} played track${if (history.size == 1) "" else "s"} stored on this device. Your on-device recommendations will start fresh.",
                     color = textSub,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    style = tabularTextStyle(MaterialTheme.typography.bodyMedium),
                     textAlign = TextAlign.Center
                 )
             },
@@ -186,7 +170,7 @@ fun ListeningHistoryScreen(
                     interactionSource = confirmInteraction,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = destructiveRed,
-                        contentColor = Color.White
+                        contentColor = onDestructive
                     ),
                     shape = ExpressivePillShape,
                     modifier = Modifier
@@ -195,6 +179,7 @@ fun ListeningHistoryScreen(
                 ) {
                     Text(
                         "Clear All",
+                        fontFamily = RobotoFlexFamily,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
@@ -212,10 +197,10 @@ fun ListeningHistoryScreen(
                         .expressivePressScale(pressed = isCancelPressed)
                         .heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel", fontWeight = FontWeight.Bold)
+                    Text("Cancel", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
                 }
             },
-            containerColor = cardBg,
+            containerColor = menuBg,
             shape = RoundedCornerShape(28.dp)
         )
     }
@@ -228,6 +213,7 @@ fun ListeningHistoryScreen(
                         Text(
                             text = "Listening History",
                             color = textPrimary,
+                            fontFamily = RobotoFlexFamily,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 22.sp,
                             letterSpacing = (-0.5).sp,
@@ -242,9 +228,7 @@ fun ListeningHistoryScreen(
                         Text(
                             text = countText,
                             color = textSub,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = tabularTextStyle(MaterialTheme.typography.labelMedium),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -268,8 +252,8 @@ fun ListeningHistoryScreen(
                         ExpressiveIconBadge(
                             imageVector = Icons.Default.DeleteSweep,
                             contentDescription = "Clear all listening history",
-                            containerColor = destructiveRed.copy(alpha = if (isDarkMode) 0.18f else 0.12f),
-                            contentColor = destructiveRed,
+                            containerColor = colorScheme.errorContainer,
+                            contentColor = colorScheme.onErrorContainer,
                             shape = ExpressiveCookie9Shape,
                             size = 40.dp,
                             iconSize = 20.dp,
@@ -289,9 +273,6 @@ fun ListeningHistoryScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 32.dp),
-                isDarkMode = isDarkMode,
-                accentColor = accentColor,
-                accentInk = accentInk,
                 cardBg = cardBg,
                 innerTonalBg = innerTonalBg,
                 textPrimary = textPrimary,
@@ -305,14 +286,11 @@ fun ListeningHistoryScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp)
+                contentPadding = PaddingValues(top = 8.dp, bottom = LocalBottomOverlayPadding.current)
             ) {
                 item(key = "personalization_status_banner") {
                     PersonalizationStatusBanner(
                         isGuestPersonalizationEnabled = isGuestPersonalizationEnabled,
-                        isDarkMode = isDarkMode,
-                        accentColor = accentColor,
-                        accentInk = accentInk,
                         cardBg = cardBg,
                         innerTonalBg = innerTonalBg,
                         textPrimary = textPrimary,
@@ -337,20 +315,19 @@ fun ListeningHistoryScreen(
                             Text(
                                 text = group.label,
                                 color = textPrimary,
+                                fontFamily = RobotoFlexFamily,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.3).sp
                             )
                             Surface(
                                 shape = ExpressivePillShape,
-                                color = accentColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f)
+                                color = colorScheme.primaryContainer
                             ) {
                                 Text(
                                     text = "${group.entries.size}",
-                                    color = accentInk,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    color = colorScheme.onPrimaryContainer,
+                                    style = tabularTextStyle(MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold)),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
@@ -361,12 +338,10 @@ fun ListeningHistoryScreen(
                         items = group.entries,
                         key = { _, entry -> "history_${entry.id}" }
                     ) { index, entry ->
-                        val isFirst = index == 0
                         val isLast = index == group.entries.lastIndex
-                        val itemShape = groupedItemShape(
-                            isFirst = isFirst,
-                            isLast = isLast,
-                            corner = cardCorner
+                        val itemShape = expressiveSegmentedShape(
+                            index = index,
+                            count = group.entries.size
                         )
 
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -379,11 +354,10 @@ fun ListeningHistoryScreen(
                                 HistoryTrackRow(
                                     entry = entry,
                                     nowMs = nowMs,
-                                    isDarkMode = isDarkMode,
-                                    isPureBlack = isPureBlack,
                                     accentColor = accentColor,
                                     accentInk = accentInk,
                                     innerTonalBg = innerTonalBg,
+                                    menuBg = menuBg,
                                     textPrimary = textPrimary,
                                     textSub = textSub,
                                     destructiveRed = destructiveRed,
@@ -405,19 +379,17 @@ fun ListeningHistoryScreen(
 @Composable
 private fun PersonalizationStatusBanner(
     isGuestPersonalizationEnabled: Boolean,
-    isDarkMode: Boolean,
-    accentColor: Color,
-    accentInk: Color,
     cardBg: Color,
     innerTonalBg: Color,
     textPrimary: Color,
     textSub: Color,
     onOpenPrivacySettings: (() -> Unit)?
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val bannerInteraction = remember { MutableInteractionSource() }
     val isPressed by bannerInteraction.collectIsPressedAsState()
     val bannerBg = if (isGuestPersonalizationEnabled) {
-        accentColor.copy(alpha = if (isDarkMode) 0.14f else 0.10f)
+        colorScheme.primaryContainer.copy(alpha = 0.7f)
     } else {
         cardBg
     }
@@ -432,7 +404,7 @@ private fun PersonalizationStatusBanner(
                     Modifier
                 }
             )
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(bannerBg)
             .then(
                 if (onOpenPrivacySettings != null) {
@@ -447,13 +419,14 @@ private fun PersonalizationStatusBanner(
             )
     ) {
         if (isGuestPersonalizationEnabled) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 6.dp)
-                    .size(72.dp)
-                    .clip(ExpressiveSoftBurstShape)
-                    .background(accentColor.copy(alpha = if (isDarkMode) 0.08f else 0.07f))
+            LivingShapeBackdrop(
+                modifier = Modifier.matchParentSize(),
+                seedKey = "history_personalization_banner",
+                colors = listOf(
+                    colorScheme.primary.copy(alpha = 0.14f),
+                    colorScheme.tertiary.copy(alpha = 0.10f)
+                ),
+                shapeCount = 2
             )
         }
         Row(
@@ -468,11 +441,15 @@ private fun PersonalizationStatusBanner(
                 imageVector = if (isGuestPersonalizationEnabled) Icons.Default.History else Icons.Default.Shield,
                 contentDescription = null,
                 containerColor = if (isGuestPersonalizationEnabled) {
-                    accentColor.copy(alpha = if (isDarkMode) 0.24f else 0.18f)
+                    colorScheme.primaryContainer
                 } else {
                     innerTonalBg
                 },
-                contentColor = if (isGuestPersonalizationEnabled) accentInk else textSub,
+                contentColor = if (isGuestPersonalizationEnabled) {
+                    colorScheme.onPrimaryContainer
+                } else {
+                    textSub
+                },
                 shape = if (isGuestPersonalizationEnabled) ExpressiveClover4Shape else ExpressiveSquircleShape,
                 size = 40.dp,
                 iconSize = 20.dp
@@ -484,7 +461,8 @@ private fun PersonalizationStatusBanner(
                     } else {
                         "Guest personalization is off"
                     },
-                    color = textPrimary,
+                    color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textPrimary,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp
@@ -495,18 +473,20 @@ private fun PersonalizationStatusBanner(
                     } else {
                         "History stays on this device only"
                     },
-                    color = textSub,
+                    color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else textSub,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 11.5.sp
                 )
             }
             if (onOpenPrivacySettings != null) {
                 Surface(
                     shape = ExpressivePillShape,
-                    color = if (isGuestPersonalizationEnabled) accentColor else innerTonalBg
+                    color = if (isGuestPersonalizationEnabled) colorScheme.primary else innerTonalBg
                 ) {
                     Text(
                         text = "Privacy",
-                        color = if (isGuestPersonalizationEnabled) historyOnAccent(accentColor) else textPrimary,
+                        color = if (isGuestPersonalizationEnabled) colorScheme.onPrimary else textPrimary,
+                        fontFamily = RobotoFlexFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -521,28 +501,28 @@ private fun PersonalizationStatusBanner(
 private fun HistoryTrackRow(
     entry: ListeningHistoryEntity,
     nowMs: Long,
-    isDarkMode: Boolean,
-    isPureBlack: Boolean,
     accentColor: Color,
     accentInk: Color,
     innerTonalBg: Color,
+    menuBg: Color,
     textPrimary: Color,
     textSub: Color,
     destructiveRed: Color,
     onPlay: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var menuExpanded by remember { mutableStateOf(false) }
 
     val badgeBg = if (entry.isOnline) {
-        accentColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f)
+        colorScheme.primaryContainer
     } else {
         innerTonalBg
     }
     val badgeTextColor = if (entry.isOnline) {
-        accentInk
+        colorScheme.onPrimaryContainer
     } else {
-        if (isDarkMode) Color.White.copy(alpha = 0.80f) else Color(0xFF454552)
+        textSub
     }
 
     val relativeTime = remember(entry.playedAtMs, nowMs) {
@@ -592,6 +572,7 @@ private fun HistoryTrackRow(
             Text(
                 text = entry.title.ifBlank { "Untitled Track" },
                 color = textPrimary,
+                fontFamily = RobotoFlexFamily,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,
@@ -601,6 +582,7 @@ private fun HistoryTrackRow(
             Text(
                 text = entry.artist.ifBlank { "Unknown Artist" },
                 color = textSub,
+                fontFamily = RobotoFlexFamily,
                 fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -617,6 +599,7 @@ private fun HistoryTrackRow(
                     Text(
                         text = if (entry.isOnline) "Online" else "Local",
                         color = badgeTextColor,
+                        fontFamily = RobotoFlexFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -626,20 +609,19 @@ private fun HistoryTrackRow(
                 Text(
                     text = relativeTime,
                     color = textSub,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    style = tabularTextStyle(MaterialTheme.typography.labelSmall),
                     maxLines = 1
                 )
 
                 if (entry.skippedEarly) {
                     Surface(
                         shape = ExpressivePillShape,
-                        color = Color(0xFFFF9F0A).copy(alpha = if (isDarkMode) 0.16f else 0.14f)
+                        color = colorScheme.tertiaryContainer
                     ) {
                         Text(
                             text = "Skipped",
-                            color = if (isDarkMode) Color(0xFFFFB340) else Color(0xFFB86B00),
+                            color = colorScheme.onTertiaryContainer,
+                            fontFamily = RobotoFlexFamily,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -669,17 +651,14 @@ private fun HistoryTrackRow(
                 onDismissRequest = { menuExpanded = false },
                 shape = RoundedCornerShape(24.dp),
                 shadowElevation = 12.dp,
-                containerColor = when {
-                    isPureBlack -> Color(0xFF16161B)
-                    isDarkMode -> Color(0xFF23232E)
-                    else -> Color.White
-                }
+                containerColor = menuBg
             ) {
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = "Play now",
                             color = textPrimary,
+                            fontFamily = RobotoFlexFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -688,7 +667,7 @@ private fun HistoryTrackRow(
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = null,
-                            tint = accentInk,
+                            tint = accentColor,
                             modifier = Modifier.size(20.dp)
                         )
                     },
@@ -703,6 +682,7 @@ private fun HistoryTrackRow(
                         Text(
                             text = "Remove from history",
                             color = destructiveRed,
+                            fontFamily = RobotoFlexFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -729,9 +709,6 @@ private fun HistoryTrackRow(
 @Composable
 private fun EmptyListeningHistoryState(
     modifier: Modifier = Modifier,
-    isDarkMode: Boolean,
-    accentColor: Color,
-    accentInk: Color,
     cardBg: Color,
     innerTonalBg: Color,
     textPrimary: Color,
@@ -739,23 +716,27 @@ private fun EmptyListeningHistoryState(
     isGuestPersonalizationEnabled: Boolean,
     onOpenPrivacySettings: (() -> Unit)?
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier
-                    .size(118.dp)
-                    .clip(ExpressiveSoftBurstShape)
-                    .background(accentColor.copy(alpha = if (isDarkMode) 0.08f else 0.10f))
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(136.dp)) {
+            LivingShapeBackdrop(
+                modifier = Modifier.fillMaxSize(),
+                seedKey = "history_empty_state",
+                colors = listOf(
+                    colorScheme.primaryContainer.copy(alpha = 0.48f),
+                    colorScheme.tertiaryContainer.copy(alpha = 0.36f)
+                ),
+                shapeCount = 2
             )
             ExpressiveIconBadge(
                 imageVector = Icons.Default.History,
                 contentDescription = null,
-                containerColor = accentColor.copy(alpha = if (isDarkMode) 0.18f else 0.14f),
-                contentColor = accentInk,
+                containerColor = colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
                 shape = ExpressiveCookie9Shape,
                 size = 76.dp,
                 iconSize = 36.dp
@@ -767,6 +748,7 @@ private fun EmptyListeningHistoryState(
         Text(
             text = "No listening history yet",
             color = textPrimary,
+            fontFamily = RobotoFlexFamily,
             fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.5).sp,
@@ -778,6 +760,7 @@ private fun EmptyListeningHistoryState(
         Text(
             text = "Songs you play — online or local — will appear here automatically to power your on-device personalized picks.",
             color = textSub,
+            fontFamily = RobotoFlexFamily,
             fontSize = 14.sp,
             lineHeight = 20.sp,
             textAlign = TextAlign.Center
@@ -788,7 +771,7 @@ private fun EmptyListeningHistoryState(
         Surface(
             shape = ExpressivePillShape,
             color = if (isGuestPersonalizationEnabled) {
-                accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f)
+                colorScheme.primaryContainer
             } else {
                 cardBg
             }
@@ -801,7 +784,7 @@ private fun EmptyListeningHistoryState(
                 Icon(
                     imageVector = Icons.Default.Shield,
                     contentDescription = null,
-                    tint = if (isGuestPersonalizationEnabled) accentInk else textSub,
+                    tint = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textSub,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
@@ -810,7 +793,8 @@ private fun EmptyListeningHistoryState(
                     } else {
                         "Guest Personalization is OFF"
                     },
-                    color = textPrimary,
+                    color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textPrimary,
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -827,7 +811,7 @@ private fun EmptyListeningHistoryState(
                 shape = ExpressivePillShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = innerTonalBg,
-                    contentColor = accentInk
+                    contentColor = colorScheme.primary
                 ),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 modifier = Modifier
@@ -836,6 +820,7 @@ private fun EmptyListeningHistoryState(
             ) {
                 Text(
                     text = "Manage Privacy Settings",
+                    fontFamily = RobotoFlexFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(horizontal = 8.dp)
@@ -843,16 +828,6 @@ private fun EmptyListeningHistoryState(
             }
         }
     }
-}
-
-private fun groupedItemShape(isFirst: Boolean, isLast: Boolean, corner: Dp): Shape {
-    val small = 6.dp
-    return RoundedCornerShape(
-        topStart = if (isFirst) corner else small,
-        topEnd = if (isFirst) corner else small,
-        bottomStart = if (isLast) corner else small,
-        bottomEnd = if (isLast) corner else small
-    )
 }
 
 private fun groupHistoryByDay(

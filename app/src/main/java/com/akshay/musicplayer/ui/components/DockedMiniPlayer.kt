@@ -1,10 +1,12 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
 package com.akshay.musicplayer.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,6 +15,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,9 +35,11 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,54 +49,42 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.Morph
 import com.akshay.musicplayer.domain.models.ActiveAudioFormat
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.state.PlaybackState
-import com.akshay.musicplayer.ui.theme.ExpressiveMotion
-import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.MorphPolygonShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
+import kotlin.math.abs
 
 @Composable
 fun DockedMiniPlayer(
     track: TrackEntity?,
     playbackState: PlaybackState,
     audioFormat: ActiveAudioFormat? = null,
-    isDarkMode: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") isDarkMode: Boolean = true,
     onExpandClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
     onPreviousClick: () -> Unit = {},
     onNextClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sharedArtworkModifier: Modifier = Modifier
 ) {
     if (track == null) return
 
-    val accent = LocalAccentColor.current
-    val isPureBlack = LocalIsPureBlack.current
-    val bgColor = when {
-        isPureBlack -> Color(0xFF151519)
-        isDarkMode -> Color(0xFF202028)
-        else -> Color(0xFFF2F1F7)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF121218)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.68f) else Color(0xFF5A5A66)
-    val trackColor = if (isDarkMode) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)
-    val shadowColor = if (isDarkMode) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.14f)
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF101014) else Color.White
-    val pausedPlayBg = if (isDarkMode) accent.copy(alpha = 0.22f) else accent.copy(alpha = 0.16f)
-    val pausedPlayInk = if (!isDarkMode && accent.luminance() > 0.6f) Color(0xFF121218) else accent
+    val colorScheme = MaterialTheme.colorScheme
+    val motionScheme = MaterialTheme.motionScheme
 
     val rawProgress = if (playbackState.durationMs > 0L) {
         playbackState.currentPositionMs.toFloat() / playbackState.durationMs.toFloat()
@@ -114,8 +107,8 @@ fun DockedMiniPlayer(
                 dragOffsetY += dragAmount.y
             },
             onDragEnd = {
-                val absX = kotlin.math.abs(dragOffsetX)
-                val absY = kotlin.math.abs(dragOffsetY)
+                val absX = abs(dragOffsetX)
+                val absY = abs(dragOffsetY)
                 if (absX < 20f && absY < 20f) {
                     onExpandClick()
                 } else if (dragOffsetY < -45f && absY > absX) {
@@ -138,27 +131,40 @@ fun DockedMiniPlayer(
         )
     }
 
-    val miniPlayerShape = RoundedCornerShape(26.dp)
-    val boxModifier = modifier
-        .fillMaxWidth()
-        .padding(horizontal = 12.dp, vertical = 4.dp)
-        .shadow(
-            elevation = if (isDarkMode) 12.dp else 8.dp,
-            shape = miniPlayerShape,
-            ambientColor = shadowColor,
-            spotColor = shadowColor
-        )
-        .clip(miniPlayerShape)
-        .background(bgColor)
+    val playPauseMorph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Square) }
+    val morphProgress by animateFloatAsState(
+        targetValue = if (playbackState.isPlaying) 1f else 0f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "MiniPlayPauseMorph"
+    )
+    val playContainerColor by animateColorAsState(
+        targetValue = if (playbackState.isPlaying) colorScheme.primary else colorScheme.primaryContainer,
+        animationSpec = motionScheme.defaultEffectsSpec(),
+        label = "MiniPlayBg"
+    )
+    val playContentColor by animateColorAsState(
+        targetValue = if (playbackState.isPlaying) colorScheme.onPrimary else colorScheme.onPrimaryContainer,
+        animationSpec = motionScheme.defaultEffectsSpec(),
+        label = "MiniPlayInk"
+    )
 
-    Box(
-        modifier = boxModifier
+    val miniPlayerShape = RoundedCornerShape(28.dp)
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        shape = miniPlayerShape,
+        color = colorScheme.surfaceContainerHighest,
+        contentColor = colorScheme.onSurface,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
+                    .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -169,7 +175,6 @@ fun DockedMiniPlayer(
                         .then(gestureModifier),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Artwork thumbnail
                     val miniArtUri = remember(track.id, track.artworkUrl, track.albumId, track.filePath) {
                         when {
                             !track.artworkUrl.isNullOrBlank() -> track.artworkUrl
@@ -185,60 +190,67 @@ fun DockedMiniPlayer(
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         thumbnailQuality = "Medium (480p)",
-                        modifier = Modifier
-                            .size(46.dp)
+                        modifier = sharedArtworkModifier
+                            .size(48.dp)
                             .clip(ExpressiveSquircleShape)
-                            .background(if (isDarkMode) Color(0xFF2B2B36) else Color(0xFFDCDCE6))
+                            .background(colorScheme.primaryContainer)
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    // Track Title, Artist, and Mini Quality Badge
+                    // Track Title, Artist, and Tonal Quality Badge
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
                             text = track.title,
-                            color = textPrimary,
+                            color = colorScheme.onSurface,
+                            fontFamily = RobotoFlexFamily,
                             fontSize = 14.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2).sp,
                             maxLines = 1,
                             modifier = Modifier.basicMarquee()
                         )
                         Spacer(modifier = Modifier.height(1.dp))
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = track.artist,
-                                color = textSecondary,
+                                color = colorScheme.onSurfaceVariant,
+                                fontFamily = RobotoFlexFamily,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
 
-                            // Quality badge
                             if (audioFormat != null) {
-                                val badgeColor = when {
-                                    audioFormat.isHiRes -> Color(0xFFFFB300)
-                                    audioFormat.isLossless -> Color(0xFF00B8D4)
-                                    else -> accent
+                                val codecLabel = audioFormat.codec.trim().uppercase()
+                                val qualityText = when {
+                                    audioFormat.isHiRes -> if (codecLabel.isNotBlank()) "Hi-Res $codecLabel" else "Hi-Res"
+                                    audioFormat.isLossless -> codecLabel.ifBlank { "FLAC" }
+                                    audioFormat.bitrateKbps > 0 && codecLabel.isNotBlank() -> "$codecLabel ${audioFormat.bitrateKbps}k"
+                                    audioFormat.bitrateKbps > 0 -> "${audioFormat.bitrateKbps}k"
+                                    else -> codecLabel
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(ExpressivePillShape)
-                                        .background(badgeColor.copy(alpha = if (isDarkMode) 0.20f else 0.14f))
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                ) {
+                                if (qualityText.isNotBlank()) {
                                     Text(
-                                        text = if (audioFormat.isLossless) "FLAC" else "HQ",
-                                        color = if (!isDarkMode && badgeColor.luminance() > 0.55f) Color(0xFF1A1A20) else badgeColor,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                        text = " • $qualityText",
+                                        style = tabularTextStyle(MaterialTheme.typography.labelSmall).copy(
+                                            fontFamily = RobotoFlexFamily,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (audioFormat.isHiRes || audioFormat.isLossless) {
+                                                colorScheme.primary
+                                            } else {
+                                                colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                            }
+                                        ),
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -248,7 +260,7 @@ fun DockedMiniPlayer(
 
                 Spacer(modifier = Modifier.width(4.dp))
 
-                // Playback Control Buttons (Previous, morphing Play/Pause, Next)
+                // Playback Control Buttons (Previous, morphing Circle <-> Square Play/Pause, Next)
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -265,50 +277,43 @@ fun DockedMiniPlayer(
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Previous",
-                            tint = textPrimary,
+                            tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
                     }
 
                     val playInteractionSource = remember { MutableInteractionSource() }
                     val isPlayPressed by playInteractionSource.collectIsPressedAsState()
-                    val playCorner by animateDpAsState(
-                        targetValue = if (playbackState.isPlaying) 14.dp else 24.dp,
-                        animationSpec = ExpressiveMotion.spatialSpring(),
-                        label = "MiniPlayCorner"
-                    )
-                    val playContainerColor by animateColorAsState(
-                        targetValue = if (playbackState.isPlaying) accent else pausedPlayBg,
-                        animationSpec = ExpressiveMotion.effectsSpring(),
-                        label = "MiniPlayBg"
-                    )
-                    val playContentColor by animateColorAsState(
-                        targetValue = if (playbackState.isPlaying) onAccent else pausedPlayInk,
-                        animationSpec = ExpressiveMotion.effectsSpring(),
-                        label = "MiniPlayInk"
+                    val playShape = MorphPolygonShape(
+                        morph = playPauseMorph,
+                        percentage = morphProgress,
+                        fitSquare = true
                     )
 
-                    IconButton(
-                        onClick = onPlayPauseClick,
-                        interactionSource = playInteractionSource,
+                    Box(
                         modifier = Modifier
                             .size(48.dp)
                             .expressivePressScale(isPlayPressed, pressedScale = 0.90f)
-                            .clip(RoundedCornerShape(playCorner))
+                            .clip(playShape)
                             .background(playContainerColor)
+                            .clickable(
+                                interactionSource = playInteractionSource,
+                                indication = null,
+                                onClick = onPlayPauseClick
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
                         if (playbackState.isBuffering && playbackState.isPlaying) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                            ExpressiveLoadingIndicator(
                                 color = playContentColor,
-                                strokeWidth = 2.5.dp
+                                size = 24.dp
                             )
                         } else {
                             AnimatedContent(
                                 targetState = playbackState.isPlaying,
                                 transitionSpec = {
-                                    (scaleIn(initialScale = 0.65f, animationSpec = tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(140)))
-                                        .togetherWith(scaleOut(targetScale = 0.65f, animationSpec = tween(140, easing = FastOutSlowInEasing)) + fadeOut(tween(100)))
+                                    (scaleIn(initialScale = 0.65f, animationSpec = tween(180)) + fadeIn(tween(140)))
+                                        .togetherWith(scaleOut(targetScale = 0.65f, animationSpec = tween(140)) + fadeOut(tween(100)))
                                 },
                                 label = "MiniPlayPauseAnim"
                             ) { isPlaying ->
@@ -335,30 +340,26 @@ fun DockedMiniPlayer(
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Next",
-                            tint = textPrimary,
+                            tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
                     }
                 }
             }
 
-            // Compact live wavy progress strip at the bottom of the mini player (explicit height prevents 0dp collapse)
-            WavyProgressBar(
+            // Official M3E wavy linear progress indicator strip (non-interactive, no thumb)
+            ExpressiveWavyScrubber(
                 progress = progress,
                 isPlaying = playbackState.isPlaying,
-                activeColor = accent,
-                trackColor = trackColor,
                 onSeek = {},
                 showThumb = false,
                 interactive = false,
-                waveAmplitude = 2.dp,
-                wavelength = 20.dp,
-                strokeWidth = 2.5.dp,
+                color = colorScheme.primary,
+                trackColor = colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp)
-                    .padding(top = 2.dp, bottom = 7.dp)
-                    .height(12.dp)
+                    .padding(bottom = 6.dp)
             )
         }
     }

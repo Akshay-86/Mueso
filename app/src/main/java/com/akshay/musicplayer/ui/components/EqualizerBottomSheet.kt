@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,7 +56,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -68,7 +71,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -82,9 +84,9 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,23 +97,15 @@ fun EqualizerBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val accent = LocalAccentColor.current
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF101014) else Color.White
-    val isPureBlack = LocalIsPureBlack.current
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
 
-    val sheetBg = when {
-        isPureBlack -> Color(0xFF0A0A0D)
-        isDarkMode -> Color(0xFF15151F)
-        else -> Color(0xFFFBFBFF)
-    }
-    val cardBg = when {
-        isPureBlack -> Color(0xFF15151B)
-        isDarkMode -> Color(0xFF21212E)
-        else -> Color(0xFFF0F0F6)
-    }
-    val textPrimary = if (isDarkMode || isPureBlack) Color.White else Color(0xFF13131A)
-    val textSecondary = if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6A)
-    val closeBtnBg = if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val sheetBg = colorScheme.surfaceContainerLow
+    val cardBg = colorScheme.surfaceContainer
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val closeBtnBg = colorScheme.surfaceContainerHighest
 
     val isEqEnabled by effectsController.isEnabled.collectAsState()
     val presetName by effectsController.presetName.collectAsState()
@@ -132,19 +126,7 @@ fun EqualizerBottomSheet(
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(ExpressivePillShape)
-                        .background(if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.20f))
-                )
-            }
+            BottomSheetDefaults.DragHandle(color = colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
         }
     ) {
         Column(
@@ -169,8 +151,8 @@ fun EqualizerBottomSheet(
                     ExpressiveIconBadge(
                         imageVector = Icons.Default.GraphicEq,
                         contentDescription = null,
-                        containerColor = accent.copy(alpha = 0.18f),
-                        contentColor = accent,
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
                         shape = ExpressiveClover4Shape,
                         size = 44.dp,
                         iconSize = 22.dp
@@ -178,18 +160,24 @@ fun EqualizerBottomSheet(
                     Column {
                         Text(
                             text = "Equalizer & DSP",
-                            color = textPrimary,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.4).sp
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp
+                            ),
+                            color = textPrimary
                         )
                         Text(
                             text = if (isBitPerfectEnabled) "Bit-Perfect Mode (DSP Bypassed)"
                             else if (isEqEnabled) "DSP Active • $presetName"
                             else "Equalizer Disabled",
-                            color = if (isBitPerfectEnabled) Color(0xFFFFB74D) else textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = if (isBitPerfectEnabled) colorScheme.tertiary else textSecondary
                         )
                     }
                 }
@@ -249,11 +237,10 @@ fun EqualizerBottomSheet(
 
             // Borderless Bit-Perfect Notice Card
             if (isBitPerfectEnabled) {
-                val warnColor = Color(0xFFFFA726)
                 Card(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDarkMode || isPureBlack) Color(0xFF2B1E0D) else Color(0xFFFFF3E0)
+                        containerColor = colorScheme.tertiaryContainer
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -265,8 +252,8 @@ fun EqualizerBottomSheet(
                         ExpressiveIconBadge(
                             imageVector = Icons.Default.Hearing,
                             contentDescription = null,
-                            containerColor = warnColor.copy(alpha = 0.22f),
-                            contentColor = warnColor,
+                            containerColor = colorScheme.tertiary,
+                            contentColor = colorScheme.onTertiary,
                             shape = ExpressiveSoftBurstShape,
                             size = 42.dp,
                             iconSize = 20.dp
@@ -274,16 +261,22 @@ fun EqualizerBottomSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Bit-Perfect DAC Mode Active",
-                                color = if (isDarkMode || isPureBlack) Color(0xFFFFB74D) else Color(0xFFE65100),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = colorScheme.onTertiaryContainer
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "EQ and DSP effects are bypassed to send pure audio to your DAC.",
-                                color = if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.78f) else Color(0xFF5D4037),
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                ),
+                                color = colorScheme.onTertiaryContainer.copy(alpha = 0.82f)
                             )
                         }
                         Box(
@@ -297,15 +290,18 @@ fun EqualizerBottomSheet(
                             Box(
                                 modifier = Modifier
                                     .clip(ExpressivePillShape)
-                                    .background(warnColor.copy(alpha = 0.24f))
+                                    .background(colorScheme.onTertiaryContainer.copy(alpha = 0.14f))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "Disable",
-                                    color = if (isDarkMode || isPureBlack) Color(0xFFFFCA28) else Color(0xFFE65100),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = colorScheme.onTertiaryContainer
                                 )
                             }
                         }
@@ -402,13 +398,7 @@ fun EqualizerBottomSheet(
                                 .fillMaxWidth()
                                 .height(60.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    when {
-                                        isPureBlack -> Color(0xFF0D0D11)
-                                        isDarkMode -> Color(0xFF171722)
-                                        else -> Color(0xFFE5E5F0)
-                                    }
-                                )
+                                .background(colorScheme.surfaceContainerLowest)
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -475,8 +465,6 @@ fun EqualizerBottomSheet(
                                 maxDb = maxLevelDb,
                                 enabled = isEqEnabled && !isBitPerfectEnabled,
                                 accentColor = accent,
-                                isDarkMode = isDarkMode,
-                                isPureBlack = isPureBlack,
                                 onLevelChange = { newLevel ->
                                     effectsController.setBandLevel(index, newLevel)
                                 },
@@ -527,28 +515,43 @@ fun EqualizerBottomSheet(
                             Box(
                                 modifier = Modifier
                                     .clip(ExpressivePillShape)
-                                    .background(accent.copy(alpha = 0.16f))
+                                    .background(colorScheme.primaryContainer)
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = "$bassBoost%",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = accent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    style = tabularTextStyle(
+                                        MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = RobotoFlexFamily,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    ),
+                                    color = colorScheme.onPrimaryContainer
                                 )
                             }
                         }
 
+                        val bassSliderState = rememberSliderState(
+                            value = bassBoost.toFloat().coerceIn(0f, 100f),
+                            trackRange = 0f..100f
+                        )
+                        LaunchedEffect(bassBoost) {
+                            if (!bassSliderState.isDragging) {
+                                bassSliderState.value = bassBoost.toFloat().coerceIn(0f, 100f)
+                            }
+                        }
                         Slider(
-                            value = bassBoost.toFloat(),
-                            onValueChange = { effectsController.setBassBoost(it.toInt()) },
-                            valueRange = 0f..100f,
+                            state = bassSliderState,
+                            onValueChange = { newValue ->
+                                bassSliderState.value = newValue
+                                effectsController.setBassBoost(newValue.toInt())
+                            },
                             enabled = !isBitPerfectEnabled,
                             colors = SliderDefaults.colors(
                                 thumbColor = accent,
                                 activeTrackColor = accent,
-                                inactiveTrackColor = textSecondary.copy(alpha = 0.22f)
+                                inactiveTrackColor = colorScheme.surfaceContainerHighest
                             )
                         )
                     }
@@ -641,13 +644,12 @@ private fun EqualizerFaderBar(
     maxDb: Int,
     enabled: Boolean,
     accentColor: Color,
-    isDarkMode: Boolean,
-    isPureBlack: Boolean = false,
     onLevelChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val textPrimary = if (isDarkMode || isPureBlack) Color.White else Color(0xFF13131A)
-    val textSecondary = if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6A)
+    val colorScheme = MaterialTheme.colorScheme
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
     val label = if (freqHz >= 1000) {
         val k = freqHz / 1000f
         if (k == k.toInt().toFloat()) "${k.toInt()}k" else "${k}k"
@@ -669,19 +671,22 @@ private fun EqualizerFaderBar(
             modifier = Modifier
                 .clip(ExpressivePillShape)
                 .background(
-                    if (levelDb != 0 && enabled) accentColor.copy(alpha = 0.20f)
-                    else if (isPureBlack || isDarkMode) Color.White.copy(alpha = 0.08f)
-                    else Color.Black.copy(alpha = 0.06f)
+                    if (levelDb != 0 && enabled) colorScheme.primaryContainer
+                    else colorScheme.surfaceContainerHighest
                 )
                 .padding(horizontal = 7.dp, vertical = 3.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (levelDb > 0) "+${levelDb}dB" else "${levelDb}dB",
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = if (levelDb != 0 && enabled) accentColor else textSecondary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold
+                style = tabularTextStyle(
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                ),
+                color = if (levelDb != 0 && enabled) colorScheme.onPrimaryContainer else textSecondary
             )
         }
 
@@ -733,13 +738,7 @@ private fun EqualizerFaderBar(
                     .width(26.dp)
                     .height(faderHeight - 8.dp)
                     .clip(ExpressivePillShape)
-                    .background(
-                        when {
-                            isPureBlack -> Color(0xFF0C0C10)
-                            isDarkMode -> Color(0xFF161622)
-                            else -> Color(0xFFE0E0EC)
-                        }
-                    )
+                    .background(colorScheme.surfaceContainerLowest)
             )
 
             // Center 0 dB Detent line
@@ -777,19 +776,8 @@ private fun EqualizerFaderBar(
                     .height(thumbHeight)
                     .clip(ExpressiveSquircleShape)
                     .background(
-                        if (enabled) {
-                            when {
-                                isPureBlack -> Color(0xFF282832)
-                                isDarkMode -> Color(0xFF32324A)
-                                else -> Color.White
-                            }
-                        } else {
-                            when {
-                                isPureBlack -> Color(0xFF1A1A20)
-                                isDarkMode -> Color(0xFF20202C)
-                                else -> Color(0xFFDADAE4)
-                            }
-                        }
+                        if (enabled) colorScheme.surfaceContainerHighest
+                        else colorScheme.surfaceContainerHigh
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -818,10 +806,14 @@ private fun EqualizerFaderBar(
         // Tabular Frequency Label
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = textPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold
+            style = tabularTextStyle(
+                MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            ),
+            color = textPrimary
         )
     }
 }

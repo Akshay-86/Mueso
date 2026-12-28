@@ -21,14 +21,14 @@ fun getGitCommitSha(): String {
 
 android {
     namespace = "com.akshay.musicplayer"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.akshay.musicplayer"
         minSdk = 24
         targetSdk = 36
         versionCode = 11
-        versionName = "v1.5.14"
+        versionName = "v1.6.0"
 
         val gitSha = getGitCommitSha()
         val buildTime = System.currentTimeMillis()
@@ -103,6 +103,18 @@ android {
     }
 }
 
+configurations.all {
+    resolutionStrategy {
+        // Pin material3 and material3-android to 1.5.0-alpha29 so M3 Expressive composables
+        // (MaterialShapes, wavy progress, LoadingIndicator, FloatingToolbar, SplitButton,
+        // ButtonGroup, ToggleButton) remain available on the classpath.
+        force(
+            "androidx.compose.material3:material3:1.5.0-alpha29",
+            "androidx.compose.material3:material3-android:1.5.0-alpha29",
+        )
+    }
+}
+
 dependencies {
     // Kotlin & Coroutines
     implementation(libs.kotlin.stdlib)
@@ -150,6 +162,8 @@ dependencies {
 
     // Material Design
     implementation(libs.material)
+    implementation(libs.androidx.graphics.shapes)
+    implementation(libs.material.kolor)
 
     // Room Database
     val room_version = "2.6.1"

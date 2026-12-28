@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -31,6 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -53,11 +60,13 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveFlowerShape
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.data.db.OnlinePlaylistEntity
 import com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeShelf
@@ -65,20 +74,39 @@ import com.akshay.musicplayer.data.remote.innertube.InnerTubeTrack
 import com.akshay.musicplayer.data.remote.innertube.isVideoShelf
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.domain.models.SupportedLanguages
+import com.akshay.musicplayer.ui.components.ExpressiveContainedLoadingIndicator
 import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.components.ExpressiveLoadingIndicator
 import com.akshay.musicplayer.ui.components.LanguageBadge
 import com.akshay.musicplayer.ui.components.LanguageSelectorBottomSheet
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalAppSnackbar
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
 import com.akshay.musicplayer.ui.components.PlaylistCollageArt
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
 import com.akshay.musicplayer.ui.components.YouTubeLoginDialog
+import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import com.akshay.musicplayer.ui.viewmodel.managers.YouTubeAccount
 
 private val AccentColor: Color
     @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
+    get() = MaterialTheme.colorScheme.primary
 
-private val TextSecondary = Color(0xFF8E8E93)
+private val TextSecondary: Color
+    @Composable
+    get() = MaterialTheme.colorScheme.onSurfaceVariant
+
+private data class FeaturedCarouselItem(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val artworkUrl: String,
+    val badge: String,
+    val playlist: InnerTubePlaylist? = null,
+    val track: InnerTubeTrack? = null
+)
 
 data class SelectedOnlinePlaylist(
     val id: String,
@@ -100,17 +128,19 @@ fun OnlinePlaylistsScreen(
     onOpenListeningHistory: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val snackbar = LocalAppSnackbar.current
+    val showFeedback: (String) -> Unit = { msg ->
+        if (snackbar != null) snackbar.show(msg)
+        else Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    }
 
+    val colorScheme = MaterialTheme.colorScheme
     val isDarkMode by viewModel.isDarkMode.collectAsState()
     val isPureBlack = LocalIsPureBlack.current
-    val textColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
-    val tonalSurface = if (isDarkMode) {
-        if (isPureBlack) Color(0xFF16161B) else Color(0xFF23232A)
-    } else {
-        Color(0xFFEEEEF4)
-    }
-    val onAccentColor = if (AccentColor.luminance() > 0.55f) Color(0xFF141418) else Color.White
+    val textColor = colorScheme.onBackground
+    val textSub = colorScheme.onSurfaceVariant
+    val tonalSurface = colorScheme.surfaceContainerHigh
+    val onAccentColor = colorScheme.onPrimary
     val cardCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
 
     // YouTube Music Auth State
@@ -130,8 +160,24 @@ fun OnlinePlaylistsScreen(
     val exploreContinuationToken by viewModel.exploreContinuationToken.collectAsState()
     val isLoadingMoreShelves by viewModel.isLoadingMoreShelves.collectAsState()
 
-    // User's Preferred Language for Personalized Playlists
+    // User's Preferred Language(s) for Personalized Playlists
     val preferredLanguage by viewModel.preferredLanguage.collectAsState()
+    val preferredLanguages by viewModel.preferredLanguages.collectAsState()
+    val specificLanguages = remember(preferredLanguages) {
+        preferredLanguages.filter {
+            it.isNotBlank() && !it.equals("Auto", ignoreCase = true) && !it.equals("Default", ignoreCase = true)
+        }
+    }
+    val languageChipLabel = remember(specificLanguages) {
+        when {
+            specificLanguages.isEmpty() -> "Auto"
+            specificLanguages.size == 1 -> specificLanguages.first()
+            else -> "${specificLanguages.first()} + ${specificLanguages.size - 1}"
+        }
+    }
+    val languageChipScript = remember(specificLanguages) {
+        SupportedLanguages.getNativeScript(specificLanguages.firstOrNull() ?: "Auto")
+    }
     val languagePlaylists by viewModel.languagePlaylists.collectAsState()
     val languagePlaylistShelves by viewModel.languagePlaylistShelves.collectAsState()
     val isLanguageLoading by viewModel.isLanguageLoading.collectAsState()
@@ -273,6 +319,114 @@ fun OnlinePlaylistsScreen(
     }
 
     val mainListState = rememberLazyListState()
+    var isPullRefreshing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isExploreLoading, isLanguageLoading) {
+        if (isPullRefreshing && !isExploreLoading && !isLanguageLoading) {
+            isPullRefreshing = false
+        }
+    }
+
+    // Build Featured Picks as a distinct cross-shelf round-robin spotlight
+    // so it never mirrors the first playlist shelf ("Featured playlists for you") 1:1.
+    val heroCarouselItems = remember(personalizedShelves, displayShelves) {
+        val seenKeys = mutableSetOf<String>()
+        val firstPlaylistShelf = displayShelves.firstOrNull { it.playlists.isNotEmpty() }
+        val excludedFromFirstShelfIds = firstPlaylistShelf?.playlists?.map { it.id }?.toSet().orEmpty()
+        val distinctPlaylistShelves = displayShelves.filter { it !== firstPlaylistShelf && it.playlists.isNotEmpty() }
+        val distinctPersonalizedShelves = personalizedShelves.filter { shelf ->
+            shelf !== firstPlaylistShelf && shelf.playlists.any { !excludedFromFirstShelfIds.contains(it.id) }
+        }
+        val items = mutableListOf<FeaturedCarouselItem>()
+        val candidatePlaylistShelves = (distinctPlaylistShelves + distinctPersonalizedShelves).distinctBy { it.title }
+
+        // Round-robin pass: take at most 1 novel playlist per shelf per round for true variety
+        var round = 0
+        while (items.size < 8 && round < 4) {
+            var addedThisRound = false
+            for (shelf in candidatePlaylistShelves) {
+                val eligible = shelf.playlists.filter {
+                    !it.artworkUrl.isNullOrBlank() &&
+                        !excludedFromFirstShelfIds.contains(it.id) &&
+                        !seenKeys.contains("pl_${it.id}")
+                }
+                val pick = eligible.firstOrNull() ?: continue
+                if (seenKeys.add("pl_${pick.id}")) {
+                    items.add(
+                        FeaturedCarouselItem(
+                            key = "pl_${pick.id}",
+                            title = pick.title,
+                            subtitle = pick.subtitle.ifBlank { shelf.title },
+                            artworkUrl = pick.artworkUrl!!,
+                            badge = shelf.title.take(18),
+                            playlist = pick
+                        )
+                    )
+                    addedThisRound = true
+                    if (items.size >= 8) break
+                }
+            }
+            if (!addedThisRound) break
+            round++
+        }
+
+        // Fill remaining slots with distinct tracks from song shelves (never mirroring first playlist shelf)
+        if (items.size < 4) {
+            val songShelves = displayShelves.filter { it.tracks.isNotEmpty() }
+            var trackRound = 0
+            while (items.size < 6 && trackRound < 3) {
+                var addedThisRound = false
+                for (shelf in songShelves) {
+                    val eligible = shelf.tracks.filter {
+                        !it.artworkUrl.isNullOrBlank() && !seenKeys.contains("tr_${it.videoId}")
+                    }
+                    val pick = eligible.firstOrNull() ?: continue
+                    if (seenKeys.add("tr_${pick.videoId}")) {
+                        items.add(
+                            FeaturedCarouselItem(
+                                key = "tr_${pick.videoId}",
+                                title = pick.title,
+                                subtitle = pick.artist.ifBlank { shelf.title },
+                                artworkUrl = pick.artworkUrl!!,
+                                badge = shelf.title.take(18),
+                                track = pick
+                            )
+                        )
+                        addedThisRound = true
+                        if (items.size >= 6) break
+                    }
+                }
+                if (!addedThisRound) break
+                trackRound++
+            }
+        }
+        items
+    }
+
+    // Also guard against any duplicate playlist card appearing back-to-back between
+    // Featured Picks and the very first playlist shelf below it.
+    val featuredPlaylistIds = remember(heroCarouselItems) {
+        heroCarouselItems.mapNotNull { it.playlist?.id }.toSet()
+    }
+    val renderDisplayShelves = remember(displayShelves, featuredPlaylistIds) {
+        if (featuredPlaylistIds.isEmpty()) {
+            displayShelves
+        } else {
+            val firstPlaylistShelfIndex = displayShelves.indexOfFirst { it.playlists.isNotEmpty() }
+            if (firstPlaylistShelfIndex == -1) {
+                displayShelves
+            } else {
+                displayShelves.mapIndexedNotNull { idx, shelf ->
+                    if (idx == firstPlaylistShelfIndex) {
+                        val deduped = shelf.playlists.filterNot { featuredPlaylistIds.contains(it.id) }
+                        if (deduped.isEmpty()) null else shelf.copy(playlists = deduped)
+                    } else {
+                        shelf
+                    }
+                }
+            }
+        }
+    }
 
     val shouldLoadMore by remember {
         derivedStateOf {
@@ -292,17 +446,49 @@ fun OnlinePlaylistsScreen(
         }
     }
 
+    val pullToRefreshState = rememberPullToRefreshState()
+    val bottomClearance = LocalBottomOverlayPadding.current +
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        LazyColumn(
-            state = mainListState,
+        PullToRefreshBox(
+            isRefreshing = isPullRefreshing,
+            onRefresh = {
+                isPullRefreshing = true
+                if (isYouTubeLoggedIn) {
+                    viewModel.refreshYouTubeLibrary()
+                }
+                viewModel.loadExploreAndCharts(force = true)
+                showFeedback(if (isYouTubeLoggedIn) "Refreshing library & charts..." else "Refreshing feed...")
+            },
+            state = pullToRefreshState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 120.dp)
+            indicator = {
+                PullToRefreshDefaults.IndicatorBox(
+                    state = pullToRefreshState,
+                    isRefreshing = isPullRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 64.dp),
+                    containerColor = colorScheme.primaryContainer
+                ) {
+                    ExpressiveLoadingIndicator(
+                        color = colorScheme.onPrimaryContainer,
+                        size = 32.dp
+                    )
+                }
+            }
         ) {
+            LazyColumn(
+                state = mainListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomClearance)
+            ) {
             // Top Spacing & Header
             item {
                 Spacer(
@@ -404,14 +590,15 @@ fun OnlinePlaylistsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     LanguageBadge(
-                                        script = SupportedLanguages.getNativeScript(preferredLanguage),
+                                        script = languageChipScript,
                                         size = 24.dp,
                                         fontSize = 11.sp,
                                         accentColor = AccentColor
                                     )
                                     Text(
-                                        text = preferredLanguage,
+                                        text = languageChipLabel,
                                         color = textColor,
+                                        fontFamily = RobotoFlexFamily,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = (-0.2).sp
@@ -429,234 +616,172 @@ fun OnlinePlaylistsScreen(
 
                     items(moodCategories, key = { it }) { mood ->
                         val isSelected = mood.equals(selectedMoodCategory, ignoreCase = true)
-                        val chipBg by animateColorAsState(
-                            targetValue = if (isSelected) AccentColor else tonalSurface,
-                            animationSpec = ExpressiveMotion.effectsSpring(),
-                            label = "ChipBg"
-                        )
-                        val chipTextColor by animateColorAsState(
-                            targetValue = if (isSelected) onAccentColor else textColor,
-                            animationSpec = ExpressiveMotion.effectsSpring(),
-                            label = "ChipText"
-                        )
-                        val chipCorner by animateDpAsState(
-                            targetValue = if (isSelected) 24.dp else 14.dp,
-                            animationSpec = ExpressiveMotion.spatialSpring(),
-                            label = "ChipCorner"
-                        )
-                        val chipScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.03f else 1f,
-                            animationSpec = ExpressiveMotion.spatialSpring(),
-                            label = "ChipScale"
-                        )
-                        val chipShape = RoundedCornerShape(chipCorner)
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(chipShape)
-                                .clickable {
-                                    viewModel.selectMoodCategory(mood)
-                                },
-                            contentAlignment = Alignment.Center
+                        val moodIcon = when (mood.lowercase()) {
+                            "all" -> Icons.Default.Explore
+                            "chill" -> Icons.Default.Spa
+                            "workout" -> Icons.Default.FitnessCenter
+                            "energize" -> Icons.Default.Bolt
+                            "feel good" -> Icons.Default.SentimentSatisfiedAlt
+                            "romance" -> Icons.Default.Favorite
+                            "focus" -> Icons.Default.Psychology
+                            "party" -> Icons.Default.Celebration
+                            "sad" -> Icons.Default.WaterDrop
+                            "sleep" -> Icons.Default.Bedtime
+                            "commute" -> Icons.Default.DirectionsCar
+                            "gaming" -> Icons.Default.SportsEsports
+                            "pop" -> Icons.Default.Mic
+                            "hip-hop" -> Icons.Default.Album
+                            "rock" -> Icons.Default.ElectricBolt
+                            "indie & alternative" -> Icons.Default.Audiotrack
+                            "dance & electronic" -> Icons.Default.GraphicEq
+                            "r&b & soul" -> Icons.Default.Nightlife
+                            "k-pop" -> Icons.Default.AutoAwesome
+                            "classical" -> Icons.Default.Piano
+                            else -> Icons.Default.MusicNote
+                        }
+                        ToggleButton(
+                            checked = isSelected,
+                            onCheckedChange = { viewModel.selectMoodCategory(mood) },
+                            colors = ToggleButtonDefaults.colors(
+                                containerColor = colorScheme.surfaceContainerHigh,
+                                contentColor = colorScheme.onSurfaceVariant,
+                                checkedContainerColor = colorScheme.primaryContainer,
+                                checkedContentColor = colorScheme.onPrimaryContainer
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 40.dp)
-                                    .graphicsLayer {
-                                        scaleX = chipScale
-                                        scaleY = chipScale
-                                    }
-                                    .clip(chipShape)
-                                    .background(chipBg)
-                                    .padding(horizontal = 15.dp, vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    val moodIcon = when (mood.lowercase()) {
-                                        "all" -> Icons.Default.Explore
-                                        "chill" -> Icons.Default.Spa
-                                        "workout" -> Icons.Default.FitnessCenter
-                                        "energize" -> Icons.Default.Bolt
-                                        "feel good" -> Icons.Default.SentimentSatisfiedAlt
-                                        "romance" -> Icons.Default.Favorite
-                                        "focus" -> Icons.Default.Psychology
-                                        "party" -> Icons.Default.Celebration
-                                        "sad" -> Icons.Default.WaterDrop
-                                        "sleep" -> Icons.Default.Bedtime
-                                        "commute" -> Icons.Default.DirectionsCar
-                                        "gaming" -> Icons.Default.SportsEsports
-                                        "pop" -> Icons.Default.Mic
-                                        "hip-hop" -> Icons.Default.Album
-                                        "rock" -> Icons.Default.ElectricBolt
-                                        "indie & alternative" -> Icons.Default.Audiotrack
-                                        "dance & electronic" -> Icons.Default.GraphicEq
-                                        "r&b & soul" -> Icons.Default.Nightlife
-                                        "k-pop" -> Icons.Default.AutoAwesome
-                                        "classical" -> Icons.Default.Piano
-                                        else -> Icons.Default.MusicNote
-                                    }
-                                    Icon(
-                                        imageVector = moodIcon,
-                                        contentDescription = null,
-                                        tint = if (isSelected) onAccentColor else AccentColor,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = mood,
-                                        color = chipTextColor,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                        letterSpacing = (-0.2).sp
-                                    )
-                                }
-                            }
+                            Icon(
+                                imageVector = moodIcon,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = mood,
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            // 1. YouTube Music Account Hero Banner Card (28dp radius, borderless, decorative burst cutout)
+            // 1. Compact Single-Row YouTube Music Account Bar (~68dp tall, above-the-fold friendly)
             item {
-                val heroPrimaryInk = if (isYouTubeLoggedIn) Color(0xFF4F13C4) else if (AccentColor.luminance() > 0.55f) Color(0xFF141418) else AccentColor
+                val heroContainerStart = if (isYouTubeLoggedIn) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh
+                val heroContainerEnd = if (isYouTubeLoggedIn) colorScheme.tertiaryContainer else colorScheme.surfaceContainerHighest
+                val heroTextInk = if (isYouTubeLoggedIn) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                val heroSubInk = if (isYouTubeLoggedIn) colorScheme.onPrimaryContainer.copy(alpha = 0.78f) else colorScheme.onSurfaceVariant
+                val heroBtnBg = colorScheme.primary
+                val heroBtnInk = colorScheme.onPrimary
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
-                        .clip(RoundedCornerShape(28.dp))
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
+                        .heightIn(min = 68.dp)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
-                            Brush.linearGradient(
-                                if (isYouTubeLoggedIn) listOf(Color(0xFF7B2CF0), Color(0xFF4309BD))
-                                else listOf(AccentColor, MaterialTheme.colorScheme.secondary)
-                            )
+                            Brush.linearGradient(listOf(heroContainerStart, heroContainerEnd))
                         )
                 ) {
-                    // Subtle decorative ExpressiveSoftBurstShape & ExpressiveCookie9Shape cutouts behind the right side
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .offset(x = 34.dp, y = (-8).dp)
-                            .size(172.dp)
-                            .graphicsLayer {
-                                rotationZ = 14f
-                                alpha = 0.14f
-                            }
-                            .clip(ExpressiveSoftBurstShape)
-                            .background(Color.White)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = (-62).dp, y = 38.dp)
-                            .size(88.dp)
-                            .graphicsLayer {
-                                rotationZ = -18f
-                                alpha = 0.08f
-                            }
-                            .clip(ExpressiveCookie9Shape)
-                            .background(Color.White)
+                    // Living animated M3E shapes backdrop
+                    LivingShapeBackdrop(
+                        modifier = Modifier.matchParentSize(),
+                        seedKey = if (isYouTubeLoggedIn) youtubeUserName else "guest_hub",
+                        colors = listOf(
+                            colorScheme.primary.copy(alpha = 0.14f),
+                            colorScheme.tertiary.copy(alpha = 0.10f),
+                            heroTextInk.copy(alpha = 0.06f)
+                        ),
+                        shapeCount = 2
                     )
 
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                if (isYouTubeLoggedIn && !youtubeUserAvatar.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = youtubeUserAvatar,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(ExpressiveSquircleShape)
-                                            .background(Color.White.copy(alpha = 0.18f))
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(ExpressiveSquircleShape)
-                                            .background(Color.White.copy(alpha = 0.22f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.AccountCircle,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(30.dp)
-                                        )
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    if (isYouTubeLoggedIn) {
+                                        if (youtubeLikedSongs.isNotEmpty()) {
+                                            viewModel.playOnlinePlaylist(youtubeLikedSongs, 0)
+                                            onNavigateToPlayer()
+                                        } else {
+                                            viewModel.refreshYouTubeLibrary()
+                                        }
+                                    } else {
+                                        loginDialogCleanSession = true
+                                        showYouTubeLoginDialog = true
                                     }
                                 }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (isYouTubeLoggedIn) (youtubeUserName ?: "Connected to YouTube Music") else "Connect YouTube Music",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 18.sp,
-                                        lineHeight = 22.sp,
-                                        letterSpacing = (-0.4).sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (isYouTubeLoggedIn && !youtubeUserHandle.isNullOrBlank()) {
-                                        Text(
-                                            text = youtubeUserHandle!!,
-                                            color = Color.White.copy(alpha = 0.90f),
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = if (isYouTubeLoggedIn) "${youtubeLikedSongs.size} Liked Songs • ${youtubeUserPlaylists.size} Playlists" else "Sign in to sync your Liked Songs and personal playlists",
-                                        color = Color.White.copy(alpha = 0.82f),
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (isYouTubeLoggedIn && !youtubeUserAvatar.isNullOrBlank()) {
+                                SmartArtworkImage(
+                                    artworkUrl = youtubeUserAvatar!!,
+                                    contentDescription = youtubeUserName ?: "YouTube Music",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(ExpressiveSquircleShape)
+                                        .background(heroTextInk.copy(alpha = 0.12f))
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(ExpressiveSquircleShape)
+                                        .background(colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AccountCircle,
+                                        contentDescription = null,
+                                        tint = colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
 
-                            ExpressiveIconBadge(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh feed",
-                                containerColor = Color.White.copy(alpha = 0.22f),
-                                contentColor = Color.White,
-                                shape = ExpressiveClover4Shape,
-                                size = 40.dp,
-                                iconSize = 20.dp,
-                                onClick = {
-                                    if (isYouTubeLoggedIn) {
-                                        viewModel.refreshYouTubeLibrary()
-                                    }
-                                    viewModel.loadExploreAndCharts(force = true)
-                                    val message = if (isYouTubeLoggedIn) {
-                                        "Refreshing library & charts..."
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "YouTube Music",
+                                    color = heroTextInk,
+                                    fontFamily = RobotoFlexFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    lineHeight = 18.sp,
+                                    letterSpacing = (-0.2).sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (isYouTubeLoggedIn) {
+                                        youtubeUserName?.takeIf { it.isNotBlank() } ?: "Synced library & likes"
                                     } else {
-                                        "Refreshing feed..."
-                                    }
-                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                            )
+                                        "Sign in to sync library & likes"
+                                    },
+                                    color = heroSubInk,
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 12.sp,
+                                    lineHeight = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-
-                        Spacer(modifier = Modifier.height(16.dp))
 
                         if (!isYouTubeLoggedIn) {
                             Button(
@@ -665,84 +790,190 @@ fun OnlinePlaylistsScreen(
                                     showYouTubeLoginDialog = true
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.White,
-                                    contentColor = heroPrimaryInk
+                                    containerColor = heroBtnBg,
+                                    contentColor = heroBtnInk
                                 ),
                                 shape = ExpressivePillShape,
-                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
-                                    text = "Sign in to YouTube Music",
+                                    text = "Sign in",
+                                    fontFamily = RobotoFlexFamily,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp,
-                                    letterSpacing = (-0.2).sp
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1
                                 )
                             }
                         } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            FilledTonalButton(
+                                onClick = { showAccountSwitcherDialog = true },
+                                shape = ExpressivePillShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = heroTextInk.copy(alpha = 0.14f),
+                                    contentColor = heroTextInk
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Button(
-                                    onClick = {
-                                        if (youtubeLikedSongs.isNotEmpty()) {
-                                            viewModel.playOnlinePlaylist(youtubeLikedSongs, 0)
+                                Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Account",
+                                    fontFamily = RobotoFlexFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh feed",
+                            containerColor = heroTextInk.copy(alpha = 0.14f),
+                            contentColor = heroTextInk,
+                            shape = ExpressiveClover4Shape,
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            onClick = {
+                                if (isYouTubeLoggedIn) {
+                                    viewModel.refreshYouTubeLibrary()
+                                }
+                                viewModel.loadExploreAndCharts(force = true)
+                                val message = if (isYouTubeLoggedIn) {
+                                    "Refreshing library & charts..."
+                                } else {
+                                    "Refreshing feed..."
+                                }
+                                showFeedback(message)
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 1.5 Top Featured M3E HorizontalMultiBrowseCarousel
+            if (heroCarouselItems.isNotEmpty() && !(displayShelves.isEmpty() && (isLanguageLoading || isExploreLoading))) {
+                item(key = "featured_multi_browse_carousel") {
+                    val carouselState = rememberCarouselState { heroCarouselItems.size }
+                    Column(modifier = Modifier.padding(top = 18.dp)) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Featured Picks",
+                                color = textColor,
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp
+                            )
+                            Text(
+                                text = if (isYouTubeLoggedIn) {
+                                    "Cross-shelf highlights from your charts, moods & discoveries"
+                                } else {
+                                    "Top highlights across charts, albums & playlists"
+                                },
+                                color = textSub,
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                        HorizontalMultiBrowseCarousel(
+                            state = carouselState,
+                            preferredItemWidth = 224.dp,
+                            itemSpacing = 12.dp,
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(228.dp)
+                        ) { index ->
+                            val item = heroCarouselItems[index]
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .maskClip(MaterialTheme.shapes.extraLarge)
+                                    .background(colorScheme.surfaceContainerHigh)
+                                    .clickable {
+                                        if (item.playlist != null) {
+                                            selectedPlaylist = SelectedOnlinePlaylist(
+                                                id = item.playlist.id,
+                                                title = item.playlist.title,
+                                                subtitle = item.playlist.subtitle,
+                                                artworkUrl = item.playlist.artworkUrl
+                                            )
+                                        } else if (item.track != null) {
+                                            viewModel.playOnlinePlaylist(listOf(item.track.toTrackEntity().copy(isVideo = false)), 0)
                                             onNavigateToPlayer()
-                                        } else {
-                                            viewModel.refreshYouTubeLibrary()
                                         }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color.White,
-                                        contentColor = heroPrimaryInk
-                                    ),
-                                    shape = ExpressivePillShape,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    }
+                            ) {
+                                SmartArtworkImage(
+                                    artworkUrl = item.artworkUrl,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                    thumbnailQuality = "Medium (480p)"
+                                )
+                                Box(
                                     modifier = Modifier
-                                        .weight(1.3f)
-                                        .heightIn(min = 48.dp)
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    Color.Black.copy(alpha = 0.25f),
+                                                    Color.Black.copy(alpha = 0.82f)
+                                                )
+                                            )
+                                        )
+                                )
+                                Surface(
+                                    shape = ExpressivePillShape,
+                                    color = colorScheme.primaryContainer.copy(alpha = 0.92f),
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(12.dp)
                                 ) {
-                                    Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Liked (${youtubeLikedSongs.size})",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        maxLines = 1
+                                        text = item.badge,
+                                        color = colorScheme.onPrimaryContainer,
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
-
-                                Button(
-                                    onClick = { showAccountSwitcherDialog = true },
-                                    shape = ExpressivePillShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color.White.copy(alpha = 0.20f),
-                                        contentColor = Color.White
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                Column(
                                     modifier = Modifier
-                                        .weight(1.1f)
-                                        .heightIn(min = 48.dp)
+                                        .align(Alignment.BottomStart)
+                                        .fillMaxWidth()
+                                        .padding(14.dp)
                                 ) {
-                                    Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Accounts", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
-                                }
-
-                                Button(
-                                    onClick = { viewModel.logoutYouTube() },
-                                    shape = ExpressivePillShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color.White.copy(alpha = 0.16f),
-                                        contentColor = Color.White
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text("Logout", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    Text(
+                                        text = item.title,
+                                        color = Color.White,
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.2).sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (item.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = item.subtitle,
+                                            color = Color.White.copy(alpha = 0.82f),
+                                            fontFamily = RobotoFlexFamily,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -782,23 +1013,32 @@ fun OnlinePlaylistsScreen(
                             }
                         }
 
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            items(customOnlinePlaylists, key = { it.id }) { playlist ->
-                                CustomPlaylistCard(
-                                    playlist = playlist,
-                                    viewModel = viewModel,
-                                    isDarkMode = isDarkMode,
-                                    onClick = { selectedCustomPlaylist = playlist },
-                                    onSetHero = { viewModel.setHeroPlaylistId("custom_${playlist.id}") },
-                                    onEdit = { editingPlaylist = playlist },
-                                    onDelete = { viewModel.deleteOnlinePlaylist(playlist.id) },
-                                    onSyncSpotify = { triggerSpotifySync(playlist) },
-                                    onLinkSpotify = { linkingSpotifyPlaylist = playlist }
-                                )
-                            }
+                        val customCarouselState = rememberCarouselState { customOnlinePlaylists.size }
+                        HorizontalUncontainedCarousel(
+                            state = customCarouselState,
+                            itemWidth = 188.dp,
+                            itemSpacing = 12.dp,
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(252.dp)
+                                .padding(vertical = 4.dp)
+                        ) { index ->
+                            val playlist = customOnlinePlaylists[index]
+                            CustomPlaylistCard(
+                                playlist = playlist,
+                                viewModel = viewModel,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .maskClip(RoundedCornerShape(24.dp)),
+                                isDarkMode = isDarkMode,
+                                onClick = { selectedCustomPlaylist = playlist },
+                                onSetHero = { viewModel.setHeroPlaylistId("custom_${playlist.id}") },
+                                onEdit = { editingPlaylist = playlist },
+                                onDelete = { viewModel.deleteOnlinePlaylist(playlist.id) },
+                                onSyncSpotify = { triggerSpotifySync(playlist) },
+                                onLinkSpotify = { linkingSpotifyPlaylist = playlist }
+                            )
                         }
                     }
                 }
@@ -817,25 +1057,34 @@ fun OnlinePlaylistsScreen(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                         )
 
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            itemsIndexed(items = youtubeUserPlaylists, key = { index, pl -> "${pl.id}_$index" }) { _, pl: InnerTubePlaylist ->
-                                PlaylistSquareCard(
-                                    playlist = pl,
-                                    isDarkMode = isDarkMode,
-                                    onClick = {
-                                        selectedPlaylist = SelectedOnlinePlaylist(
-                                            id = pl.id,
-                                            title = pl.title,
-                                            subtitle = pl.subtitle,
-                                            artworkUrl = pl.artworkUrl,
-                                            isYouTubeUserPlaylist = true
-                                        )
-                                    }
-                                )
-                            }
+                        val ytCarouselState = rememberCarouselState { youtubeUserPlaylists.size }
+                        HorizontalUncontainedCarousel(
+                            state = ytCarouselState,
+                            itemWidth = 188.dp,
+                            itemSpacing = 12.dp,
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(252.dp)
+                                .padding(vertical = 4.dp)
+                        ) { index ->
+                            val pl: InnerTubePlaylist = youtubeUserPlaylists[index]
+                            PlaylistSquareCard(
+                                playlist = pl,
+                                isDarkMode = isDarkMode,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .maskClip(RoundedCornerShape(24.dp)),
+                                onClick = {
+                                    selectedPlaylist = SelectedOnlinePlaylist(
+                                        id = pl.id,
+                                        title = pl.title,
+                                        subtitle = pl.subtitle,
+                                        artworkUrl = pl.artworkUrl,
+                                        isYouTubeUserPlaylist = true
+                                    )
+                                }
+                            )
                         }
                     }
                 }
@@ -909,7 +1158,7 @@ fun OnlinePlaylistsScreen(
                     }
                 }
             } else {
-                displayShelves.forEach { shelf ->
+                renderDisplayShelves.forEach { shelf ->
                     if (shelf.tracks.isNotEmpty()) {
                         item(key = "song_shelf_${shelf.title}_${shelf.tracks.firstOrNull()?.videoId ?: ""}") {
                             OnlineSongShelf(
@@ -940,9 +1189,13 @@ fun OnlinePlaylistsScreen(
                         }
                     } else if (shelf.playlists.isNotEmpty()) {
                         item(key = "playlist_shelf_${shelf.title}_${shelf.playlists.firstOrNull()?.id ?: ""}") {
-                            val isAuto = preferredLanguage.equals("Auto", ignoreCase = true) || preferredLanguage.equals("Default", ignoreCase = true)
-                            val badgeScript = if (!isAuto && (shelf.title.contains("Featured", ignoreCase = true) || shelf.subtitle.contains(preferredLanguage, ignoreCase = true))) {
-                                SupportedLanguages.getNativeScript(preferredLanguage)
+                            val isAuto = specificLanguages.isEmpty()
+                            val matchedLang = specificLanguages.firstOrNull { lang ->
+                                shelf.subtitle.contains(lang, ignoreCase = true) ||
+                                    shelf.title.contains(lang, ignoreCase = true)
+                            } ?: specificLanguages.firstOrNull()
+                            val badgeScript = if (!isAuto && matchedLang != null && (shelf.title.contains("Featured", ignoreCase = true) || shelf.subtitle.contains(matchedLang, ignoreCase = true))) {
+                                SupportedLanguages.getNativeScript(matchedLang)
                             } else {
                                 null
                             }
@@ -977,14 +1230,11 @@ fun OnlinePlaylistsScreen(
                             .padding(vertical = 24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            color = AccentColor,
-                            modifier = Modifier.size(32.dp),
-                            strokeWidth = 3.dp
-                        )
+                        ExpressiveContainedLoadingIndicator(size = 48.dp)
                     }
                 }
             }
+        }
         }
 
         // YouTube Music Login Dialog
@@ -1100,13 +1350,18 @@ fun OnlinePlaylistsScreen(
             )
         }
 
-        // Dedicated Music Language Bottom Sheet
+        // Dedicated Multi-Select Music Language Bottom Sheet
         if (showLanguageSheet) {
             LanguageSelectorBottomSheet(
                 selectedLanguage = preferredLanguage,
+                selectedLanguages = preferredLanguages,
                 isDarkMode = isDarkMode,
                 onLanguageSelected = { newLang ->
                     viewModel.setPreferredLanguage(newLang)
+                    showLanguageSheet = false
+                },
+                onApplyLanguages = { langs ->
+                    viewModel.setPreferredLanguages(langs)
                     showLanguageSheet = false
                 },
                 onDismiss = { showLanguageSheet = false }
@@ -1348,14 +1603,14 @@ fun OnlinePlaylistsScreen(
                         ) {
                             Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFF1DB954), modifier = Modifier.size(16.dp))
                         }
-                        Text("Link Spotify Playlist", color = if (isDarkMode) Color.White else Color(0xFF1D1D1F), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Link Spotify Playlist", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             "Paste the public Spotify link for \"${targetPlaylist.name}\" to enable 1-tap resyncing in the future:",
-                            color = if (isDarkMode) TextSecondary else Color(0xFF6E6E73),
+                            color = colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )
                         OutlinedTextField(
@@ -1365,7 +1620,7 @@ fun OnlinePlaylistsScreen(
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Color(0xFF1DB954),
-                                unfocusedBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.2f)
+                                unfocusedBorderColor = colorScheme.outlineVariant
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1392,7 +1647,7 @@ fun OnlinePlaylistsScreen(
                         Text("Cancel")
                     }
                 },
-                containerColor = if (isDarkMode) Color(0xFF1F1F2E) else Color.White
+                containerColor = colorScheme.surfaceContainerHigh
             )
         }
     }
@@ -1456,17 +1711,26 @@ fun OnlinePlaylistShelf(
             }
         }
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            itemsIndexed(items = playlists, key = { index, pl -> "${pl.id}_$index" }) { _, pl ->
-                PlaylistSquareCard(
-                    playlist = pl,
-                    isDarkMode = isDarkMode,
-                    onClick = { onPlaylistClick(pl) }
-                )
-            }
+        val shelfCarouselState = rememberCarouselState { playlists.size }
+        HorizontalUncontainedCarousel(
+            state = shelfCarouselState,
+            itemWidth = 188.dp,
+            itemSpacing = 12.dp,
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(252.dp)
+                .padding(vertical = 4.dp)
+        ) { index ->
+            val pl = playlists[index]
+            PlaylistSquareCard(
+                playlist = pl,
+                isDarkMode = isDarkMode,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .maskClip(RoundedCornerShape(24.dp)),
+                onClick = { onPlaylistClick(pl) }
+            )
         }
     }
 }
@@ -1502,12 +1766,8 @@ fun OnlineSongShelf(
     onPlayAll: () -> Unit,
     onTrackClick: (Int) -> Unit
 ) {
-    val isPureBlack = LocalIsPureBlack.current
-    val pillBg = if (isDarkMode) {
-        if (isPureBlack) Color(0xFF1A1A20) else Color(0xFF282830)
-    } else {
-        Color(0xFFEEEEF4)
-    }
+    val colorScheme = MaterialTheme.colorScheme
+    val pillBg = colorScheme.surfaceContainerHigh
     Column(modifier = Modifier.padding(top = 24.dp)) {
         // Section Header
         Row(
@@ -1601,12 +1861,16 @@ fun OnlineSongShelf(
             }
         }
 
-        // Multi-row chunks of songs in LazyRow (4 songs per column chunk)
-        val songChunks = remember(shelf.tracks) { shelf.tracks.chunked(4) }
+        // Iconic 3-Row "Quick Picks" Horizontal Shelf with snap fling & segmented rows
+        val songChunks = remember(shelf.tracks) { shelf.tracks.chunked(3) }
+        val quickPicksListState = rememberLazyListState()
+        val snapFlingBehavior = rememberSnapFlingBehavior(lazyListState = quickPicksListState)
 
         LazyRow(
+            state = quickPicksListState,
+            flingBehavior = snapFlingBehavior,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(
                 items = songChunks,
@@ -1614,15 +1878,17 @@ fun OnlineSongShelf(
             ) { chunkIndex, chunk ->
                 Column(
                     modifier = Modifier
-                        .fillParentMaxWidth(0.85f)
-                        .widthIn(max = 350.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .fillParentMaxWidth(0.86f)
+                        .widthIn(min = 280.dp, max = 330.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
                     chunk.forEachIndexed { itemIndex, track ->
-                        val globalIndex = chunkIndex * 4 + itemIndex
+                        val globalIndex = chunkIndex * 3 + itemIndex
                         CompactSongRowItem(
                             track = track,
                             isDarkMode = isDarkMode,
+                            rowIndex = itemIndex,
+                            rowsInColumn = chunk.size,
                             onClick = { onTrackClick(globalIndex) }
                         )
                     }
@@ -1636,9 +1902,12 @@ fun OnlineSongShelf(
 fun CompactSongRowItem(
     track: InnerTubeTrack,
     isDarkMode: Boolean,
+    rowIndex: Int = 0,
+    rowsInColumn: Int = 1,
     onClick: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
     val imageRequest = remember(track.artworkUrl) {
         track.artworkUrl?.takeIf { it.isNotBlank() }?.let { url ->
             ImageRequest.Builder(context)
@@ -1647,23 +1916,31 @@ fun CompactSongRowItem(
                 .build()
         }
     }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSec = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
+    val textPrimary = colorScheme.onSurface
+    val textSec = colorScheme.onSurfaceVariant
+    val rowShape = expressiveSegmentedShape(
+        index = rowIndex,
+        count = rowsInColumn,
+        outerRadius = 22.dp,
+        innerRadius = 6.dp
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .heightIn(min = 60.dp)
+            .clip(rowShape)
+            .background(colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(vertical = 5.dp, horizontal = 4.dp),
+            .padding(start = 8.dp, end = 2.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 50x50dp softly rounded cover art thumbnail
+        // 46x46dp Expressive Squircle cover art thumbnail
         Box(
             modifier = Modifier
-                .size(50.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                .size(46.dp)
+                .clip(ExpressiveSquircleShape)
+                .background(colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
             if (imageRequest != null) {
@@ -1684,15 +1961,15 @@ fun CompactSongRowItem(
                 Icon(
                     Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = AccentColor,
-                    modifier = Modifier.size(24.dp)
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // Song title and artist/album
+        // Song title and artist / duration subtitle
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.Center
@@ -1700,6 +1977,7 @@ fun CompactSongRowItem(
             Text(
                 text = track.title,
                 color = textPrimary,
+                fontFamily = RobotoFlexFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,
@@ -1707,11 +1985,12 @@ fun CompactSongRowItem(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(2.dp))
-            val subtitle = remember(track.artist, track.album) {
+            val subtitle = remember(track.artist, track.durationSec) {
                 val artist = track.artist.ifBlank { "YouTube Music" }
-                val album = track.album?.ifBlank { null }
-                if (album != null && !album.equals("YouTube Music", ignoreCase = true) && !album.equals("Music Video", ignoreCase = true)) {
-                    "$artist • $album"
+                if (track.durationSec > 0) {
+                    val mins = track.durationSec / 60
+                    val secs = track.durationSec % 60
+                    "$artist • $mins:${secs.toString().padStart(2, '0')}"
                 } else {
                     artist
                 }
@@ -1719,13 +1998,13 @@ fun CompactSongRowItem(
             Text(
                 text = subtitle,
                 color = textSec,
-                fontSize = 12.sp,
+                style = tabularTextStyle(MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(4.dp))
 
         IconButton(
             onClick = onClick,
@@ -1734,7 +2013,7 @@ fun CompactSongRowItem(
             Icon(
                 imageVector = Icons.Default.PlayArrow,
                 contentDescription = "Play",
-                tint = textSec.copy(alpha = 0.85f),
+                tint = colorScheme.primary,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -1754,22 +2033,15 @@ fun OnlineSongCard(
 fun PlaylistSquareCard(
     playlist: InnerTubePlaylist,
     isDarkMode: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val imageRequest = remember(playlist.artworkUrl) {
-        playlist.artworkUrl?.takeIf { it.isNotBlank() }?.let { url ->
-            ImageRequest.Builder(context)
-                .data(url)
-                .crossfade(true)
-                .build()
-        }
-    }
     DynamicPlaylistCard(
         title = playlist.title,
         subtitle = playlist.subtitle,
         artworkUrl = playlist.artworkUrl,
         isDarkMode = isDarkMode,
+        modifier = modifier,
         onClick = onClick
     )
 }
@@ -1781,12 +2053,13 @@ fun DynamicPlaylistCard(
     artworkUrl: String?,
     isDarkMode: Boolean,
     gradientColors: List<Long>? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val isPureBlack = LocalIsPureBlack.current
-    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF141418) else Color(0xFF202026)) else Color(0xFFF3F3F8)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSec = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
+    val colorScheme = MaterialTheme.colorScheme
+    val cardBg = colorScheme.surfaceContainer
+    val textPrimary = colorScheme.onSurface
+    val textSec = colorScheme.onSurfaceVariant
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val imageRequest = remember(artworkUrl) {
@@ -1798,19 +2071,24 @@ fun DynamicPlaylistCard(
         }
     }
 
+    val sizedModifier = if (modifier == Modifier) {
+        Modifier.width(180.dp).height(248.dp)
+    } else {
+        modifier
+    }
+
     Column(
-        modifier = Modifier
-            .width(180.dp)
-            .height(248.dp)
-            .clip(RoundedCornerShape(22.dp))
+        modifier = sizedModifier
+            .clip(RoundedCornerShape(24.dp))
             .background(cardBg)
             .clickable(onClick = onClick)
             .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(160.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp))
                 .then(
                     if (!artworkUrl.isNullOrBlank()) {
                         Modifier.background(Color.Black.copy(alpha = 0.2f))
@@ -1895,33 +2173,38 @@ fun CustomPlaylistCard(
 ) {
     val tracksFlow = remember(playlist.id) { viewModel.getOnlinePlaylistTracks(playlist.id) }
     val tracks by tracksFlow.collectAsState(initial = emptyList())
-    val isPureBlack = LocalIsPureBlack.current
-    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF141418) else Color(0xFF202026)) else Color(0xFFF3F3F8)
-    val onAccentColor = if (AccentColor.luminance() > 0.55f) Color(0xFF141418) else Color.White
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSec = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
+    val colorScheme = MaterialTheme.colorScheme
+    val cardBg = colorScheme.surfaceContainer
+    val onAccentColor = colorScheme.onPrimary
+    val textPrimary = colorScheme.onSurface
+    val textSec = colorScheme.onSurfaceVariant
 
     var showMenu by remember { mutableStateOf(false) }
 
+    val sizedModifier = if (modifier == Modifier) {
+        Modifier.width(180.dp).height(248.dp)
+    } else {
+        modifier
+    }
+
     Column(
-        modifier = modifier
-            .width(180.dp)
-            .height(248.dp)
-            .clip(RoundedCornerShape(22.dp))
+        modifier = sizedModifier
+            .clip(RoundedCornerShape(24.dp))
             .background(cardBg)
             .clickable(onClick = onClick)
             .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(160.dp)
-                .clip(RoundedCornerShape(16.dp)),
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp)),
             contentAlignment = Alignment.Center
         ) {
             PlaylistCollageArt(
                 tracks = tracks,
                 modifier = Modifier.fillMaxSize(),
-                cornerRadius = 16.dp
+                cornerRadius = 18.dp
             )
 
             // 3-Dots Menu Button overlay in top-end corner
@@ -1931,9 +2214,9 @@ fun CustomPlaylistCard(
                     .padding(6.dp)
             ) {
                 val menuCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
-                val menuBg = if (isPureBlack) Color(0xFF141418) else if (isDarkMode) Color(0xFF222228) else Color(0xFFFFFFFF)
-                val itemTextColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-                val itemIconTint = if (isDarkMode) Color.White.copy(alpha = 0.70f) else Color(0xFF6E6E73)
+                val menuBg = colorScheme.surfaceContainerHigh
+                val itemTextColor = colorScheme.onSurface
+                val itemIconTint = colorScheme.onSurfaceVariant
 
                 Box(
                     modifier = Modifier
@@ -2161,9 +2444,10 @@ fun AccountSwitcherDialog(
     onAddNewAccount: () -> Unit,
     onLogoutCurrent: () -> Unit
 ) {
-    val bg = if (isDarkMode) Color(0xFF1E1E24) else Color.White
-    val textColor = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) TextSecondary else Color(0xFF6E6E73)
+    val colorScheme = MaterialTheme.colorScheme
+    val bg = colorScheme.surfaceContainerHigh
+    val textColor = colorScheme.onSurface
+    val textSub = colorScheme.onSurfaceVariant
     val cardCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
 
     AlertDialog(
@@ -2322,28 +2606,12 @@ fun AccountSwitcherDialog(
 
 @Composable
 fun rememberShimmerBrush(isDarkMode: Boolean): Brush {
-    val isPureBlack = LocalIsPureBlack.current
-    val shimmerColors = if (isDarkMode) {
-        if (isPureBlack) {
-            listOf(
-                Color(0xFF101010),
-                Color(0xFF262626),
-                Color(0xFF101010)
-            )
-        } else {
-            listOf(
-                Color(0xFF242426),
-                Color(0xFF3C3C40),
-                Color(0xFF242426)
-            )
-        }
-    } else {
-        listOf(
-            Color(0xFFE5E5EA),
-            Color(0xFFF2F2F7),
-            Color(0xFFE5E5EA)
-        )
-    }
+    val colorScheme = MaterialTheme.colorScheme
+    val shimmerColors = listOf(
+        colorScheme.surfaceContainer,
+        colorScheme.surfaceContainerHighest,
+        colorScheme.surfaceContainer
+    )
 
     val transition = rememberInfiniteTransition(label = "ShimmerTransition")
     val translateAnim by transition.animateFloat(
@@ -2420,8 +2688,7 @@ fun ShimmerCardSkeletonItem(
     isDarkMode: Boolean,
     shimmerBrush: Brush
 ) {
-    val isPureBlack = LocalIsPureBlack.current
-    val cardBg = if (isDarkMode) (if (isPureBlack) Color(0xFF141418) else Color(0xFF202026)) else Color(0xFFF3F3F8)
+    val cardBg = MaterialTheme.colorScheme.surfaceContainer
 
     Column(
         modifier = Modifier

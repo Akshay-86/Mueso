@@ -20,18 +20,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.ActiveAudioFormat
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
 /**
  * Audiophile quality capsule pill displayed in player screens and miniplayers.
- * Displays real-time audio format quality (FLAC, Hi-Res, MP3, etc.).
+ * Displays real-time audio format quality (FLAC, Hi-Res, MP3, etc.) using HCT tonal roles.
  */
 @Composable
 fun AudioQualityCapsule(
@@ -39,19 +40,20 @@ fun AudioQualityCapsule(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val isHiRes = audioFormat.isHiRes
     val isLossless = audioFormat.isLossless
 
     val targetBadgeColor = when {
-        isHiRes -> Color(0xFFFFC107)
-        isLossless -> Color(0xFF26E8FF)
-        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
+        isHiRes -> colorScheme.onTertiaryContainer
+        isLossless -> colorScheme.onPrimaryContainer
+        else -> colorScheme.onSurfaceVariant
     }
 
     val targetContainerBg = when {
-        isHiRes -> Color(0xFF332600).copy(alpha = 0.90f)
-        isLossless -> Color(0xFF002B36).copy(alpha = 0.90f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f)
+        isHiRes -> colorScheme.tertiaryContainer.copy(alpha = 0.92f)
+        isLossless -> colorScheme.primaryContainer.copy(alpha = 0.90f)
+        else -> colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
     }
 
     val badgeColor by animateColorAsState(
@@ -83,7 +85,7 @@ fun AudioQualityCapsule(
             ),
         shape = ExpressivePillShape,
         color = containerBg,
-        tonalElevation = if (isHiRes || isLossless) 3.dp else 0.dp
+        tonalElevation = if (isHiRes || isLossless) 2.dp else 0.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
@@ -99,13 +101,15 @@ fun AudioQualityCapsule(
 
             Text(
                 text = audioFormat.pillLabel,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFeatureSettings = "tnum"
+                style = tabularTextStyle(
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.35.sp
+                    )
                 ),
-                color = badgeColor,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.35.sp
+                color = badgeColor
             )
         }
     }

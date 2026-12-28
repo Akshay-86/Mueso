@@ -5,6 +5,51 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.materialkolor.PaletteStyle
+
+enum class ExpressivePaletteStyle(
+    val id: String,
+    val label: String,
+    val description: String
+) {
+    TONAL_SPOT("tonal_spot", "Tonal Spot", "Balanced pastel accents from the seed"),
+    EXPRESSIVE("expressive", "Expressive", "Bold hue shifts for vibrant character"),
+    VIBRANT("vibrant", "Vibrant", "High-chroma, energetic accent palette"),
+    FRUIT_SALAD("fruit_salad", "Fruit Salad", "Playful dual-hue split across roles"),
+    RAINBOW("rainbow", "Rainbow", "Chromatic accents over neutral surfaces"),
+    FIDELITY("fidelity", "Fidelity", "Faithful to the exact source color"),
+    CONTENT("content", "Content", "Rich, artwork-matched tonal harmony"),
+    NEUTRAL("neutral", "Neutral", "Calm, near-grayscale minimal tones"),
+    MONOCHROME("monochrome", "Monochrome", "Pure grayscale high-contrast elegance");
+
+    fun toKolorStyle(): PaletteStyle = when (this) {
+        TONAL_SPOT -> PaletteStyle.TonalSpot
+        EXPRESSIVE -> PaletteStyle.Expressive
+        VIBRANT -> PaletteStyle.Vibrant
+        FRUIT_SALAD -> PaletteStyle.FruitSalad
+        RAINBOW -> PaletteStyle.Rainbow
+        FIDELITY -> PaletteStyle.Fidelity
+        CONTENT -> PaletteStyle.Content
+        NEUTRAL -> PaletteStyle.Neutral
+        MONOCHROME -> PaletteStyle.Monochrome
+    }
+
+    companion object {
+        fun fromId(id: String): ExpressivePaletteStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: EXPRESSIVE
+    }
+}
+
+enum class ColorSourceMode(val id: String, val label: String) {
+    ALBUM_ART("album_art", "Playing Album Art"),
+    DYNAMIC_WALLPAPER("dynamic", "Wallpaper Dynamic"),
+    PRESET("preset", "Preset Seed Color");
+
+    companion object {
+        fun fromId(id: String): ColorSourceMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: ALBUM_ART
+    }
+}
 
 enum class ThemeMode(val id: String, val label: String) {
     SYSTEM("system", "Follow System"),
@@ -23,7 +68,25 @@ enum class FontScaleOption(val id: String, val label: String, val scale: Float) 
     LARGE("large", "Large (125%)", 1.25f);
 
     companion object {
-        fun fromId(id: String): FontScaleOption = entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: STANDARD
+        fun fromId(id: String): FontScaleOption = when (id.trim().lowercase()) {
+            "small", "compact" -> COMPACT
+            "normal", "standard" -> STANDARD
+            "large", "comfortable" -> COMFORTABLE
+            "extra_large", "xl" -> LARGE
+            else -> STANDARD
+        }
+    }
+}
+
+enum class AppFontOption(val id: String, val label: String) {
+    ROBOTO_FLEX("roboto_flex", "Roboto Flex (Expressive)"),
+    SYSTEM("system", "System Default"),
+    SERIF("serif", "Editorial Serif"),
+    MONO("mono", "Tech Mono");
+
+    companion object {
+        fun fromId(id: String): AppFontOption =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: ROBOTO_FLEX
     }
 }
 
@@ -106,3 +169,8 @@ val LocalAccentGradient = staticCompositionLocalOf {
 val LocalIsPureBlack = staticCompositionLocalOf { false }
 val LocalCornerRadius = staticCompositionLocalOf { CornerRadiusOption.ROUNDED }
 val LocalLyricsFontSize = staticCompositionLocalOf { LyricsFontSizeOption.STANDARD }
+val LocalExpressivePaletteStyle = staticCompositionLocalOf { ExpressivePaletteStyle.EXPRESSIVE }
+val LocalColorSourceMode = staticCompositionLocalOf { ColorSourceMode.ALBUM_ART }
+val LocalDynamicSeedColor = staticCompositionLocalOf<Color?> { null }
+val LocalReduceMotion = staticCompositionLocalOf { false }
+val LocalAppFontOption = staticCompositionLocalOf { AppFontOption.ROBOTO_FLEX }

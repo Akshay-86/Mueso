@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,10 +48,10 @@ import androidx.compose.ui.unit.dp
 import com.akshay.musicplayer.domain.models.SocialMetrics
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
-import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
 @Composable
 fun SocialOverlay(
@@ -63,24 +62,32 @@ fun SocialOverlay(
 ) {
     val isLiked = remember { mutableStateOf(false) }
     val liked = isLiked.value
-    val tonalContainer = MaterialTheme.colorScheme.surfaceContainerHigh
-    val tonalContent = MaterialTheme.colorScheme.onSurface
-    val likedContainerColor = MaterialTheme.colorScheme.error
-    val likedContentColor = if (likedContainerColor.luminance() > 0.45f) Color(0xFF101014) else Color.White
+    val colorScheme = MaterialTheme.colorScheme
+    val motionScheme = MaterialTheme.motionScheme
+
+    val tonalContainer = colorScheme.surfaceContainerHigh
+    val tonalContent = colorScheme.onSurface
+    val labelContent = colorScheme.onSurfaceVariant
+    val primaryContainer = colorScheme.primaryContainer
+    val onPrimaryContainer = colorScheme.onPrimaryContainer
+    val tertiaryContainer = colorScheme.tertiaryContainer
+    val onTertiaryContainer = colorScheme.onTertiaryContainer
+    val likedContainerColor = colorScheme.errorContainer
+    val likedContentColor = colorScheme.onErrorContainer
 
     val heartScale by animateFloatAsState(
         targetValue = if (liked) 1.18f else 1f,
-        animationSpec = ExpressiveMotion.pressSpring(),
+        animationSpec = motionScheme.fastSpatialSpec(),
         label = "HeartScale"
     )
     val likeBadgeColor by animateColorAsState(
-        targetValue = if (liked) likedContainerColor else tonalContainer,
-        animationSpec = ExpressiveMotion.effectsSpring(),
+        targetValue = if (liked) likedContainerColor else primaryContainer,
+        animationSpec = motionScheme.defaultEffectsSpec(),
         label = "LikeBadgeColor"
     )
     val likeIconColor by animateColorAsState(
-        targetValue = if (liked) likedContentColor else tonalContent,
-        animationSpec = ExpressiveMotion.effectsSpring(),
+        targetValue = if (liked) likedContentColor else onPrimaryContainer,
+        animationSpec = motionScheme.defaultEffectsSpec(),
         label = "LikeIconColor"
     )
 
@@ -90,16 +97,16 @@ fun SocialOverlay(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Like — Expressive Cookie9 badge with animated morph & spring bounce
+            // Like — Official MaterialShapes Cookie9 badge with animated morph & spring bounce
             val likeInteraction = remember { MutableInteractionSource() }
             val likePressed by likeInteraction.collectIsPressedAsState()
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -128,13 +135,13 @@ fun SocialOverlay(
                             transitionSpec = {
                                 (scaleIn(
                                     initialScale = 0.65f,
-                                    animationSpec = ExpressiveMotion.spatialSpring()
-                                ) + fadeIn(ExpressiveMotion.effectsSpring()))
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) + fadeIn(motionScheme.defaultEffectsSpec()))
                                     .togetherWith(
                                         scaleOut(
                                             targetScale = 0.65f,
-                                            animationSpec = ExpressiveMotion.effectsSpring()
-                                        ) + fadeOut(ExpressiveMotion.effectsSpring())
+                                            animationSpec = motionScheme.defaultEffectsSpec()
+                                        ) + fadeOut(motionScheme.defaultEffectsSpec())
                                     )
                             },
                             label = "LikeHeartAnim"
@@ -155,11 +162,10 @@ fun SocialOverlay(
                 }
                 Text(
                     text = metrics?.likeCount ?: "-",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
+                    style = tabularTextStyle(
+                        MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                     ),
-                    color = tonalContent.copy(alpha = 0.72f)
+                    color = labelContent
                 )
             }
 
@@ -170,6 +176,7 @@ fun SocialOverlay(
                 shape = ExpressiveSquircleShape,
                 containerColor = tonalContainer,
                 contentColor = tonalContent,
+                labelColor = labelContent,
                 onClick = { /* TODO */ }
             )
 
@@ -178,14 +185,15 @@ fun SocialOverlay(
                 contentDescription = "Share",
                 label = metrics?.shareCount ?: "-",
                 shape = ExpressiveClover4Shape,
-                containerColor = tonalContainer,
-                contentColor = tonalContent,
+                containerColor = tertiaryContainer,
+                contentColor = onTertiaryContainer,
+                labelColor = labelContent,
                 onClick = onShareClick
             )
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ExpressiveIconBadge(
@@ -202,8 +210,8 @@ fun SocialOverlay(
             ExpressiveIconBadge(
                 imageVector = Icons.Default.Repeat,
                 contentDescription = "Repeat",
-                containerColor = tonalContainer,
-                contentColor = tonalContent,
+                containerColor = primaryContainer,
+                contentColor = onPrimaryContainer,
                 shape = ExpressiveSoftBurstShape,
                 size = 44.dp,
                 iconSize = 20.dp,
@@ -221,11 +229,12 @@ private fun SocialIconWithLabel(
     shape: Shape,
     containerColor: Color,
     contentColor: Color,
+    labelColor: Color,
     onClick: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         ExpressiveIconBadge(
             imageVector = icon,
@@ -239,11 +248,10 @@ private fun SocialIconWithLabel(
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
+            style = tabularTextStyle(
+                MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
             ),
-            color = contentColor.copy(alpha = 0.72f)
+            color = labelColor
         )
     }
 }

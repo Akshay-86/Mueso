@@ -39,8 +39,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.TrackEntity
+import com.akshay.musicplayer.ui.components.ExpressiveContainedLoadingIndicator
 import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
-import com.akshay.musicplayer.ui.components.WavyProgressBar
+import com.akshay.musicplayer.ui.components.ExpressiveLoadingIndicator
+import com.akshay.musicplayer.ui.components.ExpressiveWavyScrubber
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
+import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie12Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
@@ -48,7 +53,9 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import com.akshay.musicplayer.ui.viewmodel.managers.SpotifyImportState
 import com.akshay.musicplayer.ui.viewmodel.managers.TrackMatchResult
@@ -56,7 +63,7 @@ import com.akshay.musicplayer.ui.viewmodel.managers.TrackMatchResult
 private val SpotifyGreen = Color(0xFF1DB954)
 private val AccentOrange: Color
     @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
+    get() = MaterialTheme.colorScheme.primary
 
 private fun inkOn(background: Color): Color =
     if (background.luminance() > 0.34f) Color(0xFF0B140E) else Color.White
@@ -85,13 +92,13 @@ fun SpotifyImportScreen(
     var spotifyUrl by remember { mutableStateOf("") }
     var showDestinationDialog by remember { mutableStateOf(false) }
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val bgColor = if (isPureBlack) Color(0xFF000000) else if (isDarkMode) Color(0xFF0D0D12) else Color(0xFFF5F4F9)
-    val cardBg = if (isPureBlack) Color(0xFF131317) else if (isDarkMode) Color(0xFF191922) else Color(0xFFFFFFFF)
-    val innerTonalBg = if (isPureBlack) Color(0xFF1D1D24) else if (isDarkMode) Color(0xFF232330) else Color(0xFFECEAF4)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF16161C)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.62f) else Color(0xFF5D5D6B)
-    val dividerColor = if (isPureBlack) Color.White.copy(alpha = 0.06f) else if (isDarkMode) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
+    val colorScheme = MaterialTheme.colorScheme
+    val bgColor = colorScheme.background
+    val cardBg = colorScheme.surfaceContainer
+    val innerTonalBg = colorScheme.surfaceContainerHigh
+    val textPrimary = colorScheme.onSurface
+    val textSub = colorScheme.onSurfaceVariant
+    val dividerColor = colorScheme.outlineVariant.copy(alpha = 0.4f)
     val spotifyTextInk = if (isDarkMode) SpotifyGreen else Color(0xFF0F7A35)
 
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -270,16 +277,19 @@ fun SpotifyImportScreen(
         },
         containerColor = bgColor
     ) { innerPadding ->
+        val bottomClearance = LocalBottomOverlayPadding.current +
+            if (importState == SpotifyImportState.Ready) 88.dp else 16.dp
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 140.dp)
+            verticalArrangement = Arrangement.spacedBy(2.5.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = bottomClearance)
         ) {
             // ─── Header / URL Hero Card ───
             item {
+                Spacer(modifier = Modifier.height(0.dp))
                 if (isSyncMode) {
                     Box(
                         modifier = Modifier
@@ -287,13 +297,14 @@ fun SpotifyImportScreen(
                             .clip(RoundedCornerShape(28.dp))
                             .background(cardBg)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 24.dp, y = (-24).dp)
-                                .size(116.dp)
-                                .clip(ExpressiveSoftBurstShape)
-                                .background(SpotifyGreen.copy(alpha = if (isDarkMode) 0.10f else 0.12f))
+                        LivingShapeBackdrop(
+                            modifier = Modifier.matchParentSize(),
+                            seedKey = "spotify_sync_${syncTargetPlaylistName ?: ""}",
+                            colors = listOf(
+                                SpotifyGreen.copy(alpha = if (isDarkMode) 0.12f else 0.14f),
+                                colorScheme.tertiaryContainer.copy(alpha = 0.14f)
+                            ),
+                            shapeCount = 2
                         )
                         Column(
                             modifier = Modifier.padding(20.dp),
@@ -343,13 +354,14 @@ fun SpotifyImportScreen(
                             .clip(RoundedCornerShape(28.dp))
                             .background(cardBg)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 26.dp, y = (-26).dp)
-                                .size(120.dp)
-                                .clip(ExpressiveSoftBurstShape)
-                                .background(SpotifyGreen.copy(alpha = if (isDarkMode) 0.09f else 0.11f))
+                        LivingShapeBackdrop(
+                            modifier = Modifier.matchParentSize(),
+                            seedKey = "spotify_import_hero",
+                            colors = listOf(
+                                SpotifyGreen.copy(alpha = if (isDarkMode) 0.11f else 0.13f),
+                                colorScheme.tertiaryContainer.copy(alpha = 0.14f)
+                            ),
+                            shapeCount = 2
                         )
                         Column(
                             modifier = Modifier.padding(20.dp),
@@ -564,10 +576,11 @@ fun SpotifyImportScreen(
             // ─── Error Message ───
             if (importState == SpotifyImportState.Error && errorMessage != null) {
                 item {
+                    Spacer(modifier = Modifier.height(14.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        color = Color(0xFFFF453A).copy(alpha = if (isDarkMode) 0.14f else 0.10f)
+                        color = colorScheme.errorContainer
                     ) {
                         Row(
                             modifier = Modifier.padding(18.dp),
@@ -577,8 +590,8 @@ fun SpotifyImportScreen(
                             ExpressiveIconBadge(
                                 imageVector = Icons.Default.Error,
                                 contentDescription = null,
-                                containerColor = Color(0xFFFF453A).copy(alpha = 0.20f),
-                                contentColor = Color(0xFFFF453A),
+                                containerColor = colorScheme.error.copy(alpha = 0.18f),
+                                contentColor = colorScheme.error,
                                 shape = ExpressiveCookie9Shape,
                                 size = 40.dp,
                                 iconSize = 20.dp
@@ -586,14 +599,16 @@ fun SpotifyImportScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     "Import Failed",
-                                    color = Color(0xFFFF453A),
+                                    color = colorScheme.onErrorContainer,
+                                    fontFamily = RobotoFlexFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
                                     letterSpacing = (-0.2).sp
                                 )
                                 Text(
                                     errorMessage!!,
-                                    color = textPrimary,
+                                    color = colorScheme.onErrorContainer.copy(alpha = 0.88f),
+                                    fontFamily = RobotoFlexFamily,
                                     fontSize = 13.sp,
                                     lineHeight = 19.sp
                                 )
@@ -606,6 +621,7 @@ fun SpotifyImportScreen(
             // ─── Playlist Header (after fetch) ───
             if (playlistData != null && importState != SpotifyImportState.Idle && importState != SpotifyImportState.FetchingSpotify) {
                 item {
+                    Spacer(modifier = Modifier.height(14.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -624,13 +640,14 @@ fun SpotifyImportScreen(
                                     )
                                 )
                         )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .offset(x = 24.dp, y = 24.dp)
-                                .size(110.dp)
-                                .clip(ExpressiveCookie12Shape)
-                                .background(SpotifyGreen.copy(alpha = if (isDarkMode) 0.08f else 0.08f))
+                        LivingShapeBackdrop(
+                            modifier = Modifier.matchParentSize(),
+                            seedKey = playlistData?.name ?: "spotify_playlist_header",
+                            colors = listOf(
+                                SpotifyGreen.copy(alpha = 0.12f),
+                                colorScheme.primaryContainer.copy(alpha = 0.14f)
+                            ),
+                            shapeCount = 2
                         )
                         Column(
                             modifier = Modifier.padding(20.dp),
@@ -674,7 +691,7 @@ fun SpotifyImportScreen(
                                 }
                             }
 
-                            // Matching progress (Expressive WavyProgressBar!)
+                            // Matching progress (Official M3E LinearWavyProgressIndicator via ExpressiveWavyScrubber)
                             if (importState == SpotifyImportState.MatchingTracks) {
                                 val total = playlistData!!.tracks.size
                                 val progress = (matchProgress.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -687,6 +704,7 @@ fun SpotifyImportScreen(
                                         Text(
                                             "Finding YouTube alternatives...",
                                             color = textSub,
+                                            fontFamily = RobotoFlexFamily,
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -697,22 +715,17 @@ fun SpotifyImportScreen(
                                             Text(
                                                 "$matchProgress / $total",
                                                 color = spotifyTextInk,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                                style = tabularTextStyle(MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold)),
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                             )
                                         }
                                     }
-                                    WavyProgressBar(
+                                    ExpressiveWavyScrubber(
                                         progress = progress,
                                         isPlaying = true,
-                                        activeColor = SpotifyGreen,
-                                        trackColor = if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f),
                                         onSeek = {},
-                                        waveAmplitude = 2.8.dp,
-                                        wavelength = 22.dp,
-                                        strokeWidth = 4.5.dp,
+                                        color = SpotifyGreen,
+                                        trackColor = colorScheme.surfaceContainerHighest,
                                         showThumb = false,
                                         interactive = false
                                     )
@@ -786,10 +799,14 @@ fun SpotifyImportScreen(
 
             // ─── Track Match List ───
             if (matchResults.isNotEmpty()) {
+                item(key = "match_list_spacer") {
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
                 itemsIndexed(matchResults) { index, matchResult ->
                     val isThisPreviewing = previewingTrackId == matchResult.matchedTrack?.id
                     TrackMatchItem(
                         index = index,
+                        totalCount = matchResults.size,
                         matchResult = matchResult,
                         isDarkMode = isDarkMode,
                         cardBg = cardBg,
@@ -813,6 +830,7 @@ fun SpotifyImportScreen(
             // ─── Success State ───
             if (importState == SpotifyImportState.Done) {
                 item {
+                    Spacer(modifier = Modifier.height(14.dp))
                     val isYt = spotifyCreatedDestination == "youtube"
                     val successTint = if (isSyncMode) SpotifyGreen else if (isYt) Color(0xFFFF0000) else SpotifyGreen
                     Box(
@@ -821,13 +839,14 @@ fun SpotifyImportScreen(
                             .clip(RoundedCornerShape(28.dp))
                             .background(successTint.copy(alpha = if (isDarkMode) 0.14f else 0.11f))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 24.dp, y = (-24).dp)
-                                .size(116.dp)
-                                .clip(ExpressiveSoftBurstShape)
-                                .background(successTint.copy(alpha = 0.12f))
+                        LivingShapeBackdrop(
+                            modifier = Modifier.matchParentSize(),
+                            seedKey = "spotify_done_${playlistData?.name ?: ""}",
+                            colors = listOf(
+                                successTint.copy(alpha = 0.14f),
+                                colorScheme.tertiaryContainer.copy(alpha = 0.14f)
+                            ),
+                            shapeCount = 2
                         )
                         Column(
                             modifier = Modifier
@@ -904,6 +923,7 @@ fun SpotifyImportScreen(
             // ─── Creating State ───
             if (importState == SpotifyImportState.Creating) {
                 item {
+                    Spacer(modifier = Modifier.height(14.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(28.dp),
@@ -915,22 +935,15 @@ fun SpotifyImportScreen(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             val creatingAccent = if (isSyncMode) SpotifyGreen else AccentOrange
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(ExpressiveCookie9Shape)
-                                    .background(creatingAccent.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    color = creatingAccent,
-                                    modifier = Modifier.size(32.dp),
-                                    strokeWidth = 3.dp
-                                )
-                            }
+                            ExpressiveContainedLoadingIndicator(
+                                containerColor = creatingAccent.copy(alpha = 0.16f),
+                                indicatorColor = creatingAccent,
+                                size = 64.dp
+                            )
                             Text(
                                 if (isSyncMode) "Adding tracks to playlist..." else "Creating playlist...",
                                 color = textPrimary,
+                                fontFamily = RobotoFlexFamily,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.2).sp
@@ -1063,10 +1076,9 @@ private fun MatchStatusCapsule(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(11.dp),
+                        ExpressiveLoadingIndicator(
                             color = accentColor,
-                            strokeWidth = 1.8.dp
+                            size = 16.dp
                         )
                         Text(
                             "Matching",
@@ -1205,10 +1217,9 @@ private fun PreviewPlayButton(
             ) { state ->
                 when (state) {
                     "loading" -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                        ExpressiveLoadingIndicator(
                             color = iconColor,
-                            strokeWidth = 2.dp
+                            size = 20.dp
                         )
                     }
                     "playing" -> {
@@ -1323,6 +1334,7 @@ private fun AlternativeTrackRow(
 @Composable
 private fun TrackMatchItem(
     index: Int,
+    totalCount: Int,
     matchResult: TrackMatchResult,
     isDarkMode: Boolean,
     cardBg: Color,
@@ -1347,7 +1359,7 @@ private fun TrackMatchItem(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer(alpha = if (matchResult.isSelected || !isMatched) 1f else 0.56f),
-        shape = RoundedCornerShape(24.dp),
+        shape = expressiveSegmentedShape(index = index, count = totalCount),
         color = cardBg
     ) {
         Column(
@@ -1681,8 +1693,8 @@ private fun TrackMatchItem(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            CircularProgressIndicator(color = AccentOrange, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                            Text("Searching...", color = textSub, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            ExpressiveLoadingIndicator(color = AccentOrange, size = 18.dp)
+                            Text("Searching...", color = textSub, fontFamily = RobotoFlexFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -1721,8 +1733,7 @@ private fun SpotifyAnimatedArtworkCard(
         label = "radarPhase"
     )
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val cardContainerBg = if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF141418)
+    val cardContainerBg = MaterialTheme.colorScheme.surfaceContainerLowest
 
     Box(
         modifier = modifier
@@ -1872,8 +1883,7 @@ private fun SpotifyQuadrantItem(
     modifier: Modifier = Modifier
 ) {
     val intensity = if (isMatching) calculateQuadrantIntensity(phase, index) else 0f
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val itemBg = if (isPureBlack) Color(0xFF0D0D0D) else Color(0xFF18181B)
+    val itemBg = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Box(
         modifier = modifier

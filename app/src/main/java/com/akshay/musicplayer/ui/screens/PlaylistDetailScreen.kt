@@ -41,9 +41,11 @@ import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -55,22 +57,24 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import com.akshay.musicplayer.ui.components.AddToPlaylistBottomSheet
 import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
 import com.akshay.musicplayer.ui.components.PlaylistCollageArt
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
+import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.utils.rememberPlaylistGradient
 
 private val AccentOrange: Color
     @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
-
-private val SurfaceDark: Color
-    @Composable
-    get() = if (com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current) Color(0xFF141414) else Color(0xFF1E1E22)
+    get() = MaterialTheme.colorScheme.primary
 
 @Composable
 fun PlaylistDetailScreen(
@@ -90,25 +94,17 @@ fun PlaylistDetailScreen(
     var showAddToPlaylist by remember { mutableStateOf(false) }
     var selectedTrackForPlaylist by remember { mutableStateOf<TrackEntity?>(null) }
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
+    val colorScheme = MaterialTheme.colorScheme
     val context = androidx.compose.ui.platform.LocalContext.current
-    val accent = AccentOrange
-    val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141418) else Color.White
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.58f) else Color(0xFF6E6E73)
-    val tonalSurface = when {
-        isPureBlack -> Color(0xFF141418)
-        isDarkMode -> Color(0xFF212129)
-        else -> Color(0xFFEEEEF4)
-    }
-    val menuContainerColor = when {
-        isPureBlack -> Color(0xFF16161B)
-        isDarkMode -> Color(0xFF22222B)
-        else -> Color(0xFFFFFFFF)
-    }
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val tonalSurface = colorScheme.surfaceContainerHigh
+    val menuContainerColor = colorScheme.surfaceContainerHigh
     val menuShape = RoundedCornerShape(22.dp)
-    val menuTextPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val menuIconTint = if (isDarkMode) Color.White.copy(alpha = 0.72f) else Color(0xFF5E5E66)
+    val menuTextPrimary = colorScheme.onSurface
+    val menuIconTint = colorScheme.onSurfaceVariant
     val dropdownBg = menuContainerColor
 
     // Drag state
@@ -225,6 +221,9 @@ fun PlaylistDetailScreen(
         }
     }
 
+    val bottomClearance = LocalBottomOverlayPadding.current +
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -232,7 +231,7 @@ fun PlaylistDetailScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 100.dp)
+            contentPadding = PaddingValues(bottom = bottomClearance)
         ) {
             // Top Hero Banner Gradient with 2x2 Collage Art
             item {
@@ -242,31 +241,25 @@ fun PlaylistDetailScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    dynamicGradient.firstOrNull() ?: accent,
-                                    dynamicGradient.lastOrNull() ?: Color(0xFF1A1A2E),
-                                    if (isDarkMode) (if (isPureBlack) Color.Black else Color(0xFF121212)) else MaterialTheme.colorScheme.background
+                                    dynamicGradient.firstOrNull() ?: colorScheme.primaryContainer,
+                                    dynamicGradient.lastOrNull() ?: colorScheme.surfaceContainerHigh,
+                                    colorScheme.background
                                 )
                             )
                         )
                         .statusBarsPadding()
                         .padding(bottom = 22.dp)
                 ) {
-                    // Decorative M3 Expressive low-alpha scalloped accents
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 46.dp, y = (-26).dp)
-                            .size(164.dp)
-                            .clip(ExpressiveSoftBurstShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                    )
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .offset(x = (-42).dp, y = 24.dp)
-                            .size(120.dp)
-                            .clip(ExpressiveCookie9Shape)
-                            .background(Color.White.copy(alpha = 0.06f))
+                    // Living animated M3E shapes backdrop
+                    LivingShapeBackdrop(
+                        modifier = Modifier.matchParentSize(),
+                        seedKey = playlist.id,
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.10f),
+                            colorScheme.primaryContainer.copy(alpha = 0.22f),
+                            colorScheme.tertiaryContainer.copy(alpha = 0.18f)
+                        ),
+                        shapeCount = 3
                     )
 
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -447,12 +440,15 @@ fun PlaylistDetailScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(196.dp)
-                                        .clip(ExpressiveSoftBurstShape)
-                                        .background(Color.White.copy(alpha = 0.10f))
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(216.dp)) {
+                                LivingShapeBackdrop(
+                                    modifier = Modifier.fillMaxSize(),
+                                    seedKey = "collage_${playlist.id}",
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.14f),
+                                        colorScheme.tertiaryContainer.copy(alpha = 0.20f)
+                                    ),
+                                    shapeCount = 2
                                 )
                                 PlaylistCollageArt(
                                     tracks = tracks,
@@ -496,9 +492,11 @@ fun PlaylistDetailScreen(
                 }
             }
 
-            // Play All, Shuffle & 3-Dots Actions Bar
+            // Play All SplitButtonLayout + Shuffle & More Actions Bar
             if (tracks.isNotEmpty()) {
                 item {
+                    var showActionMenu by remember { mutableStateOf(false) }
+                    var showSplitMenu by remember { mutableStateOf(false) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -506,30 +504,106 @@ fun PlaylistDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Play All Button
-                        Button(
-                            onClick = {
-                                viewModel.touchPlaylist(playlist.id)
-                                viewModel.playQueue(filteredTracks)
-                                onNavigateToPlayer()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp),
-                            colors = ButtonDefaults.buttonColors(
+                        // M3E SplitButtonLayout: Play All + Quick Shuffle/Radio Menu
+                        Box {
+                            val leadingShapes = SplitButtonDefaults.leadingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight)
+                            val trailingShapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight)
+                            val primaryColors = ButtonDefaults.buttonColors(
                                 containerColor = accent,
                                 contentColor = onAccent
-                            ),
-                            shape = ExpressivePillShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play All", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1)
+                            )
+                            SplitButtonLayout(
+                                leadingButton = {
+                                    SplitButtonDefaults.LeadingButton(
+                                        onClick = {
+                                            viewModel.touchPlaylist(playlist.id)
+                                            viewModel.playQueue(filteredTracks)
+                                            onNavigateToPlayer()
+                                        },
+                                        modifier = Modifier.heightIn(min = 50.dp),
+                                        shapes = leadingShapes,
+                                        colors = primaryColors
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize))
+                                        Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                                        Text(
+                                            "Play All",
+                                            fontFamily = RobotoFlexFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 14.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                },
+                                trailingButton = {
+                                    SplitButtonDefaults.TrailingButton(
+                                        checked = showSplitMenu,
+                                        onCheckedChange = { showSplitMenu = it },
+                                        modifier = Modifier.heightIn(min = 50.dp),
+                                        shapes = trailingShapes,
+                                        colors = primaryColors
+                                    ) {
+                                        val rotation by animateFloatAsState(
+                                            targetValue = if (showSplitMenu) 180f else 0f,
+                                            animationSpec = ExpressiveMotion.spatialSpring(),
+                                            label = "playlistSplitChevron"
+                                        )
+                                        Icon(
+                                            Icons.Default.KeyboardArrowDown,
+                                            contentDescription = "Quick play options",
+                                            modifier = Modifier
+                                                .size(SplitButtonDefaults.TrailingIconSize)
+                                                .graphicsLayer { rotationZ = rotation }
+                                        )
+                                    }
+                                }
+                            )
+
+                            DropdownMenu(
+                                expanded = showSplitMenu,
+                                onDismissRequest = { showSplitMenu = false },
+                                shape = menuShape,
+                                containerColor = menuContainerColor,
+                                shadowElevation = 12.dp
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Shuffle play", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    onClick = {
+                                        showSplitMenu = false
+                                        viewModel.touchPlaylist(playlist.id)
+                                        viewModel.playShuffle(filteredTracks)
+                                        onNavigateToPlayer()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Start mix / Radio", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    onClick = {
+                                        showSplitMenu = false
+                                        if (tracks.isNotEmpty()) {
+                                            viewModel.startMix(filteredTracks)
+                                            onNavigateToPlayer()
+                                        }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Play next", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Medium) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    onClick = {
+                                        showSplitMenu = false
+                                        viewModel.playNextTracks(filteredTracks)
+                                        android.widget.Toast.makeText(context, "Playing next after current song", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
                         }
 
-                        // Shuffle Button
-                        Button(
+                        // Shuffle Tonal Pill Button
+                        FilledTonalButton(
                             onClick = {
                                 viewModel.touchPlaylist(playlist.id)
                                 viewModel.playShuffle(filteredTracks)
@@ -537,21 +611,20 @@ fun PlaylistDetailScreen(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = tonalSurface,
-                                contentColor = textPrimary
+                                .heightIn(min = 50.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.secondaryContainer,
+                                contentColor = colorScheme.onSecondaryContainer
                             ),
                             shape = ExpressivePillShape,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                         ) {
-                            Icon(Icons.Default.Shuffle, null, tint = accent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                            Text("Shuffle", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                         }
 
                         // 3-Dots Action Menu Button
-                        var showActionMenu by remember { mutableStateOf(false) }
                         Box {
                             ExpressiveIconBadge(
                                 imageVector = Icons.Default.MoreVert,
@@ -827,21 +900,13 @@ private fun RenamePlaylistDialog(
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val dialogBg = when {
-        isPureBlack -> Color(0xFF16161B)
-        isDarkMode -> Color(0xFF22222B)
-        else -> Color(0xFFFFFFFF)
-    }
-    val fieldBg = when {
-        isPureBlack -> Color(0xFF0E0E12)
-        isDarkMode -> Color(0xFF17171E)
-        else -> Color(0xFFEEEEF4)
-    }
-    val accent = AccentOrange
-    val onAccent = if (accent.luminance() > 0.55f) Color(0xFF141418) else Color.White
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.58f) else Color(0xFF6E6E73)
+    val colorScheme = MaterialTheme.colorScheme
+    val dialogBg = colorScheme.surfaceContainerHigh
+    val fieldBg = colorScheme.surfaceContainer
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -923,22 +988,19 @@ private fun PlaylistTrackItem(
     onRemove: (() -> Unit)? = null,
     dragModifier: Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val minutes = (track.duration / 1000) / 60
     val seconds = (track.duration / 1000) % 60
 
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.45f) else Color(0xFF6E6E73)
-    val iconTint = if (isDarkMode) Color.White.copy(alpha = 0.4f) else Color(0xFF3A3A3C)
-
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val menuContainerColor = when {
-        isPureBlack -> Color(0xFF16161B)
-        isDarkMode -> Color(0xFF22222B)
-        else -> Color(0xFFFFFFFF)
-    }
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val iconTint = colorScheme.onSurfaceVariant
+    val menuContainerColor = colorScheme.surfaceContainerHigh
     val menuShape = RoundedCornerShape(22.dp)
-    val menuTextPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val menuIconTint = if (isDarkMode) Color.White.copy(alpha = 0.72f) else Color(0xFF5E5E66)
+    val menuTextPrimary = colorScheme.onSurface
+    val menuIconTint = colorScheme.onSurfaceVariant
+    val zeroBasedIndex = (index - 1).coerceAtLeast(0)
+    val rowShape = expressiveSegmentedShape(index = zeroBasedIndex, count = totalCount.coerceAtLeast(1))
 
     Row(
         modifier = Modifier
@@ -950,11 +1012,13 @@ private fun PlaylistTrackItem(
                 scaleY = if (isDragging) 1.02f else 1f
                 shadowElevation = if (isDragging) 8f else 0f
             }
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .padding(start = 16.dp, end = 16.dp, bottom = if (zeroBasedIndex < totalCount - 1) 2.5.dp else 0.dp)
+            .clip(rowShape)
+            .background(if (isDragging) colorScheme.surfaceContainerHighest else colorScheme.surfaceContainer)
             .then(dragModifier)
             .clickable(onClick = onClick)
-            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .heightIn(min = 64.dp)
+            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {

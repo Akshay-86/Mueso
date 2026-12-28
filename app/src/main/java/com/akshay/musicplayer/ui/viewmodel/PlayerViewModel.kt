@@ -296,6 +296,59 @@ class PlayerViewModel(
     private val _isLoadingMoreShelves = kotlinx.coroutines.flow.MutableStateFlow<Boolean>(false)
     val isLoadingMoreShelves: kotlinx.coroutines.flow.StateFlow<Boolean> = _isLoadingMoreShelves
 
+    private fun parseLanguageSet(raw: String): Set<String> {
+        val specific = linkedSetOf<String>()
+        val seenLower = mutableSetOf<String>()
+        for (part in raw.split(",")) {
+            val trimmed = part.trim()
+            if (trimmed.isBlank() ||
+                trimmed.equals("Auto", ignoreCase = true) ||
+                trimmed.equals("Default", ignoreCase = true)
+            ) continue
+            if (seenLower.add(trimmed.lowercase())) {
+                specific.add(trimmed)
+            }
+        }
+        return if (specific.isEmpty()) setOf("Auto") else specific
+    }
+
+    private fun normalizeLanguageSet(languages: Set<String>): Set<String> {
+        val specific = linkedSetOf<String>()
+        val seenLower = mutableSetOf<String>()
+        for (entry in languages) {
+            for (part in entry.split(",")) {
+                val trimmed = part.trim()
+                if (trimmed.isBlank() ||
+                    trimmed.equals("Auto", ignoreCase = true) ||
+                    trimmed.equals("Default", ignoreCase = true)
+                ) continue
+                if (seenLower.add(trimmed.lowercase())) {
+                    specific.add(trimmed)
+                }
+            }
+        }
+        return if (specific.isEmpty()) setOf("Auto") else specific
+    }
+
+    private fun isAutoLanguageSet(languages: Set<String>): Boolean {
+        val normalized = normalizeLanguageSet(languages)
+        return normalized.size == 1 && normalized.first().equals("Auto", ignoreCase = true)
+    }
+
+    private fun canonicalLanguageKey(languages: Set<String>): String {
+        val normalized = normalizeLanguageSet(languages)
+        return if (normalized.size == 1 && normalized.first().equals("Auto", ignoreCase = true)) {
+            "auto"
+        } else {
+            normalized.map { it.lowercase() }.sorted().joinToString(",")
+        }
+    }
+
+    private fun primaryLanguageOf(languages: Set<String>): String {
+        val normalized = normalizeLanguageSet(languages)
+        return normalized.firstOrNull() ?: "Auto"
+    }
+
     fun selectMoodCategory(mood: String) {
         if (_selectedMoodCategory.value == mood) return
         _selectedMoodCategory.value = mood
@@ -303,21 +356,23 @@ class PlayerViewModel(
     }
 
     fun loadExploreAndCharts(mood: String = _selectedMoodCategory.value, force: Boolean = false) {
-        val currentLang = preferredLanguage.value.trim().ifBlank { "Auto" }
+        val selectedLangs = normalizeLanguageSet(preferredLanguages.value)
+        val isAuto = isAutoLanguageSet(selectedLangs)
+        val currentLangKey = canonicalLanguageKey(selectedLangs)
+        val primaryLang = primaryLanguageOf(selectedLangs)
         val now = android.os.SystemClock.elapsedRealtime()
 
-        // Guard against duplicate rapid calls for same mood and language while job is in flight
+        // Guard against duplicate rapid calls for same mood and language set while job is in flight
         if (exploreAndChartsJob?.isActive == true &&
             mood == lastRequestedMood &&
-            currentLang.equals(lastRequestedChartsLang, ignoreCase = true) &&
+            currentLangKey == lastRequestedChartsLang &&
             (now - lastExploreLoadRequestTime < 1500L)) {
-            Log.d("MUESO_EXPLORE", "loadExploreAndCharts duplicate call suppressed for $mood / $currentLang (job already active)")
+            Log.d("MUESO_EXPLORE", "loadExploreAndCharts duplicate call suppressed for $mood / $currentLangKey (job already active)")
             return
         }
 
         if (!force) {
             val isSameMood = _selectedMoodCategory.value == mood
-            val isAuto = currentLang.equals("Auto", ignoreCase = true) || currentLang.equals("Default", ignoreCase = true)
             val isPopulated = if (mood == "All") {
                 val hasShelves = if (isAuto) {
                     _exploreShelves.value.isNotEmpty()
@@ -326,18 +381,18 @@ class PlayerViewModel(
                 }
                 hasShelves &&
                         lastLoadedMood == "All" &&
-                        lastLoadedChartsLanguage?.equals(currentLang, ignoreCase = true) == true
+                        lastLoadedChartsLanguage == currentLangKey
             } else {
                 _exploreShelves.value.isNotEmpty() && lastLoadedMood == mood
             }
             if (isSameMood && isPopulated) {
-                Log.d("MUESO_EXPLORE", "loadExploreAndCharts skipped (already loaded for $mood and $currentLang)")
+                Log.d("MUESO_EXPLORE", "loadExploreAndCharts skipped (already loaded for $mood and $currentLangKey)")
                 return
             }
         }
 
         lastRequestedMood = mood
-        lastRequestedChartsLang = currentLang
+        lastRequestedChartsLang = currentLangKey
         lastExploreLoadRequestTime = now
 
         exploreAndChartsJob?.cancel()
@@ -348,41 +403,48 @@ class PlayerViewModel(
             }
             try {
                 val isAuthed = youtubeAuthManager.isLoggedIn.value
-                Log.d("MUESO_EXPLORE", "loadExploreAndCharts called (mood: $mood, isAuthed: $isAuthed, force: $force)")
+                Log.d("MUESO_EXPLORE", "loadExploreAndCharts called (mood: $mood, langs: $currentLangKey, isAuthed: $isAuthed, force: $force)")
                 if (mood == "All") {
-                    val isAuto = currentLang.equals("Auto", ignoreCase = true) || currentLang.equals("Default", ignoreCase = true)
                     if (force) {
-                        onlineRepository.clearChartsCache(if (isAuto) null else currentLang)
+                        if (isAuto) {
+                            onlineRepository.clearChartsCache(null)
+                        } else {
+                            selectedLangs.forEach { lang -> onlineRepository.clearChartsCache(lang) }
+                        }
                     }
-                    listeningHistoryManager?.refreshPersonalizedShelves(currentLang, force = force)
+                    listeningHistoryManager?.refreshPersonalizedShelves(
+                        primaryLang,
+                        force = force,
+                        seedArtists = favoriteArtists.value
+                    )
                     if (isAuto) {
                         val homeFeedResult = onlineRepository.innerTube.getHomeFeedResult()
                         ensureActive()
                         val cleanShelves = onlineRepository.filterAudioShelves(homeFeedResult.shelves)
-                        val charts = onlineRepository.fetchChartsShelves(language = currentLang, forceRefresh = force)
+                        val charts = onlineRepository.fetchChartsShelves(language = "Auto", forceRefresh = force)
                         ensureActive()
                         withContext(Dispatchers.Main) {
                             _exploreShelves.value = cleanShelves
                             _exploreContinuationToken.value = homeFeedResult.continuationToken
                             lastUsedContinuationToken = null
                             _chartsShelves.value = charts
-                            lastLoadedChartsLanguage = currentLang
+                            lastLoadedChartsLanguage = currentLangKey
                             lastLoadedMood = "All"
                         }
                         Log.d("MUESO_EXPLORE", "Loaded authentic home feed shelves (${cleanShelves.size}), continuation: ${homeFeedResult.continuationToken != null}")
                     } else {
-                        // For a specific language, fetch language charts but DO NOT overwrite _exploreShelves with Auto home feed
-                        val charts = onlineRepository.fetchChartsShelves(language = currentLang, forceRefresh = force)
+                        // For specific language(s), fetch combined language charts and NEVER overwrite _exploreShelves with Auto home feed
+                        val charts = onlineRepository.fetchAndCombineChartsShelves(selectedLangs, forceRefresh = force)
                         ensureActive()
                         withContext(Dispatchers.Main) {
                             _exploreShelves.value = emptyList()
                             _exploreContinuationToken.value = null
                             lastUsedContinuationToken = null
                             _chartsShelves.value = charts
-                            lastLoadedChartsLanguage = currentLang
+                            lastLoadedChartsLanguage = currentLangKey
                             lastLoadedMood = "All"
                         }
-                        Log.d("MUESO_EXPLORE", "Loaded language charts shelves (${charts.size}) for $currentLang")
+                        Log.d("MUESO_EXPLORE", "Loaded language charts shelves (${charts.size}) for $currentLangKey")
                     }
                 } else {
                     val moodShelves = onlineRepository.fetchMoodShelves(mood)
@@ -410,35 +472,36 @@ class PlayerViewModel(
     }
 
     fun loadLanguagePlaylists(language: String = preferredLanguage.value, force: Boolean = false) {
-        val lang = language.trim()
-        val isAuto = lang.isBlank() || lang.equals("Auto", ignoreCase = true) || lang.equals("Default", ignoreCase = true)
+        val langSet = parseLanguageSet(language)
+        val isAuto = isAutoLanguageSet(langSet)
+        val langKey = canonicalLanguageKey(langSet)
         if (isAuto) {
             languagePlaylistsJob?.cancel()
             _languagePlaylists.value = emptyList()
             _languagePlaylistShelves.value = emptyList()
             _isLanguageLoading.value = false
-            lastLoadedLanguagePlaylistsLanguage = "Auto"
-            lastRequestedLanguage = "Auto"
+            lastLoadedLanguagePlaylistsLanguage = "auto"
+            lastRequestedLanguage = "auto"
             Log.d("MUESO_LANG", "loadLanguagePlaylists: language is Auto, cleared language shelves and skipped synthetic queries")
             return
         }
-        val isLanguageChanged = !lang.equals(lastLoadedLanguagePlaylistsLanguage, ignoreCase = true)
+        val isLanguageChanged = langKey != lastLoadedLanguagePlaylistsLanguage
         val now = android.os.SystemClock.elapsedRealtime()
 
-        // Guard against duplicate rapid calls for the same language while job is already in flight
+        // Guard against duplicate rapid calls for the same language set while job is already in flight
         if (languagePlaylistsJob?.isActive == true &&
-            lang.equals(lastRequestedLanguage, ignoreCase = true) &&
+            langKey == lastRequestedLanguage &&
             (now - lastLanguageLoadRequestTime < 1500L)) {
-            Log.d("MUESO_LANG", "loadLanguagePlaylists duplicate call suppressed for '$lang' (job already active)")
+            Log.d("MUESO_LANG", "loadLanguagePlaylists duplicate call suppressed for '$langKey' (job already active)")
             return
         }
 
         if (!force && !isLanguageChanged && (_languagePlaylists.value.isNotEmpty() || _languagePlaylistShelves.value.isNotEmpty())) {
-            Log.d("MUESO_LANG", "loadLanguagePlaylists skipped (already populated for '$lang')")
+            Log.d("MUESO_LANG", "loadLanguagePlaylists skipped (already populated for '$langKey')")
             return
         }
 
-        lastRequestedLanguage = lang
+        lastRequestedLanguage = langKey
         lastLanguageLoadRequestTime = now
 
         languagePlaylistsJob?.cancel()
@@ -453,24 +516,28 @@ class PlayerViewModel(
                 _isLanguageLoading.value = true
             }
             try {
-                val playlists = onlineRepository.fetchLanguagePlaylists(lang, forceRefresh = force)
-                ensureActive()
                 val shelves = try {
-                    onlineRepository.fetchLanguagePlaylistShelves(lang, forceRefresh = force)
+                    onlineRepository.fetchAndCombineLanguageShelves(langSet, forceRefresh = force)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     emptyList()
                 }
                 ensureActive()
+                val playlists = if (shelves.isNotEmpty()) {
+                    shelves.flatMap { it.playlists }.distinctBy { it.id }
+                } else {
+                    onlineRepository.fetchAndCombineLanguagePlaylists(langSet, forceRefresh = force)
+                }
+                ensureActive()
                 withContext(Dispatchers.Main) {
                     _languagePlaylists.value = playlists
                     _languagePlaylistShelves.value = shelves
-                    lastLoadedLanguagePlaylistsLanguage = lang
+                    lastLoadedLanguagePlaylistsLanguage = langKey
                 }
-                Log.d("MUESO_LANG", "Loaded ${playlists.size} official language playlists and ${shelves.size} shelves for '$lang'")
+                Log.d("MUESO_LANG", "Loaded ${playlists.size} official language playlists and ${shelves.size} shelves for '$langKey'")
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Log.e("MUESO_LANG", "Failed to load language playlists for '$lang'", e)
+                Log.e("MUESO_LANG", "Failed to load language playlists for '$langKey'", e)
             } finally {
                 withContext(NonCancellable + Dispatchers.Main) {
                     if (languagePlaylistsJob == thisJob || languagePlaylistsJob == null) {
@@ -569,7 +636,12 @@ class PlayerViewModel(
     val themeMode = settingsManager.themeMode
     val usePureBlack = settingsManager.usePureBlack
     val accentColorId = settingsManager.accentColorId
+    val paletteStyle = settingsManager.paletteStyle
+    val colorSourceMode = settingsManager.colorSourceMode
     val fontScaleOption = settingsManager.fontScaleOption
+    val appFontOption = settingsManager.appFontOption
+    val reduceMotion = settingsManager.reduceMotion
+    val favoriteArtists: StateFlow<Set<String>> = settingsManager.favoriteArtists
     val cornerRadiusOption = settingsManager.cornerRadiusOption
     val lyricsFontSizeOption = settingsManager.lyricsFontSizeOption
     val heroPlaylistId = settingsManager.heroPlaylistId
@@ -581,6 +653,7 @@ class PlayerViewModel(
     val downloadFolder = settingsManager.downloadFolder
     val enableLyrics = settingsManager.enableLyrics
     val embedLyricsInDownload = settingsManager.embedLyricsInDownload
+    val preferredLanguages: StateFlow<Set<String>> = settingsManager.preferredLanguages
     val preferredLanguage = settingsManager.preferredLanguage
     val playButtonPosition = settingsManager.playButtonPosition
     val enableSponsorBlock = settingsManager.enableSponsorBlock
@@ -605,7 +678,27 @@ class PlayerViewModel(
     fun updateSystemTheme(isSystemDark: Boolean) = settingsManager.updateSystemTheme(isSystemDark)
     fun setUsePureBlack(enabled: Boolean) = settingsManager.setUsePureBlack(enabled)
     fun setAccentColorId(id: String) = settingsManager.setAccentColorId(id)
+    fun setPaletteStyle(style: String) = settingsManager.setPaletteStyle(style)
+    fun setColorSourceMode(mode: String) = settingsManager.setColorSourceMode(mode)
     fun setFontScaleOption(option: String) = settingsManager.setFontScaleOption(option)
+    fun setAppFontOption(option: String) = settingsManager.setAppFontOption(option)
+    fun setReduceMotion(enabled: Boolean) = settingsManager.setReduceMotion(enabled)
+    fun setFavoriteArtists(artists: Set<String>) {
+        settingsManager.setFavoriteArtists(artists)
+        listeningHistoryManager?.refreshPersonalizedShelves(
+            primaryLanguageOf(preferredLanguages.value),
+            force = true,
+            seedArtists = favoriteArtists.value
+        )
+    }
+    fun toggleFavoriteArtist(artist: String) {
+        settingsManager.toggleFavoriteArtist(artist)
+        listeningHistoryManager?.refreshPersonalizedShelves(
+            primaryLanguageOf(preferredLanguages.value),
+            force = true,
+            seedArtists = favoriteArtists.value
+        )
+    }
     fun setCornerRadiusOption(option: String) = settingsManager.setCornerRadiusOption(option)
     fun setLyricsFontSizeOption(option: String) = settingsManager.setLyricsFontSizeOption(option)
     fun setHeroPlaylistId(id: String) = settingsManager.setHeroPlaylistId(id)
@@ -617,15 +710,16 @@ class PlayerViewModel(
     fun setDownloadFolder(folder: String) = settingsManager.setDownloadFolder(folder)
     fun setEnableLyrics(enabled: Boolean) = settingsManager.setEnableLyrics(enabled)
     fun setEmbedLyricsInDownload(enabled: Boolean) = settingsManager.setEmbedLyricsInDownload(enabled)
-    fun setPreferredLanguage(language: String) {
-        val trimmed = language.trim()
-        if (trimmed.isBlank()) return
-        val isAuto = trimmed.equals("Auto", ignoreCase = true) || trimmed.equals("Default", ignoreCase = true)
-        if (preferredLanguage.value.equals(trimmed, ignoreCase = true)) {
+    fun setPreferredLanguages(languages: Set<String>) {
+        val normalized = normalizeLanguageSet(languages)
+        val isAuto = isAutoLanguageSet(normalized)
+        val targetKey = canonicalLanguageKey(normalized)
+        val currentKey = canonicalLanguageKey(preferredLanguages.value)
+        if (targetKey == currentKey) {
             val isAlreadyPopulated = if (isAuto) {
                 _exploreShelves.value.isNotEmpty()
             } else {
-                lastLoadedLanguagePlaylistsLanguage?.equals(trimmed, ignoreCase = true) == true &&
+                lastLoadedLanguagePlaylistsLanguage == targetKey &&
                     (_languagePlaylists.value.isNotEmpty() || _languagePlaylistShelves.value.isNotEmpty())
             }
             if (isAlreadyPopulated) {
@@ -638,11 +732,39 @@ class PlayerViewModel(
         _chartsShelves.value = emptyList()
         _isLanguageLoading.value = !isAuto
         _isExploreLoading.value = true
-        prevCollectedLanguage = trimmed
-        settingsManager.setPreferredLanguage(trimmed)
+        prevCollectedLanguage = targetKey
+        settingsManager.setPreferredLanguages(normalized)
         playlistManager.clearCuratedCache()
-        loadLanguagePlaylists(trimmed, force = true)
+        val formatted = if (isAuto) "Auto" else normalized.joinToString(", ")
+        loadLanguagePlaylists(formatted, force = true)
         loadExploreAndCharts(force = true)
+    }
+
+    fun togglePreferredLanguage(language: String) {
+        val trimmed = language.trim()
+        if (trimmed.isBlank() ||
+            trimmed.equals("Auto", ignoreCase = true) ||
+            trimmed.equals("Default", ignoreCase = true)
+        ) {
+            setPreferredLanguages(setOf("Auto"))
+            return
+        }
+        val currentSpecific = normalizeLanguageSet(preferredLanguages.value)
+            .filterNot { it.equals("Auto", ignoreCase = true) || it.equals("Default", ignoreCase = true) }
+            .toMutableSet()
+        val existing = currentSpecific.firstOrNull { it.equals(trimmed, ignoreCase = true) }
+        if (existing != null) {
+            currentSpecific.remove(existing)
+        } else {
+            currentSpecific.add(trimmed)
+        }
+        setPreferredLanguages(if (currentSpecific.isEmpty()) setOf("Auto") else currentSpecific)
+    }
+
+    fun setPreferredLanguage(language: String) {
+        val trimmed = language.trim()
+        if (trimmed.isBlank()) return
+        setPreferredLanguages(parseLanguageSet(trimmed))
     }
     fun setPlayButtonPosition(position: String) = settingsManager.setPlayButtonPosition(position)
     fun setEnableSponsorBlock(enabled: Boolean) = settingsManager.setEnableSponsorBlock(enabled)
@@ -671,7 +793,11 @@ class PlayerViewModel(
         onlineRepository.innerTube.isGuestPersonalizationEnabled = enabled
         if (enabled) {
             loadExploreAndCharts(force = true)
-            listeningHistoryManager?.refreshPersonalizedShelves(preferredLanguage.value, force = true)
+            listeningHistoryManager?.refreshPersonalizedShelves(
+                primaryLanguageOf(preferredLanguages.value),
+                force = true,
+                seedArtists = favoriteArtists.value
+            )
         }
     }
 
@@ -679,7 +805,11 @@ class PlayerViewModel(
         settingsManager.resetGuestPersonalization()
         onlineRepository.clearGuestSession()
         loadExploreAndCharts(force = true)
-        listeningHistoryManager?.refreshPersonalizedShelves(preferredLanguage.value, force = true)
+        listeningHistoryManager?.refreshPersonalizedShelves(
+            primaryLanguageOf(preferredLanguages.value),
+            force = true,
+            seedArtists = favoriteArtists.value
+        )
     }
 
     val searchQuery = searchManager.searchQuery
@@ -1435,23 +1565,25 @@ class PlayerViewModel(
         }
         loadExploreAndCharts(force = true)
         loadLanguagePlaylists(preferredLanguage.value, force = true)
-        prevCollectedLanguage = preferredLanguage.value.trim()
+        prevCollectedLanguage = canonicalLanguageKey(preferredLanguages.value)
         viewModelScope.launch {
-            preferredLanguage.collect { lang ->
-                val current = lang.trim()
-                if (prevCollectedLanguage != null && !prevCollectedLanguage.equals(current, ignoreCase = true)) {
-                    prevCollectedLanguage = current
-                    val isAuto = current.equals("Auto", ignoreCase = true) || current.equals("Default", ignoreCase = true)
+            preferredLanguages.collect { langs ->
+                val normalized = normalizeLanguageSet(langs)
+                val currentKey = canonicalLanguageKey(normalized)
+                if (prevCollectedLanguage != null && prevCollectedLanguage != currentKey) {
+                    prevCollectedLanguage = currentKey
+                    val isAuto = isAutoLanguageSet(normalized)
+                    val formatted = if (isAuto) "Auto" else normalized.joinToString(", ")
                     _exploreShelves.value = emptyList()
                     _languagePlaylists.value = emptyList()
                     _languagePlaylistShelves.value = emptyList()
                     _chartsShelves.value = emptyList()
                     _isLanguageLoading.value = !isAuto
                     _isExploreLoading.value = true
-                    loadLanguagePlaylists(current, force = true)
+                    loadLanguagePlaylists(formatted, force = true)
                     loadExploreAndCharts(force = true)
                 } else {
-                    prevCollectedLanguage = current
+                    prevCollectedLanguage = currentKey
                 }
             }
         }
@@ -2139,7 +2271,11 @@ class PlayerViewModel(
         )
 
         if (playedMs >= 5_000L || completed) {
-            listeningHistoryManager?.refreshPersonalizedShelves(preferredLanguage.value, force = false)
+            listeningHistoryManager?.refreshPersonalizedShelves(
+                primaryLanguageOf(preferredLanguages.value),
+                force = false,
+                seedArtists = favoriteArtists.value
+            )
         }
 
         val activeCpn = session.cpn

@@ -1,6 +1,5 @@
 package com.akshay.musicplayer.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +16,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,10 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,13 +32,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
-import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
-
-private val AccentOrange: Color
-    @Composable get() = LocalAccentColor.current
 
 @Composable
 fun GoogleBackupOnboardingDialog(
@@ -50,16 +41,12 @@ fun GoogleBackupOnboardingDialog(
     onSignInClick: () -> Unit,
     onSkipClick: () -> Unit
 ) {
-    val isPureBlack = LocalIsPureBlack.current
-    val accent = AccentOrange
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF101014) else Color.White
-    val dialogBg = when {
-        isPureBlack -> Color(0xFF111115)
-        isDarkMode -> Color(0xFF1B1B26)
-        else -> Color(0xFFFBFBFF)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF15151C)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.68f) else Color(0xFF5A5A66)
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
+    val dialogBg = colorScheme.surfaceContainerHigh
+    val textPrimary = colorScheme.onSurface
+    val textSub = colorScheme.onSurfaceVariant
 
     val ctaInteraction = remember { MutableInteractionSource() }
     val isCtaPressed by ctaInteraction.collectIsPressedAsState()
@@ -81,18 +68,21 @@ fun GoogleBackupOnboardingDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(92.dp)
-                            .graphicsLayer { rotationZ = 15f }
-                            .clip(ExpressiveSoftBurstShape)
-                            .background(accent.copy(alpha = 0.12f))
+                    LivingShapeBackdrop(
+                        modifier = Modifier.size(104.dp),
+                        colors = listOf(
+                            colorScheme.primaryContainer.copy(alpha = 0.50f),
+                            colorScheme.tertiaryContainer.copy(alpha = 0.40f),
+                            colorScheme.secondaryContainer.copy(alpha = 0.35f)
+                        ),
+                        shapeCount = 2,
+                        motionIntensity = 0.85f
                     )
                     ExpressiveIconBadge(
                         imageVector = Icons.Default.CloudUpload,
                         contentDescription = null,
-                        containerColor = accent.copy(alpha = 0.22f),
-                        contentColor = accent,
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
                         shape = ExpressiveCookie9Shape,
                         size = 64.dp,
                         iconSize = 30.dp
@@ -101,10 +91,13 @@ fun GoogleBackupOnboardingDialog(
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
                     text = "Backup Your Playlists",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 21.sp,
+                        letterSpacing = (-0.4).sp
+                    ),
                     color = textPrimary,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 21.sp,
-                    letterSpacing = (-0.4).sp,
                     textAlign = TextAlign.Center
                 )
             }
@@ -112,9 +105,11 @@ fun GoogleBackupOnboardingDialog(
         text = {
             Text(
                 text = "Connect your Google account to safely store your custom playlists in your personal Google Drive. You can restore them anytime if you reinstall Mueso or switch devices.",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = RobotoFlexFamily,
+                    lineHeight = 20.sp
+                ),
                 color = textSub,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -139,10 +134,13 @@ fun GoogleBackupOnboardingDialog(
                         .expressivePressScale(pressed = isCtaPressed)
                 ) {
                     Text(
-                        "Connect Google Drive",
-                        color = onAccent,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp
+                        text = "Connect Google Drive",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        ),
+                        color = onAccent
                     )
                 }
                 TextButton(
@@ -153,10 +151,13 @@ fun GoogleBackupOnboardingDialog(
                         .heightIn(min = 48.dp)
                 ) {
                     Text(
-                        "Skip for Now",
-                        color = textSub,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
+                        text = "Skip for Now",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        ),
+                        color = textSub
                     )
                 }
             }

@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,7 +36,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,8 +54,9 @@ import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -79,12 +81,16 @@ fun OfflineActionsOverlay(
     onCancelDownloadClick: () -> Unit = {},
     onAddToPlaylistClick: () -> Unit = {}
 ) {
-    val accentColor = LocalAccentColor.current
-    val tabularLabelStyle = MaterialTheme.typography.labelSmall.copy(
-        fontFeatureSettings = "tnum",
-        fontSize = 10.sp,
-        fontWeight = FontWeight.ExtraBold,
-        lineHeight = 10.sp
+    val colorScheme = MaterialTheme.colorScheme
+    val accentColor = colorScheme.primary
+    val completedColor = colorScheme.tertiary
+    val tabularLabelStyle = tabularTextStyle(
+        MaterialTheme.typography.labelSmall.copy(
+            fontFamily = RobotoFlexFamily,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            lineHeight = 10.sp
+        )
     )
 
     Column(
@@ -129,9 +135,9 @@ fun OfflineActionsOverlay(
                 val isDlPressed by dlInteraction.collectIsPressedAsState()
                 val dlBg by animateColorAsState(
                     targetValue = when {
-                        isDownloaded -> Color(0xFF4CAF50).copy(alpha = 0.18f)
-                        isDownloading -> accentColor.copy(alpha = 0.18f)
-                        else -> Color.White.copy(alpha = 0.08f)
+                        isDownloaded -> completedColor.copy(alpha = 0.22f)
+                        isDownloading -> accentColor.copy(alpha = 0.20f)
+                        else -> Color.White.copy(alpha = 0.10f)
                     },
                     animationSpec = ExpressiveMotion.effectsSpring(),
                     label = "dlBg"
@@ -163,7 +169,7 @@ fun OfflineActionsOverlay(
                                 Text(
                                     text = text,
                                     style = tabularLabelStyle,
-                                    color = if (isDownloaded) Color(0xFF4CAF50) else accentColor,
+                                    color = if (isDownloaded) completedColor else accentColor,
                                     maxLines = 1,
                                     textAlign = TextAlign.Center
                                 )
@@ -202,24 +208,23 @@ fun OfflineActionsOverlay(
                                     modifier = Modifier.size(26.dp)
                                 ) {
                                     if (downloadProgress > 0f) {
-                                        CircularProgressIndicator(
+                                        ExpressiveCircularWavyProgress(
                                             progress = { downloadProgress },
-                                            modifier = Modifier.size(24.dp),
+                                            size = 28.dp,
                                             color = accentColor,
-                                            strokeWidth = 2.5.dp
+                                            trackColor = Color.White.copy(alpha = 0.24f)
                                         )
                                     } else {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(24.dp),
-                                            color = accentColor,
-                                            strokeWidth = 2.5.dp
+                                        ExpressiveLoadingIndicator(
+                                            size = 28.dp,
+                                            color = accentColor
                                         )
                                     }
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Cancel Download",
                                         tint = accentColor,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(11.dp)
                                     )
                                 }
                             }
@@ -227,7 +232,7 @@ fun OfflineActionsOverlay(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = "Downloaded",
-                                    tint = Color(0xFF4CAF50),
+                                    tint = completedColor,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -544,47 +549,65 @@ fun OfflineActionsOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AnimatedContent(
-                        targetState = if (queueSize > 0) "$queueSize" else null,
-                        transitionSpec = {
-                            (fadeIn(tween(140)) + scaleIn(initialScale = 0.8f, animationSpec = ExpressiveMotion.spatialSpring()))
-                                .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale = 0.8f, animationSpec = tween(100)))
-                        },
-                        label = "QueueLabelAnim"
-                    ) { label ->
-                        if (label != null) {
-                            Text(
-                                text = label,
-                                style = tabularLabelStyle,
-                                color = Color.White.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
+                        .height(16.dp)
+                )
                 Box(
                     modifier = Modifier
                         .size(48.dp)
                         .expressivePressScale(pressed = isQueuePressed, pressedScale = 0.88f)
-                        .clip(ExpressiveSquircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .combinedClickable(
-                            interactionSource = queueInteraction,
-                            indication = null,
-                            onClick = onQueueClick
-                        ),
-                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                        contentDescription = "Queue",
-                        tint = Color.White.copy(alpha = 0.92f),
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(ExpressiveSquircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .combinedClickable(
+                                interactionSource = queueInteraction,
+                                indication = null,
+                                onClick = onQueueClick
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                            contentDescription = "Queue",
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    AnimatedContent(
+                        targetState = if (queueSize > 0) "$queueSize" else null,
+                        transitionSpec = {
+                            (fadeIn(tween(140)) + scaleIn(initialScale = 0.7f, animationSpec = ExpressiveMotion.spatialSpring()))
+                                .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale = 0.7f, animationSpec = tween(100)))
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 5.dp, y = (-5).dp),
+                        label = "QueueBadgeAnim"
+                    ) { label ->
+                        if (label != null) {
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 18.dp, minHeight = 16.dp)
+                                    .clip(ExpressivePillShape)
+                                    .background(colorScheme.secondaryContainer)
+                                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = tabularLabelStyle.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 10.sp
+                                    ),
+                                    color = colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
