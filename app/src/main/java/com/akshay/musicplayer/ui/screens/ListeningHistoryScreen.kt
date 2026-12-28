@@ -2,8 +2,9 @@ package com.akshay.musicplayer.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -30,15 +30,16 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,19 +55,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.data.db.ListeningHistoryEntity
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalCornerRadius
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -91,28 +99,17 @@ fun ListeningHistoryScreen(
 ) {
     BackHandler { onBack() }
 
-    val accentColor = LocalAccentColor.current
-    val isPureBlack = LocalIsPureBlack.current
-    val cardCorner = LocalCornerRadius.current.radiusDp
-
-    val bgColor = when {
-        isPureBlack -> Color(0xFF000000)
-        isDarkMode -> Color(0xFF0C0C0E)
-        else -> Color(0xFFF2F2F7)
-    }
-    val cardBg = when {
-        isPureBlack -> Color(0xFF0D0D0D)
-        isDarkMode -> Color(0xFF18181A)
-        else -> Color(0xFFFFFFFF)
-    }
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.60f) else Color(0xFF6E6E73)
-    val dividerColor = when {
-        isPureBlack -> Color.White.copy(alpha = 0.06f)
-        isDarkMode -> Color.White.copy(alpha = 0.08f)
-        else -> Color.Black.copy(alpha = 0.06f)
-    }
-    val destructiveRed = Color(0xFFFF453A)
+    val colorScheme = MaterialTheme.colorScheme
+    val bgColor = colorScheme.background
+    val cardBg = colorScheme.surfaceContainer
+    val innerTonalBg = colorScheme.surfaceContainerHigh
+    val menuBg = colorScheme.surfaceContainerHigh
+    val textPrimary = colorScheme.onSurface
+    val textSub = colorScheme.onSurfaceVariant
+    val accentColor = colorScheme.primary
+    val accentInk = colorScheme.primary
+    val destructiveRed = colorScheme.error
+    val onDestructive = colorScheme.onError
 
     var showClearConfirmDialog by remember { mutableStateOf(false) }
 
@@ -124,40 +121,87 @@ fun ListeningHistoryScreen(
     if (showClearConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showClearConfirmDialog = false },
+            icon = {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(ExpressiveSoftBurstShape)
+                            .background(colorScheme.errorContainer.copy(alpha = 0.5f))
+                    )
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.DeleteSweep,
+                        contentDescription = null,
+                        containerColor = colorScheme.errorContainer,
+                        contentColor = colorScheme.onErrorContainer,
+                        shape = ExpressiveCookie9Shape,
+                        size = 48.dp,
+                        iconSize = 24.dp
+                    )
+                }
+            },
             title = {
                 Text(
                     text = "Clear Listening History?",
                     color = textPrimary,
-                    fontWeight = FontWeight.Bold
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                    textAlign = TextAlign.Center
                 )
             },
             text = {
                 Text(
                     text = "This will permanently remove ${history.size} played track${if (history.size == 1) "" else "s"} stored on this device. Your on-device recommendations will start fresh.",
                     color = textSub,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp
+                    style = tabularTextStyle(MaterialTheme.typography.bodyMedium),
+                    textAlign = TextAlign.Center
                 )
             },
             confirmButton = {
+                val confirmInteraction = remember { MutableInteractionSource() }
+                val isConfirmPressed by confirmInteraction.collectIsPressedAsState()
                 Button(
                     onClick = {
                         showClearConfirmDialog = false
                         onClearAll()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = destructiveRed),
-                    shape = RoundedCornerShape(12.dp)
+                    interactionSource = confirmInteraction,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = destructiveRed,
+                        contentColor = onDestructive
+                    ),
+                    shape = ExpressivePillShape,
+                    modifier = Modifier
+                        .expressivePressScale(pressed = isConfirmPressed)
+                        .heightIn(min = 48.dp)
                 ) {
-                    Text("Clear All", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Clear All",
+                        fontFamily = RobotoFlexFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearConfirmDialog = false }) {
-                    Text("Cancel", color = textSub)
+                val cancelInteraction = remember { MutableInteractionSource() }
+                val isCancelPressed by cancelInteraction.collectIsPressedAsState()
+                TextButton(
+                    onClick = { showClearConfirmDialog = false },
+                    interactionSource = cancelInteraction,
+                    shape = ExpressivePillShape,
+                    colors = ButtonDefaults.textButtonColors(contentColor = textSub),
+                    modifier = Modifier
+                        .expressivePressScale(pressed = isCancelPressed)
+                        .heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
                 }
             },
-            containerColor = cardBg,
-            shape = RoundedCornerShape(20.dp)
+            containerColor = menuBg,
+            shape = RoundedCornerShape(28.dp)
         )
     }
 
@@ -169,8 +213,10 @@ fun ListeningHistoryScreen(
                         Text(
                             text = "Listening History",
                             color = textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
+                            fontFamily = RobotoFlexFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 22.sp,
+                            letterSpacing = (-0.5).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -182,36 +228,38 @@ fun ListeningHistoryScreen(
                         Text(
                             text = countText,
                             color = textSub,
-                            fontSize = 12.sp,
+                            style = tabularTextStyle(MaterialTheme.typography.labelMedium),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
                 navigationIcon = {
-                    IconButton(
+                    ExpressiveIconBadge(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        containerColor = innerTonalBg,
+                        contentColor = textPrimary,
+                        shape = ExpressiveSquircleShape,
+                        size = 40.dp,
+                        iconSize = 20.dp,
                         onClick = onBack,
-                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = textPrimary
-                        )
-                    }
+                        modifier = Modifier.padding(start = 6.dp)
+                    )
                 },
                 actions = {
                     if (history.isNotEmpty()) {
-                        IconButton(
+                        ExpressiveIconBadge(
+                            imageVector = Icons.Default.DeleteSweep,
+                            contentDescription = "Clear all listening history",
+                            containerColor = colorScheme.errorContainer,
+                            contentColor = colorScheme.onErrorContainer,
+                            shape = ExpressiveCookie9Shape,
+                            size = 40.dp,
+                            iconSize = 20.dp,
                             onClick = { showClearConfirmDialog = true },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = "Clear all listening history",
-                                tint = destructiveRed
-                            )
-                        }
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = bgColor)
@@ -225,11 +273,8 @@ fun ListeningHistoryScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 32.dp),
-                isDarkMode = isDarkMode,
-                isPureBlack = isPureBlack,
-                accentColor = accentColor,
                 cardBg = cardBg,
-                cardCorner = cardCorner,
+                innerTonalBg = innerTonalBg,
                 textPrimary = textPrimary,
                 textSub = textSub,
                 isGuestPersonalizationEnabled = isGuestPersonalizationEnabled,
@@ -241,73 +286,87 @@ fun ListeningHistoryScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 16.dp),
-                contentPadding = PaddingValues(top = 6.dp, bottom = 120.dp)
+                contentPadding = PaddingValues(top = 8.dp, bottom = LocalBottomOverlayPadding.current)
             ) {
                 item(key = "personalization_status_banner") {
                     PersonalizationStatusBanner(
                         isGuestPersonalizationEnabled = isGuestPersonalizationEnabled,
-                        isDarkMode = isDarkMode,
-                        isPureBlack = isPureBlack,
-                        accentColor = accentColor,
                         cardBg = cardBg,
-                        cardCorner = cardCorner,
+                        innerTonalBg = innerTonalBg,
                         textPrimary = textPrimary,
                         textSub = textSub,
                         onOpenPrivacySettings = onOpenPrivacySettings
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
                 }
 
                 groupedHistory.forEachIndexed { groupIndex, group ->
                     item(key = "header_${group.label}") {
                         if (groupIndex > 0) {
-                            Spacer(modifier = Modifier.height(18.dp))
+                            Spacer(modifier = Modifier.height(22.dp))
                         }
-                        Text(
-                            text = group.label.uppercase(Locale.getDefault()),
-                            color = accentColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp,
-                            modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = group.label,
+                                color = textPrimary,
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.3).sp
+                            )
+                            Surface(
+                                shape = ExpressivePillShape,
+                                color = colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "${group.entries.size}",
+                                    color = colorScheme.onPrimaryContainer,
+                                    style = tabularTextStyle(MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold)),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
 
                     itemsIndexed(
                         items = group.entries,
                         key = { _, entry -> "history_${entry.id}" }
                     ) { index, entry ->
-                        val isFirst = index == 0
                         val isLast = index == group.entries.lastIndex
-                        val itemShape = groupedItemShape(
-                            isFirst = isFirst,
-                            isLast = isLast,
-                            corner = cardCorner
+                        val itemShape = expressiveSegmentedShape(
+                            index = index,
+                            count = group.entries.size
                         )
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(itemShape)
-                                .background(cardBg)
-                        ) {
-                            HistoryTrackRow(
-                                entry = entry,
-                                nowMs = nowMs,
-                                isDarkMode = isDarkMode,
-                                isPureBlack = isPureBlack,
-                                accentColor = accentColor,
-                                textPrimary = textPrimary,
-                                textSub = textSub,
-                                destructiveRed = destructiveRed,
-                                onPlay = { onPlayEntry(entry) },
-                                onRemove = { onRemoveEntry(entry.id) }
-                            )
-                            if (!isLast) {
-                                HorizontalDivider(
-                                    color = dividerColor,
-                                    modifier = Modifier.padding(start = 78.dp, end = 16.dp)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(itemShape)
+                                    .background(cardBg)
+                            ) {
+                                HistoryTrackRow(
+                                    entry = entry,
+                                    nowMs = nowMs,
+                                    accentColor = accentColor,
+                                    accentInk = accentInk,
+                                    innerTonalBg = innerTonalBg,
+                                    menuBg = menuBg,
+                                    textPrimary = textPrimary,
+                                    textSub = textSub,
+                                    destructiveRed = destructiveRed,
+                                    onPlay = { onPlayEntry(entry) },
+                                    onRemove = { onRemoveEntry(entry.id) }
                                 )
+                            }
+                            if (!isLast) {
+                                Spacer(modifier = Modifier.height(2.5.dp))
                             }
                         }
                     }
@@ -320,74 +379,120 @@ fun ListeningHistoryScreen(
 @Composable
 private fun PersonalizationStatusBanner(
     isGuestPersonalizationEnabled: Boolean,
-    isDarkMode: Boolean,
-    isPureBlack: Boolean,
-    accentColor: Color,
     cardBg: Color,
-    cardCorner: Dp,
+    innerTonalBg: Color,
     textPrimary: Color,
     textSub: Color,
     onOpenPrivacySettings: (() -> Unit)?
 ) {
-    val borderColor = when {
-        isGuestPersonalizationEnabled -> accentColor.copy(alpha = if (isDarkMode) 0.30f else 0.25f)
-        isPureBlack -> Color.White.copy(alpha = 0.08f)
-        isDarkMode -> Color.White.copy(alpha = 0.10f)
-        else -> Color.Black.copy(alpha = 0.07f)
+    val colorScheme = MaterialTheme.colorScheme
+    val bannerInteraction = remember { MutableInteractionSource() }
+    val isPressed by bannerInteraction.collectIsPressedAsState()
+    val bannerBg = if (isGuestPersonalizationEnabled) {
+        colorScheme.primaryContainer.copy(alpha = 0.7f)
+    } else {
+        cardBg
     }
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(cardCorner))
-            .background(cardBg)
-            .border(width = 1.dp, color = borderColor, shape = RoundedCornerShape(cardCorner))
             .then(
                 if (onOpenPrivacySettings != null) {
-                    Modifier.clickable(onClick = onOpenPrivacySettings)
+                    Modifier.expressivePressScale(pressed = isPressed, pressedScale = 0.98f)
                 } else {
                     Modifier
                 }
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(if (isGuestPersonalizationEnabled) accentColor else textSub.copy(alpha = 0.5f))
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (isGuestPersonalizationEnabled) {
-                    "Guest personalization is on"
+            .clip(RoundedCornerShape(24.dp))
+            .background(bannerBg)
+            .then(
+                if (onOpenPrivacySettings != null) {
+                    Modifier.clickable(
+                        interactionSource = bannerInteraction,
+                        indication = null,
+                        onClick = onOpenPrivacySettings
+                    )
                 } else {
-                    "Guest personalization is off"
-                },
-                color = textPrimary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold
+                    Modifier
+                }
             )
-            Text(
-                text = if (isGuestPersonalizationEnabled) {
-                    "Plays below shape your on-device picks"
-                } else {
-                    "History stays on this device only"
-                },
-                color = textSub,
-                fontSize = 11.sp
+    ) {
+        if (isGuestPersonalizationEnabled) {
+            LivingShapeBackdrop(
+                modifier = Modifier.matchParentSize(),
+                seedKey = "history_personalization_banner",
+                colors = listOf(
+                    colorScheme.primary.copy(alpha = 0.14f),
+                    colorScheme.tertiary.copy(alpha = 0.10f)
+                ),
+                shapeCount = 2
             )
         }
-        if (onOpenPrivacySettings != null) {
-            Text(
-                text = "Privacy",
-                color = accentColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ExpressiveIconBadge(
+                imageVector = if (isGuestPersonalizationEnabled) Icons.Default.History else Icons.Default.Shield,
+                contentDescription = null,
+                containerColor = if (isGuestPersonalizationEnabled) {
+                    colorScheme.primaryContainer
+                } else {
+                    innerTonalBg
+                },
+                contentColor = if (isGuestPersonalizationEnabled) {
+                    colorScheme.onPrimaryContainer
+                } else {
+                    textSub
+                },
+                shape = if (isGuestPersonalizationEnabled) ExpressiveClover4Shape else ExpressiveSquircleShape,
+                size = 40.dp,
+                iconSize = 20.dp
             )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isGuestPersonalizationEnabled) {
+                        "Guest personalization is on"
+                    } else {
+                        "Guest personalization is off"
+                    },
+                    color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textPrimary,
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.2).sp
+                )
+                Text(
+                    text = if (isGuestPersonalizationEnabled) {
+                        "Plays below shape your on-device picks"
+                    } else {
+                        "History stays on this device only"
+                    },
+                    color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else textSub,
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 11.5.sp
+                )
+            }
+            if (onOpenPrivacySettings != null) {
+                Surface(
+                    shape = ExpressivePillShape,
+                    color = if (isGuestPersonalizationEnabled) colorScheme.primary else innerTonalBg
+                ) {
+                    Text(
+                        text = "Privacy",
+                        color = if (isGuestPersonalizationEnabled) colorScheme.onPrimary else textPrimary,
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -396,32 +501,28 @@ private fun PersonalizationStatusBanner(
 private fun HistoryTrackRow(
     entry: ListeningHistoryEntity,
     nowMs: Long,
-    isDarkMode: Boolean,
-    isPureBlack: Boolean,
     accentColor: Color,
+    accentInk: Color,
+    innerTonalBg: Color,
+    menuBg: Color,
     textPrimary: Color,
     textSub: Color,
     destructiveRed: Color,
     onPlay: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var menuExpanded by remember { mutableStateOf(false) }
 
-    val fallbackArtBg = when {
-        isPureBlack -> Color(0xFF1A1A1A)
-        isDarkMode -> Color(0xFF26262A)
-        else -> Color(0xFFE9E9EE)
-    }
-
     val badgeBg = if (entry.isOnline) {
-        accentColor.copy(alpha = if (isDarkMode) 0.18f else 0.12f)
+        colorScheme.primaryContainer
     } else {
-        if (isDarkMode) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f)
+        innerTonalBg
     }
     val badgeTextColor = if (entry.isOnline) {
-        accentColor
+        colorScheme.onPrimaryContainer
     } else {
-        if (isDarkMode) Color.White.copy(alpha = 0.78f) else Color(0xFF48484A)
+        textSub
     }
 
     val relativeTime = remember(entry.playedAtMs, nowMs) {
@@ -431,17 +532,17 @@ private fun HistoryTrackRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
+            .heightIn(min = 72.dp)
             .clickable(onClick = onPlay)
             .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Artwork
+        // Artwork in Expressive Squircle
         Box(
             modifier = Modifier
-                .size(50.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(fallbackArtBg),
+                .size(52.dp)
+                .clip(ExpressiveSquircleShape)
+                .background(innerTonalBg),
             contentAlignment = Alignment.Center
         ) {
             if (!entry.artworkUrl.isNullOrBlank()) {
@@ -455,7 +556,7 @@ private fun HistoryTrackRow(
                 Icon(
                     imageVector = Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = if (entry.isOnline) accentColor.copy(alpha = 0.85f) else textSub,
+                    tint = if (entry.isOnline) accentInk else textSub,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -471,62 +572,62 @@ private fun HistoryTrackRow(
             Text(
                 text = entry.title.ifBlank { "Untitled Track" },
                 color = textPrimary,
+                fontFamily = RobotoFlexFamily,
                 fontSize = 14.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = entry.artist.ifBlank { "Unknown Artist" },
                 color = textSub,
+                fontFamily = RobotoFlexFamily,
                 fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = ExpressivePillShape,
                     color = badgeBg
                 ) {
                     Text(
                         text = if (entry.isOnline) "Online" else "Local",
                         color = badgeTextColor,
+                        fontFamily = RobotoFlexFamily,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
 
                 Text(
-                    text = "•",
-                    color = textSub.copy(alpha = 0.6f),
-                    fontSize = 10.sp
-                )
-
-                Text(
                     text = relativeTime,
                     color = textSub,
-                    fontSize = 11.sp,
+                    style = tabularTextStyle(MaterialTheme.typography.labelSmall),
                     maxLines = 1
                 )
 
                 if (entry.skippedEarly) {
-                    Text(
-                        text = "•",
-                        color = textSub.copy(alpha = 0.6f),
-                        fontSize = 10.sp
-                    )
-                    Text(
-                        text = "Skipped",
-                        color = Color(0xFFFF9F0A).copy(alpha = if (isDarkMode) 0.9f else 0.85f),
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1
-                    )
+                    Surface(
+                        shape = ExpressivePillShape,
+                        color = colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = "Skipped",
+                            color = colorScheme.onTertiaryContainer,
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -548,18 +649,18 @@ private fun HistoryTrackRow(
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                containerColor = when {
-                    isPureBlack -> Color(0xFF141414)
-                    isDarkMode -> Color(0xFF222226)
-                    else -> Color.White
-                }
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = 12.dp,
+                containerColor = menuBg
             ) {
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = "Play now",
                             color = textPrimary,
-                            fontSize = 14.sp
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     },
                     leadingIcon = {
@@ -570,6 +671,7 @@ private fun HistoryTrackRow(
                             modifier = Modifier.size(20.dp)
                         )
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     onClick = {
                         menuExpanded = false
                         onPlay()
@@ -580,7 +682,9 @@ private fun HistoryTrackRow(
                         Text(
                             text = "Remove from history",
                             color = destructiveRed,
-                            fontSize = 14.sp
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     },
                     leadingIcon = {
@@ -591,6 +695,7 @@ private fun HistoryTrackRow(
                             modifier = Modifier.size(20.dp)
                         )
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     onClick = {
                         menuExpanded = false
                         onRemove()
@@ -604,43 +709,49 @@ private fun HistoryTrackRow(
 @Composable
 private fun EmptyListeningHistoryState(
     modifier: Modifier = Modifier,
-    isDarkMode: Boolean,
-    isPureBlack: Boolean,
-    accentColor: Color,
     cardBg: Color,
-    cardCorner: Dp,
+    innerTonalBg: Color,
     textPrimary: Color,
     textSub: Color,
     isGuestPersonalizationEnabled: Boolean,
     onOpenPrivacySettings: (() -> Unit)?
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(accentColor.copy(alpha = if (isDarkMode) 0.16f else 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(136.dp)) {
+            LivingShapeBackdrop(
+                modifier = Modifier.fillMaxSize(),
+                seedKey = "history_empty_state",
+                colors = listOf(
+                    colorScheme.primaryContainer.copy(alpha = 0.48f),
+                    colorScheme.tertiaryContainer.copy(alpha = 0.36f)
+                ),
+                shapeCount = 2
+            )
+            ExpressiveIconBadge(
                 imageVector = Icons.Default.History,
                 contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(34.dp)
+                containerColor = colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
+                shape = ExpressiveCookie9Shape,
+                size = 76.dp,
+                iconSize = 36.dp
             )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
         Text(
             text = "No listening history yet",
             color = textPrimary,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = RobotoFlexFamily,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.5).sp,
             textAlign = TextAlign.Center
         )
 
@@ -649,72 +760,74 @@ private fun EmptyListeningHistoryState(
         Text(
             text = "Songs you play — online or local — will appear here automatically to power your on-device personalized picks.",
             color = textSub,
-            fontSize = 13.5.sp,
+            fontFamily = RobotoFlexFamily,
+            fontSize = 14.sp,
             lineHeight = 20.sp,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
-        val statusBorder = when {
-            isGuestPersonalizationEnabled -> accentColor.copy(alpha = 0.35f)
-            isPureBlack -> Color.White.copy(alpha = 0.09f)
-            isDarkMode -> Color.White.copy(alpha = 0.10f)
-            else -> Color.Black.copy(alpha = 0.08f)
-        }
-
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(cardCorner))
-                .background(cardBg)
-                .border(1.dp, statusBorder, RoundedCornerShape(cardCorner))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Surface(
+            shape = ExpressivePillShape,
+            color = if (isGuestPersonalizationEnabled) {
+                colorScheme.primaryContainer
+            } else {
+                cardBg
+            }
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(if (isGuestPersonalizationEnabled) accentColor else textSub.copy(alpha = 0.5f))
-            )
-            Text(
-                text = if (isGuestPersonalizationEnabled) {
-                    "Guest Personalization is ON"
-                } else {
-                    "Guest Personalization is OFF"
-                },
-                color = textPrimary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Shield,
+                    contentDescription = null,
+                    tint = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textSub,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = if (isGuestPersonalizationEnabled) {
+                        "Guest Personalization is ON"
+                    } else {
+                        "Guest Personalization is OFF"
+                    },
+                    color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textPrimary,
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         if (onOpenPrivacySettings != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-            TextButton(
+            Spacer(modifier = Modifier.height(14.dp))
+            val privacyInteraction = remember { MutableInteractionSource() }
+            val isPrivacyPressed by privacyInteraction.collectIsPressedAsState()
+            Button(
                 onClick = onOpenPrivacySettings,
-                modifier = Modifier.heightIn(min = 48.dp)
+                interactionSource = privacyInteraction,
+                shape = ExpressivePillShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = innerTonalBg,
+                    contentColor = colorScheme.primary
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                modifier = Modifier
+                    .expressivePressScale(pressed = isPrivacyPressed)
+                    .heightIn(min = 48.dp)
             ) {
                 Text(
                     text = "Manage Privacy Settings",
-                    color = accentColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 8.dp)
                 )
             }
         }
     }
-}
-
-private fun groupedItemShape(isFirst: Boolean, isLast: Boolean, corner: Dp): Shape {
-    val small = 0.dp
-    return RoundedCornerShape(
-        topStart = if (isFirst) corner else small,
-        topEnd = if (isFirst) corner else small,
-        bottomStart = if (isLast) corner else small,
-        bottomEnd = if (isLast) corner else small
-    )
 }
 
 private fun groupHistoryByDay(

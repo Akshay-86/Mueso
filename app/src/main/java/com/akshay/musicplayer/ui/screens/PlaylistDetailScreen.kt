@@ -25,8 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,11 +40,12 @@ import com.akshay.musicplayer.data.db.PlaylistEntity
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -53,17 +56,25 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import com.akshay.musicplayer.ui.components.AddToPlaylistBottomSheet
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
 import com.akshay.musicplayer.ui.components.PlaylistCollageArt
 import com.akshay.musicplayer.ui.components.SmartArtworkImage
+import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.utils.rememberPlaylistGradient
 
 private val AccentOrange: Color
     @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
-
-private val SurfaceDark: Color
-    @Composable
-    get() = if (com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current) Color(0xFF141414) else Color(0xFF1E1E22)
+    get() = MaterialTheme.colorScheme.primary
 
 @Composable
 fun PlaylistDetailScreen(
@@ -83,25 +94,17 @@ fun PlaylistDetailScreen(
     var showAddToPlaylist by remember { mutableStateOf(false) }
     var selectedTrackForPlaylist by remember { mutableStateOf<TrackEntity?>(null) }
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val cardCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
+    val colorScheme = MaterialTheme.colorScheme
     val context = androidx.compose.ui.platform.LocalContext.current
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
-    val menuContainerColor = when {
-        isPureBlack -> Color(0xFF141414)
-        isDarkMode -> Color(0xFF1E1E22)
-        else -> Color(0xFFFFFFFF)
-    }
-    val menuBorderColor = when {
-        isPureBlack -> Color.White.copy(alpha = 0.14f)
-        isDarkMode -> Color.White.copy(alpha = 0.10f)
-        else -> Color.Black.copy(alpha = 0.08f)
-    }
-    val menuBorder = BorderStroke(1.dp, menuBorderColor)
-    val menuShape = RoundedCornerShape(cardCorner)
-    val menuTextPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val menuIconTint = if (isDarkMode) Color.White.copy(alpha = 0.70f) else Color(0xFF6E6E73)
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val tonalSurface = colorScheme.surfaceContainerHigh
+    val menuContainerColor = colorScheme.surfaceContainerHigh
+    val menuShape = RoundedCornerShape(22.dp)
+    val menuTextPrimary = colorScheme.onSurface
+    val menuIconTint = colorScheme.onSurfaceVariant
     val dropdownBg = menuContainerColor
 
     // Drag state
@@ -171,7 +174,16 @@ fun PlaylistDetailScreen(
     if (showDeleteConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
-            title = { Text("Delete Playlist", color = textPrimary, fontWeight = FontWeight.Bold) },
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    "Delete Playlist",
+                    color = textPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 21.sp,
+                    letterSpacing = (-0.4).sp
+                )
+            },
             text = { Text("Are you sure you want to delete \"${playlist.name}\"?", color = textSecondary) },
             confirmButton = {
                 Button(
@@ -180,14 +192,20 @@ fun PlaylistDetailScreen(
                         viewModel.deletePlaylist(playlist.id)
                         onBack()
                     },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    shape = ExpressivePillShape,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF453A))
                 ) {
-                    Text("Delete", color = Color.White)
+                    Text("Delete", color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("Cancel", color = textSecondary)
+                TextButton(
+                    onClick = { showDeleteConfirmDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    shape = ExpressivePillShape
+                ) {
+                    Text("Cancel", color = textSecondary, fontWeight = FontWeight.SemiBold)
                 }
             },
             containerColor = dropdownBg
@@ -203,6 +221,9 @@ fun PlaylistDetailScreen(
         }
     }
 
+    val bottomClearance = LocalBottomOverlayPadding.current +
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -210,7 +231,7 @@ fun PlaylistDetailScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 100.dp)
+            contentPadding = PaddingValues(bottom = bottomClearance)
         ) {
             // Top Hero Banner Gradient with 2x2 Collage Art
             item {
@@ -220,24 +241,43 @@ fun PlaylistDetailScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    dynamicGradient.firstOrNull() ?: AccentOrange,
-                                    dynamicGradient.lastOrNull() ?: Color(0xFF1A1A2E),
-                                    if (isDarkMode) Color(0xFF121212) else MaterialTheme.colorScheme.background
+                                    dynamicGradient.firstOrNull() ?: colorScheme.primaryContainer,
+                                    dynamicGradient.lastOrNull() ?: colorScheme.surfaceContainerHigh,
+                                    colorScheme.background
                                 )
                             )
                         )
                         .statusBarsPadding()
-                        .padding(bottom = 20.dp)
+                        .padding(bottom = 22.dp)
                 ) {
+                    // Living animated M3E shapes backdrop
+                    LivingShapeBackdrop(
+                        modifier = Modifier.matchParentSize(),
+                        seedKey = playlist.id,
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.10f),
+                            colorScheme.primaryContainer.copy(alpha = 0.22f),
+                            colorScheme.tertiaryContainer.copy(alpha = 0.18f)
+                        ),
+                        shapeCount = 3
+                    )
+
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // Header with Back Button, Title, Search Toggle, and 3-Dots Menu
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            IconButton(onClick = onBack) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.24f))
+                            ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Back",
@@ -248,7 +288,8 @@ fun PlaylistDetailScreen(
                                 text = playlist.name,
                                 color = Color.White,
                                 fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.3).sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -257,50 +298,65 @@ fun PlaylistDetailScreen(
                             )
 
                             // Search button
-                            IconButton(onClick = { showSearch = !showSearch }) {
+                            IconButton(
+                                onClick = { showSearch = !showSearch },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (showSearch || searchQuery.isNotEmpty()) accent
+                                        else Color.Black.copy(alpha = 0.24f)
+                                    )
+                            ) {
                                 Icon(
                                     Icons.Default.Search,
                                     contentDescription = "Search in playlist",
-                                    tint = if (showSearch || searchQuery.isNotEmpty()) AccentOrange else Color.White
+                                    tint = if (showSearch || searchQuery.isNotEmpty()) onAccent else Color.White
                                 )
                             }
 
                             // Options menu
                             Box {
-                                IconButton(onClick = { showMenu = true }) {
+                                IconButton(
+                                    onClick = { showMenu = true },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.24f))
+                                ) {
                                     Icon(
                                         Icons.Default.MoreVert,
                                         contentDescription = "Options",
                                         tint = Color.White
                                     )
                                 }
-                                
+
                                 DropdownMenu(
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
                                     shape = menuShape,
                                     containerColor = menuContainerColor,
-                                    border = menuBorder,
-                                    shadowElevation = 10.dp
+                                    shadowElevation = 12.dp
                                 ) {
                                     DropdownMenuItem(
                                         text = {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 Icon(Icons.Default.Edit, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                                                Text("Edit playlist", color = menuTextPrimary)
+                                                Text("Edit playlist", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                                             }
                                         },
                                         onClick = {
                                             showMenu = false
                                             showRenameDialog = true
-                                        }
+                                        },
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                     )
 
                                     DropdownMenuItem(
                                         text = {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 Icon(Icons.Default.Share, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                                                Text("Share playlist", color = menuTextPrimary)
+                                                Text("Share playlist", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                                             }
                                         },
                                         onClick = {
@@ -318,20 +374,22 @@ fun PlaylistDetailScreen(
                                                 type = "text/plain"
                                             }
                                             context.startActivity(android.content.Intent.createChooser(sendIntent, "Share Playlist"))
-                                        }
+                                        },
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                     )
 
                                     DropdownMenuItem(
                                         text = {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFF5252), modifier = Modifier.size(18.dp))
-                                                Text("Delete playlist", color = Color(0xFFFF5252))
+                                                Text("Delete playlist", color = Color(0xFFFF5252), fontWeight = FontWeight.SemiBold)
                                             }
                                         },
                                         onClick = {
                                             showMenu = false
                                             showDeleteConfirmDialog = true
-                                        }
+                                        },
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                     )
                                 }
                             }
@@ -346,26 +404,30 @@ fun PlaylistDetailScreen(
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = { Text("Find in playlist...", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp) },
+                                placeholder = { Text("Find in playlist...", color = Color.White.copy(alpha = 0.65f), fontSize = 13.5.sp) },
                                 singleLine = true,
+                                leadingIcon = {
+                                    Icon(Icons.Default.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                                },
                                 trailingIcon = {
                                     if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(48.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color.White, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = ExpressivePillShape,
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = AccentOrange,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.3f),
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
                                     focusedTextColor = Color.White,
                                     unfocusedTextColor = Color.White,
-                                    focusedContainerColor = Color.Black.copy(alpha = 0.3f),
-                                    unfocusedContainerColor = Color.Black.copy(alpha = 0.2f)
+                                    cursorColor = Color.White,
+                                    focusedContainerColor = Color.Black.copy(alpha = 0.38f),
+                                    unfocusedContainerColor = Color.Black.copy(alpha = 0.24f)
                                 )
                             )
                         }
@@ -374,120 +436,219 @@ fun PlaylistDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            PlaylistCollageArt(
-                                tracks = tracks,
-                                modifier = Modifier.size(160.dp),
-                                cornerRadius = 20.dp,
-                                fallbackGradient = dynamicGradient
-                            )
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(216.dp)) {
+                                LivingShapeBackdrop(
+                                    modifier = Modifier.fillMaxSize(),
+                                    seedKey = "collage_${playlist.id}",
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.14f),
+                                        colorScheme.tertiaryContainer.copy(alpha = 0.20f)
+                                    ),
+                                    shapeCount = 2
+                                )
+                                PlaylistCollageArt(
+                                    tracks = tracks,
+                                    modifier = Modifier.size(168.dp),
+                                    cornerRadius = 28.dp,
+                                    fallbackGradient = dynamicGradient
+                                )
+                            }
 
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     text = playlist.name,
                                     color = Color.White,
-                                    fontSize = 24.sp,
+                                    fontSize = 26.sp,
                                     fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.5).sp,
                                     textAlign = TextAlign.Center,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = if (totalDurationMs > 0) "${tracks.size} tracks  •  $durationFormatted" else "${tracks.size} tracks",
-                                    color = Color.White.copy(alpha = 0.75f),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(ExpressivePillShape)
+                                        .background(Color.Black.copy(alpha = 0.24f))
+                                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (totalDurationMs > 0) "${tracks.size} tracks  •  $durationFormatted" else "${tracks.size} tracks",
+                                        color = Color.White.copy(alpha = 0.88f),
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Play All, Shuffle & 3-Dots Actions Bar
+            // Play All SplitButtonLayout + Shuffle & More Actions Bar
             if (tracks.isNotEmpty()) {
                 item {
+                    var showActionMenu by remember { mutableStateOf(false) }
+                    var showSplitMenu by remember { mutableStateOf(false) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Play All Button
-                        Button(
-                            onClick = {
-                                viewModel.touchPlaylist(playlist.id)
-                                viewModel.playQueue(filteredTracks)
-                                onNavigateToPlayer()
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentOrange),
-                            shape = RoundedCornerShape(24.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play All", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                        // M3E SplitButtonLayout: Play All + Quick Shuffle/Radio Menu
+                        Box {
+                            val leadingShapes = SplitButtonDefaults.leadingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight)
+                            val trailingShapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight)
+                            val primaryColors = ButtonDefaults.buttonColors(
+                                containerColor = accent,
+                                contentColor = onAccent
+                            )
+                            SplitButtonLayout(
+                                leadingButton = {
+                                    SplitButtonDefaults.LeadingButton(
+                                        onClick = {
+                                            viewModel.touchPlaylist(playlist.id)
+                                            viewModel.playQueue(filteredTracks)
+                                            onNavigateToPlayer()
+                                        },
+                                        modifier = Modifier.heightIn(min = 50.dp),
+                                        shapes = leadingShapes,
+                                        colors = primaryColors
+                                    ) {
+                                        Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize))
+                                        Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                                        Text(
+                                            "Play All",
+                                            fontFamily = RobotoFlexFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 14.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                },
+                                trailingButton = {
+                                    SplitButtonDefaults.TrailingButton(
+                                        checked = showSplitMenu,
+                                        onCheckedChange = { showSplitMenu = it },
+                                        modifier = Modifier.heightIn(min = 50.dp),
+                                        shapes = trailingShapes,
+                                        colors = primaryColors
+                                    ) {
+                                        val rotation by animateFloatAsState(
+                                            targetValue = if (showSplitMenu) 180f else 0f,
+                                            animationSpec = ExpressiveMotion.spatialSpring(),
+                                            label = "playlistSplitChevron"
+                                        )
+                                        Icon(
+                                            Icons.Default.KeyboardArrowDown,
+                                            contentDescription = "Quick play options",
+                                            modifier = Modifier
+                                                .size(SplitButtonDefaults.TrailingIconSize)
+                                                .graphicsLayer { rotationZ = rotation }
+                                        )
+                                    }
+                                }
+                            )
+
+                            DropdownMenu(
+                                expanded = showSplitMenu,
+                                onDismissRequest = { showSplitMenu = false },
+                                shape = menuShape,
+                                containerColor = menuContainerColor,
+                                shadowElevation = 12.dp
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Shuffle play", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    onClick = {
+                                        showSplitMenu = false
+                                        viewModel.touchPlaylist(playlist.id)
+                                        viewModel.playShuffle(filteredTracks)
+                                        onNavigateToPlayer()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Start mix / Radio", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    onClick = {
+                                        showSplitMenu = false
+                                        if (tracks.isNotEmpty()) {
+                                            viewModel.startMix(filteredTracks)
+                                            onNavigateToPlayer()
+                                        }
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Play next", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Medium) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    onClick = {
+                                        showSplitMenu = false
+                                        viewModel.playNextTracks(filteredTracks)
+                                        android.widget.Toast.makeText(context, "Playing next after current song", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                )
+                            }
                         }
 
-                        // Shuffle Button
-                        Button(
+                        // Shuffle Tonal Pill Button
+                        FilledTonalButton(
                             onClick = {
                                 viewModel.touchPlaylist(playlist.id)
                                 viewModel.playShuffle(filteredTracks)
                                 onNavigateToPlayer()
                             },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isDarkMode) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
-                                contentColor = textPrimary
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 50.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.secondaryContainer,
+                                contentColor = colorScheme.onSecondaryContainer
                             ),
-                            shape = RoundedCornerShape(24.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                            shape = ExpressivePillShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                         ) {
-                            Icon(Icons.Default.Shuffle, null, tint = textPrimary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", color = textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+                            Text("Shuffle", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                         }
 
                         // 3-Dots Action Menu Button
-                        var showActionMenu by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(
-                                onClick = { showActionMenu = true },
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isDarkMode) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f))
-                            ) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = "More Options",
-                                    tint = textPrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                            ExpressiveIconBadge(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More Options",
+                                containerColor = tonalSurface,
+                                contentColor = textPrimary,
+                                shape = ExpressiveCookie9Shape,
+                                size = 48.dp,
+                                iconSize = 21.dp,
+                                onClick = { showActionMenu = true }
+                            )
 
                             DropdownMenu(
                                 expanded = showActionMenu,
                                 onDismissRequest = { showActionMenu = false },
                                 shape = menuShape,
                                 containerColor = menuContainerColor,
-                                border = menuBorder,
-                                shadowElevation = 10.dp
+                                shadowElevation = 12.dp
                             ) {
                                 DropdownMenuItem(
                                     text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(18.dp))
-                                            Text("Start mix", color = menuTextPrimary)
+                                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                            Text("Start mix", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                                         }
                                     },
                                     onClick = {
@@ -496,14 +657,15 @@ fun PlaylistDetailScreen(
                                             viewModel.startMix(filteredTracks)
                                             onNavigateToPlayer()
                                         }
-                                    }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                 )
 
                                 DropdownMenuItem(
                                     text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                                            Text("Play next", color = menuTextPrimary)
+                                            Text("Play next", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                                         }
                                     },
                                     onClick = {
@@ -512,14 +674,15 @@ fun PlaylistDetailScreen(
                                             viewModel.playNextTracks(filteredTracks)
                                             android.widget.Toast.makeText(context, "Playing next after current song", android.widget.Toast.LENGTH_SHORT).show()
                                         }
-                                    }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                 )
 
                                 DropdownMenuItem(
                                     text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                                            Text("Add to queue", color = menuTextPrimary)
+                                            Text("Add to queue", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                                         }
                                     },
                                     onClick = {
@@ -528,27 +691,29 @@ fun PlaylistDetailScreen(
                                             viewModel.addTracksToQueue(tracks)
                                             android.widget.Toast.makeText(context, "Added ${tracks.size} track(s) to Queue", android.widget.Toast.LENGTH_SHORT).show()
                                         }
-                                    }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                 )
 
                                 DropdownMenuItem(
                                     text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = AccentOrange, modifier = Modifier.size(18.dp))
-                                            Text("Save to playlist", color = menuTextPrimary)
+                                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                            Text("Save to playlist", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                                         }
                                     },
                                     onClick = {
                                         showActionMenu = false
                                         showAddToPlaylist = true
-                                    }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                 )
 
                                 DropdownMenuItem(
                                     text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Icon(Icons.Default.Share, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                                            Text("Share", color = menuTextPrimary)
+                                            Text("Share", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                                         }
                                     },
                                     onClick = {
@@ -566,7 +731,8 @@ fun PlaylistDetailScreen(
                                             type = "text/plain"
                                         }
                                         context.startActivity(android.content.Intent.createChooser(sendIntent, "Share Playlist"))
-                                    }
+                                    },
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                                 )
                             }
                         }
@@ -583,23 +749,33 @@ fun PlaylistDetailScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(AccentOrange.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.MusicNote, null,
-                                    tint = AccentOrange,
-                                    modifier = Modifier.size(32.dp)
+                            Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(112.dp)
+                                        .clip(ExpressiveSoftBurstShape)
+                                        .background(accent.copy(alpha = 0.12f))
+                                )
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.Default.MusicNote,
+                                    contentDescription = null,
+                                    containerColor = accent.copy(alpha = 0.2f),
+                                    contentColor = accent,
+                                    shape = ExpressiveClover4Shape,
+                                    size = 68.dp,
+                                    iconSize = 32.dp
                                 )
                             }
                             Spacer(modifier = Modifier.height(16.dp))
-                            Text("This playlist is empty", color = textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "This playlist is empty",
+                                color = textPrimary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.3).sp
+                            )
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text("Add songs from the library", color = textSecondary, fontSize = 13.sp)
+                            Text("Add songs from the library", color = textSecondary, fontSize = 13.5.sp)
                         }
                     }
                 }
@@ -724,20 +900,25 @@ private fun RenamePlaylistDialog(
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
-    val dialogBg = if (isDarkMode) SurfaceDark else Color(0xFFFFFFFF)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.5f) else Color(0xFF6E6E73)
+    val colorScheme = MaterialTheme.colorScheme
+    val dialogBg = colorScheme.surfaceContainerHigh
+    val fieldBg = colorScheme.surfaceContainer
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         containerColor = dialogBg,
         title = {
             Text(
                 "Rename Playlist",
                 color = textPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 21.sp,
+                letterSpacing = (-0.4).sp
             )
         },
         text = {
@@ -747,27 +928,42 @@ private fun RenamePlaylistDialog(
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Playlist name", color = textSecondary) },
                 singleLine = true,
+                shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentOrange,
-                    unfocusedBorderColor = if (isDarkMode) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.15f),
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = fieldBg,
+                    unfocusedContainerColor = fieldBg,
                     focusedTextColor = textPrimary,
                     unfocusedTextColor = textPrimary,
-                    cursorColor = AccentOrange
+                    cursorColor = accent
                 )
             )
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     if (name.isNotBlank()) onConfirm(name.trim())
-                }
+                },
+                enabled = name.isNotBlank(),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                shape = ExpressivePillShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = onAccent,
+                    disabledContainerColor = fieldBg
+                )
             ) {
-                Text("Rename", color = AccentOrange, fontWeight = FontWeight.Bold)
+                Text("Rename", fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = textSecondary)
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                shape = ExpressivePillShape
+            ) {
+                Text("Cancel", color = textSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -792,29 +988,19 @@ private fun PlaylistTrackItem(
     onRemove: (() -> Unit)? = null,
     dragModifier: Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val minutes = (track.duration / 1000) / 60
     val seconds = (track.duration / 1000) % 60
 
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSecondary = if (isDarkMode) Color.White.copy(alpha = 0.45f) else Color(0xFF6E6E73)
-    val iconTint = if (isDarkMode) Color.White.copy(alpha = 0.4f) else Color(0xFF3A3A3C)
-
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val cardCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
-    val menuContainerColor = when {
-        isPureBlack -> Color(0xFF141414)
-        isDarkMode -> Color(0xFF1E1E22)
-        else -> Color(0xFFFFFFFF)
-    }
-    val menuBorderColor = when {
-        isPureBlack -> Color.White.copy(alpha = 0.14f)
-        isDarkMode -> Color.White.copy(alpha = 0.10f)
-        else -> Color.Black.copy(alpha = 0.08f)
-    }
-    val menuBorder = BorderStroke(1.dp, menuBorderColor)
-    val menuShape = RoundedCornerShape(cardCorner)
-    val menuTextPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val menuIconTint = if (isDarkMode) Color.White.copy(alpha = 0.70f) else Color(0xFF6E6E73)
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val iconTint = colorScheme.onSurfaceVariant
+    val menuContainerColor = colorScheme.surfaceContainerHigh
+    val menuShape = RoundedCornerShape(22.dp)
+    val menuTextPrimary = colorScheme.onSurface
+    val menuIconTint = colorScheme.onSurfaceVariant
+    val zeroBasedIndex = (index - 1).coerceAtLeast(0)
+    val rowShape = expressiveSegmentedShape(index = zeroBasedIndex, count = totalCount.coerceAtLeast(1))
 
     Row(
         modifier = Modifier
@@ -826,9 +1012,13 @@ private fun PlaylistTrackItem(
                 scaleY = if (isDragging) 1.02f else 1f
                 shadowElevation = if (isDragging) 8f else 0f
             }
+            .padding(start = 16.dp, end = 16.dp, bottom = if (zeroBasedIndex < totalCount - 1) 2.5.dp else 0.dp)
+            .clip(rowShape)
+            .background(if (isDragging) colorScheme.surfaceContainerHighest else colorScheme.surfaceContainer)
             .then(dragModifier)
             .clickable(onClick = onClick)
-            .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            .heightIn(min = 64.dp)
+            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -844,7 +1034,7 @@ private fun PlaylistTrackItem(
             contentDescription = track.title,
             modifier = Modifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(ExpressiveSquircleShape)
         )
 
         // Track info
@@ -853,7 +1043,7 @@ private fun PlaylistTrackItem(
                 text = track.title,
                 color = textPrimary,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -873,8 +1063,10 @@ private fun PlaylistTrackItem(
                 Text("·", color = textSecondary.copy(alpha = 0.6f), fontSize = 13.sp)
                 Text(
                     "%d:%02d".format(minutes, seconds),
-                    color = textSecondary.copy(alpha = 0.6f),
-                    fontSize = 13.sp
+                    color = textSecondary.copy(alpha = 0.78f),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
                 )
             }
         }
@@ -882,7 +1074,10 @@ private fun PlaylistTrackItem(
         // Options menu
         var showItemMenu by remember { mutableStateOf(false) }
         Box {
-            IconButton(onClick = { showItemMenu = true }) {
+            IconButton(
+                onClick = { showItemMenu = true },
+                modifier = Modifier.size(48.dp)
+            ) {
                 Icon(
                     Icons.Default.MoreVert,
                     contentDescription = "Options",
@@ -895,72 +1090,76 @@ private fun PlaylistTrackItem(
                 onDismissRequest = { showItemMenu = false },
                 shape = menuShape,
                 containerColor = menuContainerColor,
-                border = menuBorder,
-                shadowElevation = 10.dp
+                shadowElevation = 12.dp
             ) {
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                            Text("Play next", color = menuTextPrimary)
+                            Text("Play next", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showItemMenu = false
                         onPlayNext()
-                    }
+                    },
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                 )
 
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                            Text("Add to queue", color = menuTextPrimary)
+                            Text("Add to queue", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showItemMenu = false
                         onAddToQueue()
-                    }
+                    },
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                 )
 
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                            Text("Add to playlist", color = menuTextPrimary)
+                            Text("Add to playlist", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showItemMenu = false
                         onAddToPlaylist()
-                    }
+                    },
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                 )
 
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Default.Person, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                            Text("Go to artist", color = menuTextPrimary)
+                            Text("Go to artist", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showItemMenu = false
                         onGoToArtist()
-                    }
+                    },
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                 )
 
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Default.Share, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                            Text("Share", color = menuTextPrimary)
+                            Text("Share", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                         }
                     },
                     onClick = {
                         showItemMenu = false
                         onShare()
-                    }
+                    },
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                 )
 
                 if (onMoveUp != null) {
@@ -968,13 +1167,14 @@ private fun PlaylistTrackItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                                Text("Move up", color = menuTextPrimary)
+                                Text("Move up", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                             }
                         },
                         onClick = {
                             showItemMenu = false
                             onMoveUp()
-                        }
+                        },
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                     )
                 }
 
@@ -983,13 +1183,14 @@ private fun PlaylistTrackItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp))
-                                Text("Move down", color = menuTextPrimary)
+                                Text("Move down", color = menuTextPrimary, fontWeight = FontWeight.Medium)
                             }
                         },
                         onClick = {
                             showItemMenu = false
                             onMoveDown()
-                        }
+                        },
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                     )
                 }
 
@@ -998,13 +1199,14 @@ private fun PlaylistTrackItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFF5252), modifier = Modifier.size(18.dp))
-                                Text("Remove from playlist", color = Color(0xFFFF5252))
+                                Text("Remove from playlist", color = Color(0xFFFF5252), fontWeight = FontWeight.SemiBold)
                             }
                         },
                         onClick = {
                             showItemMenu = false
                             onRemove()
-                        }
+                        },
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                     )
                 }
             }

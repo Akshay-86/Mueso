@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModelProvider
 import com.akshay.musicplayer.data.repository.TrackRepositoryImpl
 import com.akshay.musicplayer.data.sources.LocalMediaStoreDataSource
@@ -22,7 +23,9 @@ import com.akshay.musicplayer.media.player.ExoPlayerController
 import com.akshay.musicplayer.ui.screens.MainScreen
 import com.akshay.musicplayer.ui.screens.SplashScreen
 import com.akshay.musicplayer.ui.screens.WelcomeScreen
+import com.akshay.musicplayer.ui.theme.ColorSourceMode
 import com.akshay.musicplayer.ui.theme.MusicPlayerTheme
+import com.akshay.musicplayer.ui.utils.PlaylistColorExtractor
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import com.akshay.musicplayer.util.PermissionHelper
 import kotlinx.coroutines.Dispatchers
@@ -56,9 +59,15 @@ class MainActivity : ComponentActivity() {
             val themeMode by playerViewModel.themeMode.collectAsState()
             val usePureBlack by playerViewModel.usePureBlack.collectAsState()
             val accentColorId by playerViewModel.accentColorId.collectAsState()
+            val paletteStyle by playerViewModel.paletteStyle.collectAsState()
+            val colorSourceMode by playerViewModel.colorSourceMode.collectAsState()
             val fontScaleOption by playerViewModel.fontScaleOption.collectAsState()
+            val appFontOption by playerViewModel.appFontOption.collectAsState()
+            val reduceMotion by playerViewModel.reduceMotion.collectAsState()
             val cornerRadiusOption by playerViewModel.cornerRadiusOption.collectAsState()
             val lyricsFontSizeOption by playerViewModel.lyricsFontSizeOption.collectAsState()
+            val playbackState by playerViewModel.playbackState.collectAsState()
+            val activeQueue by playerViewModel.activeQueue.collectAsState()
 
             val showOnLockscreen by playerViewModel.showOnLockscreen.collectAsState()
             val highRefreshRate by playerViewModel.highRefreshRate.collectAsState()
@@ -142,6 +151,26 @@ class MainActivity : ComponentActivity() {
             }
 
             val context = androidx.compose.ui.platform.LocalContext.current
+            val currentTrack = remember(playbackState.currentTrackId, activeQueue) {
+                playbackState.currentTrackId?.let { id -> activeQueue.firstOrNull { it.id == id } }
+            }
+            var dynamicSeedColor by remember { mutableStateOf<Color?>(null) }
+            LaunchedEffect(currentTrack?.id, currentTrack?.artworkUrl, colorSourceMode) {
+                val mode = ColorSourceMode.fromId(colorSourceMode)
+                if (mode != ColorSourceMode.ALBUM_ART) {
+                    dynamicSeedColor = null
+                    return@LaunchedEffect
+                }
+                val track = currentTrack
+                if (track == null) {
+                    dynamicSeedColor = null
+                    return@LaunchedEffect
+                }
+                val extracted = PlaylistColorExtractor.extractGradientColors(context, listOf(track))
+                if (!extracted.isNullOrEmpty()) {
+                    dynamicSeedColor = extracted.first()
+                }
+            }
             val muesoPrefs = remember(context) { getSharedPreferences("mueso_prefs", android.content.Context.MODE_PRIVATE) }
             var hasCompletedOnboarding by remember {
                 mutableStateOf(
@@ -155,7 +184,12 @@ class MainActivity : ComponentActivity() {
                 accentColorId = accentColorId,
                 fontScaleOption = fontScaleOption,
                 cornerRadiusOption = cornerRadiusOption,
-                lyricsFontSizeOption = lyricsFontSizeOption
+                lyricsFontSizeOption = lyricsFontSizeOption,
+                paletteStyle = paletteStyle,
+                colorSourceMode = colorSourceMode,
+                dynamicSeedColor = dynamicSeedColor,
+                appFontOption = appFontOption,
+                reduceMotion = reduceMotion
             ) {
                 var showSplash by remember { mutableStateOf(true) }
 

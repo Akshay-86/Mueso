@@ -1,5 +1,6 @@
 package com.akshay.musicplayer.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,44 +16,67 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
 
 @Composable
 fun LyricsPlaceholder(
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val colorScheme = MaterialTheme.colorScheme
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
-        horizontalAlignment = Alignment.Start
+        contentAlignment = Alignment.CenterStart
     ) {
-        // Active/Current Lyric - Slightly smaller for better balance
-        Text(
-            text = "You were the shadow\nto my light",
-            style = MaterialTheme.typography.displayMedium.copy(
-                fontSize = 36.sp,
-                lineHeight = 44.sp,
-                letterSpacing = (-0.5).sp
+        LivingShapeBackdrop(
+            modifier = Modifier.matchParentSize(),
+            colors = listOf(
+                colorScheme.primary.copy(alpha = 0.16f),
+                colorScheme.tertiary.copy(alpha = 0.12f),
+                colorScheme.secondary.copy(alpha = 0.10f)
             ),
-            color = Color.White,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth()
+            shapeCount = 3,
+            motionIntensity = 0.9f
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = "You were the shadow\nto my light",
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 36.sp,
+                    lineHeight = 44.sp,
+                    letterSpacing = (-0.6).sp,
+                    fontWeight = FontWeight.ExtraBold
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        // Next/Upcoming Lyric
-        Text(
-            text = "Did you feel us",
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = 24.sp,
-                lineHeight = 32.sp
-            ),
-            color = Color.White.copy(alpha = 0.35f),
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth()
-        )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Did you feel us",
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFamily = RobotoFlexItalicFamily,
+                    fontSize = 24.sp,
+                    lineHeight = 32.sp,
+                    letterSpacing = (-0.25).sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = Color.White.copy(alpha = 0.48f),
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

@@ -183,6 +183,71 @@ class OnlineMusicRepository {
             }
         }
 
+        private val REMIX_REGEX = Regex("(?i)\\bremix\\b")
+        private val DERIVATIVE_KEYWORD_REGEXES: List<Pair<String, Regex>> = listOf(
+            "sped up",
+            "speed up",
+            "slowed",
+            "reverb",
+            "lyric video",
+            "lyrics",
+            "karaoke",
+            "8d",
+            "lo-fi",
+            "lofi",
+            "nightcore",
+            "bass boosted",
+            "piano cover",
+            "guitar cover",
+            "status",
+            "ringtone",
+            "whatsapp"
+        ).map { kw -> kw to Regex("(?i)\\b${Regex.escape(kw)}\\b") }
+
+        fun computeTrackRelevanceScore(title: String, artist: String, query: String): Int {
+            val q = query.trim().lowercase().replace(Regex("\\s+"), " ")
+            if (q.isBlank()) return 0
+            val t = title.trim().lowercase().replace(Regex("\\s+"), " ")
+            val a = artist.trim().lowercase().replace(Regex("\\s+"), " ")
+
+            val baseTitle = t
+                .replace(Regex("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"), " ")
+                .substringBefore("|")
+                .substringBefore(" - ")
+                .substringBefore(" — ")
+                .replace(Regex("\\s+"), " ")
+                .trim(' ', '-', '—', '|', ':', ',', '!', '?')
+
+            val unrequestedSpamCount = DERIVATIVE_KEYWORD_REGEXES.count { (kw, regex) ->
+                !q.contains(kw) && regex.containsMatchIn(t)
+            }
+            val hasSpam = unrequestedSpamCount > 0
+            val hasRemix = REMIX_REGEX.containsMatchIn(t)
+
+            val queryWordBoundary = Regex("(?i)(?:\\b|^)${Regex.escape(q)}(?:\\b|$)")
+            val queryStartBoundary = Regex("(?i)^${Regex.escape(q)}(?:\\b|$)")
+
+            var score = 0
+            when {
+                t == q -> score += 1000
+                !hasSpam && baseTitle == q -> score += 850
+                queryStartBoundary.containsMatchIn(t) -> score += 550
+                t.startsWith(q) -> score += 450
+                queryWordBoundary.containsMatchIn(t) -> score += 250
+                t.contains(q) -> score += 150
+                queryWordBoundary.containsMatchIn(a) || a.contains(q) -> score += 100
+            }
+
+            if (hasRemix && !hasSpam) {
+                score += 80
+            }
+            if (hasSpam) {
+                score -= 500 * unrequestedSpamCount
+            }
+
+            return score
+        }
+
         fun rankTracks(tracks: List<TrackEntity>, query: String): List<TrackEntity> {
             if (tracks.isEmpty() || query.isBlank()) return tracks
             val matchingSongs = mutableListOf<TrackEntity>()
@@ -200,7 +265,14 @@ class OnlineMusicRepository {
                     else -> alikeVideos.add(track)
                 }
             }
-            return matchingSongs + matchingVideos + alikeSongs + alikeVideos
+
+            val rankComparator = compareByDescending<TrackEntity> {
+                computeTrackRelevanceScore(it.title, it.artist, query)
+            }
+            return matchingSongs.sortedWith(rankComparator) +
+                matchingVideos.sortedWith(rankComparator) +
+                alikeSongs.sortedWith(rankComparator) +
+                alikeVideos.sortedWith(rankComparator)
         }
 
         fun findBestTrackMatch(
@@ -1071,6 +1143,198 @@ class OnlineMusicRepository {
         }
 
         emptyList()
+    }
+
+    private fun normalizeSpecificLanguages(languages: Set<String>): List<String> {
+        val result = mutableListOf<String>()
+        val seenLower = mutableSetOf<String>()
+        for (raw in languages) {
+            for (part in raw.split(",")) {
+                val trimmed = part.trim()
+                if (trimmed.isBlank() ||
+                    trimmed.equals("Auto", ignoreCase = true) ||
+                    trimmed.equals("Default", ignoreCase = true)
+                ) continue
+                val canonical = SupportedLanguages.getLanguageByName(trimmed).name
+                if (canonical.equals("Auto", ignoreCase = true) || canonical.equals("Default", ignoreCase = true)) continue
+                if (seenLower.add(canonical.lowercase())) {
+                    result.add(canonical)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun <T> interleaveLists(lists: List<List<T>>, keySelector: (T) -> String): List<T> {
+        if (lists.isEmpty()) return emptyList()
+        val maxLen = lists.maxOfOrNull { it.size } ?: 0
+        val out = mutableListOf<T>()
+        val seen = mutableSetOf<String>()
+        for (idx in 0 until maxLen) {
+            for (list in lists) {
+                if (idx < list.size) {
+                    val item = list[idx]
+                    val key = keySelector(item)
+                    if (key.isNotBlank() && seen.add(key)) {
+                        out.add(item)
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun mergeShelvesAcrossLanguages(
+        perLanguageShelves: List<List<InnerTubeShelf>>,
+        activeLanguages: List<String>
+    ): List<InnerTubeShelf> {
+        if (perLanguageShelves.isEmpty()) return emptyList()
+        val orderedKeys = linkedSetOf<String>()
+        val groupedByTitle = linkedMapOf<String, MutableList<InnerTubeShelf>>()
+
+        // Interleave shelf order across languages so each language's unique shelves appear fairly
+        val maxShelfCount = perLanguageShelves.maxOfOrNull { it.size } ?: 0
+        for (idx in 0 until maxShelfCount) {
+            for (shelves in perLanguageShelves) {
+                if (idx >= shelves.size) continue
+                val shelf = shelves[idx]
+                val trimmedTitle = shelf.title.trim()
+                if (trimmedTitle.isBlank()) continue
+                val key = trimmedTitle.lowercase()
+                orderedKeys.add(key)
+                groupedByTitle.getOrPut(key) { mutableListOf() }.add(shelf)
+            }
+        }
+
+        val languagesLabel = activeLanguages.joinToString(", ")
+        val merged = mutableListOf<InnerTubeShelf>()
+        val globalTrackIds = mutableSetOf<String>()
+        val globalPlaylistIds = mutableSetOf<String>()
+
+        for (key in orderedKeys) {
+            val group = groupedByTitle[key] ?: continue
+            val first = group.first()
+            val hasTracks = group.any { it.tracks.isNotEmpty() }
+            val hasPlaylists = group.any { it.playlists.isNotEmpty() }
+
+            if (hasTracks && !hasPlaylists) {
+                val trackLists = group.map { shelf ->
+                    shelf.tracks.filterNot {
+                        it.itemType.equals("Video", ignoreCase = true) ||
+                            it.title.contains("Official Music Video", ignoreCase = true) ||
+                            it.title.contains("Official Video", ignoreCase = true)
+                    }
+                }
+                val combinedTracks = interleaveLists(trackLists) { it.videoId }
+                    .filter { globalTrackIds.add(it.videoId) }
+                if (combinedTracks.isNotEmpty()) {
+                    val subtitle = if (group.size > 1 && first.title.equals("Trending songs for you", ignoreCase = true)) {
+                        "Top songs in $languagesLabel"
+                    } else {
+                        first.subtitle
+                    }
+                    merged.add(first.copy(subtitle = subtitle, tracks = combinedTracks, playlists = emptyList()))
+                }
+            } else {
+                val playlistLists = group.map { shelf ->
+                    shelf.playlists.filterNot { isVideoShelf(it.title, it.subtitle) }
+                }
+                val combinedPlaylists = interleaveLists(playlistLists) { it.id }
+                    .filter { globalPlaylistIds.add(it.id) }
+                if (combinedPlaylists.isNotEmpty()) {
+                    val subtitle = if (group.size > 1) {
+                        when {
+                            first.title.equals("Featured playlists for you", ignoreCase = true) ->
+                                "Curated playlists & mixes in $languagesLabel"
+                            first.title.equals("Albums for you", ignoreCase = true) ->
+                                "New releases in $languagesLabel"
+                            else -> first.subtitle
+                        }
+                    } else {
+                        first.subtitle
+                    }
+                    merged.add(first.copy(subtitle = subtitle, playlists = combinedPlaylists, tracks = emptyList()))
+                }
+            }
+        }
+        return merged
+    }
+
+    suspend fun fetchAndCombineLanguageShelves(
+        languages: Set<String>,
+        forceRefresh: Boolean = false
+    ): List<InnerTubeShelf> = withContext(Dispatchers.IO) {
+        val activeLangs = normalizeSpecificLanguages(languages)
+        if (activeLangs.isEmpty()) return@withContext emptyList()
+        if (activeLangs.size == 1) {
+            return@withContext fetchLanguagePlaylistShelves(activeLangs.first(), forceRefresh = forceRefresh)
+        }
+        val perLang = coroutineScope {
+            activeLangs.map { lang ->
+                async {
+                    ensureActive()
+                    runCatching {
+                        fetchLanguagePlaylistShelves(lang, forceRefresh = forceRefresh)
+                    }.getOrElse { e ->
+                        if (e is CancellationException) throw e
+                        emptyList()
+                    }
+                }
+            }.map { it.await() }
+        }
+        mergeShelvesAcrossLanguages(perLang, activeLangs)
+    }
+
+    suspend fun fetchAndCombineLanguagePlaylists(
+        languages: Set<String>,
+        forceRefresh: Boolean = false
+    ): List<InnerTubePlaylist> = withContext(Dispatchers.IO) {
+        val activeLangs = normalizeSpecificLanguages(languages)
+        if (activeLangs.isEmpty()) return@withContext emptyList()
+        if (activeLangs.size == 1) {
+            return@withContext fetchLanguagePlaylists(activeLangs.first(), forceRefresh = forceRefresh)
+        }
+        val perLang = coroutineScope {
+            activeLangs.map { lang ->
+                async {
+                    ensureActive()
+                    runCatching {
+                        fetchLanguagePlaylists(lang, forceRefresh = forceRefresh)
+                    }.getOrElse { e ->
+                        if (e is CancellationException) throw e
+                        emptyList()
+                    }
+                }
+            }.map { it.await() }
+        }
+        interleaveLists(perLang) { it.id }
+    }
+
+    suspend fun fetchAndCombineChartsShelves(
+        languages: Set<String>,
+        forceRefresh: Boolean = false
+    ): List<InnerTubeShelf> = withContext(Dispatchers.IO) {
+        val activeLangs = normalizeSpecificLanguages(languages)
+        if (activeLangs.isEmpty()) {
+            return@withContext fetchChartsShelves(language = "Auto", forceRefresh = forceRefresh)
+        }
+        if (activeLangs.size == 1) {
+            return@withContext fetchChartsShelves(language = activeLangs.first(), forceRefresh = forceRefresh)
+        }
+        val perLang = coroutineScope {
+            activeLangs.map { lang ->
+                async {
+                    ensureActive()
+                    runCatching {
+                        fetchChartsShelves(language = lang, forceRefresh = forceRefresh)
+                    }.getOrElse { e ->
+                        if (e is CancellationException) throw e
+                        emptyList()
+                    }
+                }
+            }.map { it.await() }
+        }
+        mergeShelvesAcrossLanguages(perLang, activeLangs)
     }
 
     fun filterAudioShelves(shelves: List<InnerTubeShelf>): List<InnerTubeShelf> {

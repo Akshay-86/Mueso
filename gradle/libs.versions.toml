@@ -10,10 +10,13 @@ constraintlayout = "2.2.1"
 activityKtx = "1.13.0"
 navigationFragmentKtx = "2.9.8"
 navigationUiKtx = "2.9.8"
-kotlin = "1.9.23"
+kotlin = "2.2.10"
 kotlinxCoroutines = "1.7.3"
-composeBom = "2025.09.01"
+composeBom = "2026.09.00"
+material3 = "1.5.0-alpha29"
 composeCompiler = "1.5.10"
+graphicsShapes = "1.1.0"
+materialKolor = "4.1.1"
 lifecycle = "2.9.4"
 media3 = "1.4.1"
 coil = "2.6.0"
@@ -37,7 +40,7 @@ androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", versi
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
-androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityKtx" }
@@ -72,6 +75,8 @@ androidx-constraintlayout = { group = "androidx.constraintlayout", name = "const
 
 # Material Design
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+androidx-graphics-shapes = { group = "androidx.graphics", name = "graphics-shapes", version.ref = "graphicsShapes" }
+material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "materialKolor" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

@@ -19,8 +19,43 @@ class SettingsManager(private val sharedPreferences: SharedPreferences) {
     private val _accentColorId = MutableStateFlow(sharedPreferences.getString("accent_color_id", "sunset_orange") ?: "sunset_orange")
     val accentColorId: StateFlow<String> = _accentColorId.asStateFlow()
 
+    private val _paletteStyle = MutableStateFlow(sharedPreferences.getString("palette_style", "expressive") ?: "expressive")
+    val paletteStyle: StateFlow<String> = _paletteStyle.asStateFlow()
+
+    private val _colorSourceMode = MutableStateFlow(sharedPreferences.getString("color_source_mode", "album_art") ?: "album_art")
+    val colorSourceMode: StateFlow<String> = _colorSourceMode.asStateFlow()
+
     private val _fontScaleOption = MutableStateFlow(sharedPreferences.getString("font_scale_option", "standard") ?: "standard")
     val fontScaleOption: StateFlow<String> = _fontScaleOption.asStateFlow()
+
+    private val _appFontOption = MutableStateFlow(
+        com.akshay.musicplayer.ui.theme.AppFontOption.fromId(
+            sharedPreferences.getString("app_font_option", "roboto_flex") ?: "roboto_flex"
+        ).id
+    )
+    val appFontOption: StateFlow<String> = _appFontOption.asStateFlow()
+
+    private val _reduceMotion = MutableStateFlow(sharedPreferences.getBoolean("reduce_motion", false))
+    val reduceMotion: StateFlow<Boolean> = _reduceMotion.asStateFlow()
+
+    private fun parseFavoriteArtists(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        val deduped = linkedSetOf<String>()
+        val seenLower = mutableSetOf<String>()
+        for (part in raw.split(",")) {
+            val trimmed = part.trim()
+            if (trimmed.isBlank()) continue
+            if (seenLower.add(trimmed.lowercase())) {
+                deduped.add(trimmed)
+            }
+        }
+        return deduped
+    }
+
+    private val _favoriteArtists = MutableStateFlow(
+        parseFavoriteArtists(sharedPreferences.getString("favorite_artists", ""))
+    )
+    val favoriteArtists: StateFlow<Set<String>> = _favoriteArtists.asStateFlow()
 
     private val _cornerRadiusOption = MutableStateFlow(sharedPreferences.getString("corner_radius_option", "rounded") ?: "rounded")
     val cornerRadiusOption: StateFlow<String> = _cornerRadiusOption.asStateFlow()
@@ -59,12 +94,105 @@ class SettingsManager(private val sharedPreferences: SharedPreferences) {
     private val _embedLyricsInDownload = MutableStateFlow(sharedPreferences.getBoolean("embed_lyrics_in_download", true))
     val embedLyricsInDownload: StateFlow<Boolean> = _embedLyricsInDownload.asStateFlow()
 
-    private val _preferredLanguage = MutableStateFlow(sharedPreferences.getString("preferred_language", "Auto") ?: "Auto")
+    private fun parsePreferredLanguages(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        val deduped = linkedSetOf<String>()
+        val seenLower = mutableSetOf<String>()
+        for (part in raw.split(",")) {
+            val trimmed = part.trim()
+            if (trimmed.isBlank() ||
+                trimmed.equals("Auto", ignoreCase = true) ||
+                trimmed.equals("Default", ignoreCase = true)
+            ) continue
+            if (seenLower.add(trimmed.lowercase())) {
+                deduped.add(trimmed)
+            }
+        }
+        return deduped
+    }
+
+    private fun normalizePreferredLanguages(languages: Set<String>): Set<String> {
+        val deduped = linkedSetOf<String>()
+        val seenLower = mutableSetOf<String>()
+        for (raw in languages) {
+            for (part in raw.split(",")) {
+                val trimmed = part.trim()
+                if (trimmed.isBlank() ||
+                    trimmed.equals("Auto", ignoreCase = true) ||
+                    trimmed.equals("Default", ignoreCase = true)
+                ) continue
+                if (seenLower.add(trimmed.lowercase())) {
+                    deduped.add(trimmed)
+                }
+            }
+        }
+        return if (deduped.isEmpty()) setOf("Auto") else deduped
+    }
+
+    private fun formatPreferredLanguages(languages: Set<String>): String {
+        val specific = normalizePreferredLanguages(languages)
+        return if (specific.size == 1 && specific.first().equals("Auto", ignoreCase = true)) {
+            "Auto"
+        } else {
+            specific.joinToString(", ")
+        }
+    }
+
+    private fun loadInitialPreferredLanguages(): Set<String> {
+        if (sharedPreferences.contains("preferred_languages")) {
+            val raw = sharedPreferences.getString("preferred_languages", "Auto")
+            return normalizePreferredLanguages(parsePreferredLanguages(raw))
+        }
+        // Clean migration from legacy single-language "preferred_language" pref
+        val legacyRaw = sharedPreferences.getString("preferred_language", "Auto")
+        val migrated = normalizePreferredLanguages(parsePreferredLanguages(legacyRaw))
+        val formatted = formatPreferredLanguages(migrated)
+        sharedPreferences.edit()
+            .putString("preferred_languages", formatted)
+            .apply()
+        return migrated
+    }
+
+    private val initialPreferredLanguages = loadInitialPreferredLanguages()
+
+    private val _preferredLanguages = MutableStateFlow(initialPreferredLanguages)
+    val preferredLanguages: StateFlow<Set<String>> = _preferredLanguages.asStateFlow()
+
+    private val _preferredLanguage = MutableStateFlow(formatPreferredLanguages(initialPreferredLanguages))
     val preferredLanguage: StateFlow<String> = _preferredLanguage.asStateFlow()
 
+    fun setPreferredLanguages(languages: Set<String>) {
+        val normalized = normalizePreferredLanguages(languages)
+        val formatted = formatPreferredLanguages(normalized)
+        _preferredLanguages.value = normalized
+        _preferredLanguage.value = formatted
+        sharedPreferences.edit()
+            .putString("preferred_languages", formatted)
+            .putString("preferred_language", formatted)
+            .apply()
+    }
+
+    fun togglePreferredLanguage(language: String) {
+        val trimmed = language.trim()
+        if (trimmed.isBlank() ||
+            trimmed.equals("Auto", ignoreCase = true) ||
+            trimmed.equals("Default", ignoreCase = true)
+        ) {
+            setPreferredLanguages(setOf("Auto"))
+            return
+        }
+        val currentSpecific = parsePreferredLanguages(_preferredLanguages.value.joinToString(",")).toMutableSet()
+        val existing = currentSpecific.firstOrNull { it.equals(trimmed, ignoreCase = true) }
+        if (existing != null) {
+            currentSpecific.remove(existing)
+        } else {
+            currentSpecific.add(trimmed)
+        }
+        setPreferredLanguages(if (currentSpecific.isEmpty()) setOf("Auto") else currentSpecific)
+    }
+
     fun setPreferredLanguage(language: String) {
-        _preferredLanguage.value = language
-        sharedPreferences.edit().putString("preferred_language", language).apply()
+        setPreferredLanguages(parsePreferredLanguages(language))
     }
 
     // SponsorBlock Settings
@@ -186,9 +314,59 @@ class SettingsManager(private val sharedPreferences: SharedPreferences) {
         sharedPreferences.edit().putString("accent_color_id", id).apply()
     }
 
+    fun setPaletteStyle(style: String) {
+        val resolved = com.akshay.musicplayer.ui.theme.ExpressivePaletteStyle.fromId(style).id
+        _paletteStyle.value = resolved
+        sharedPreferences.edit().putString("palette_style", resolved).apply()
+    }
+
+    fun setColorSourceMode(mode: String) {
+        val resolved = com.akshay.musicplayer.ui.theme.ColorSourceMode.fromId(mode).id
+        _colorSourceMode.value = resolved
+        sharedPreferences.edit().putString("color_source_mode", resolved).apply()
+    }
+
     fun setFontScaleOption(option: String) {
         _fontScaleOption.value = option
         sharedPreferences.edit().putString("font_scale_option", option).apply()
+    }
+
+    fun setAppFontOption(option: String) {
+        val resolved = com.akshay.musicplayer.ui.theme.AppFontOption.fromId(option).id
+        _appFontOption.value = resolved
+        sharedPreferences.edit().putString("app_font_option", resolved).apply()
+    }
+
+    fun setReduceMotion(enabled: Boolean) {
+        _reduceMotion.value = enabled
+        sharedPreferences.edit().putBoolean("reduce_motion", enabled).apply()
+    }
+
+    fun setFavoriteArtists(artists: Set<String>) {
+        val deduped = linkedSetOf<String>()
+        val seenLower = mutableSetOf<String>()
+        for (raw in artists) {
+            val trimmed = raw.trim()
+            if (trimmed.isBlank()) continue
+            if (seenLower.add(trimmed.lowercase())) {
+                deduped.add(trimmed)
+            }
+        }
+        _favoriteArtists.value = deduped
+        sharedPreferences.edit().putString("favorite_artists", deduped.joinToString(",")).apply()
+    }
+
+    fun toggleFavoriteArtist(artist: String) {
+        val trimmed = artist.trim()
+        if (trimmed.isBlank()) return
+        val current = _favoriteArtists.value.toMutableSet()
+        val existing = current.firstOrNull { it.equals(trimmed, ignoreCase = true) }
+        if (existing != null) {
+            current.remove(existing)
+        } else {
+            current.add(trimmed)
+        }
+        setFavoriteArtists(current)
     }
 
     fun setCornerRadiusOption(option: String) {
@@ -320,7 +498,14 @@ class SettingsManager(private val sharedPreferences: SharedPreferences) {
         }
         _usePureBlack.value = sharedPreferences.getBoolean("use_pure_black", false)
         _accentColorId.value = sharedPreferences.getString("accent_color_id", "sunset_orange") ?: "sunset_orange"
+        _paletteStyle.value = sharedPreferences.getString("palette_style", "expressive") ?: "expressive"
+        _colorSourceMode.value = sharedPreferences.getString("color_source_mode", "album_art") ?: "album_art"
         _fontScaleOption.value = sharedPreferences.getString("font_scale_option", "standard") ?: "standard"
+        _appFontOption.value = com.akshay.musicplayer.ui.theme.AppFontOption.fromId(
+            sharedPreferences.getString("app_font_option", "roboto_flex") ?: "roboto_flex"
+        ).id
+        _reduceMotion.value = sharedPreferences.getBoolean("reduce_motion", false)
+        _favoriteArtists.value = parseFavoriteArtists(sharedPreferences.getString("favorite_artists", ""))
         _cornerRadiusOption.value = sharedPreferences.getString("corner_radius_option", "rounded") ?: "rounded"
         _lyricsFontSizeOption.value = sharedPreferences.getString("lyrics_font_size_option", "standard") ?: "standard"
         _heroPlaylistId.value = sharedPreferences.getString("hero_playlist_id", "curated_top_global") ?: "curated_top_global"
@@ -346,7 +531,9 @@ class SettingsManager(private val sharedPreferences: SharedPreferences) {
         _crossfadeEnabled.value = sharedPreferences.getBoolean("crossfade_enabled", false)
         _crossfadeSeconds.value = sharedPreferences.getInt("crossfade_seconds", 5)
         _playerLayoutStyle.value = sharedPreferences.getString("player_layout_style", "reels") ?: "reels"
-        _preferredLanguage.value = sharedPreferences.getString("preferred_language", "Auto") ?: "Auto"
+        val reloadedLanguages = loadInitialPreferredLanguages()
+        _preferredLanguages.value = reloadedLanguages
+        _preferredLanguage.value = formatPreferredLanguages(reloadedLanguages)
         _isGuestPersonalizationEnabled.value = sharedPreferences.getBoolean("guest_personalization_enabled", false)
     }
 }

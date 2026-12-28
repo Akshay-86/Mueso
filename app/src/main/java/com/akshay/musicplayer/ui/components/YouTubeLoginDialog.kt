@@ -9,24 +9,19 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,18 +33,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-
-private val AccentColor: Color
-    @Composable get() = LocalAccentColor.current
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -59,8 +54,19 @@ fun YouTubeLoginDialog(
     onLoginSuccess: (cookieString: String, userName: String?) -> Unit
 ) {
     val context = LocalContext.current
+    val snackbar = LocalAppSnackbar.current
     var isLoading by remember { mutableStateOf(true) }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
+
+    val colorScheme = MaterialTheme.colorScheme
+    val headerBg = colorScheme.surfaceContainer
+    val onSurface = colorScheme.onSurface
+    val onSurfaceVariant = colorScheme.onSurfaceVariant
+    val buttonBg = colorScheme.surfaceContainerHighest
+
+    val showFeedback: (String) -> Unit = { message ->
+        snackbar?.show(message) ?: Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -68,57 +74,78 @@ fun YouTubeLoginDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+            color = colorScheme.surface
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Header Bar
+                // Borderless HCT Tonal Header Bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .background(headerBg)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.1f))
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        containerColor = buttonBg,
+                        contentColor = onSurface,
+                        shape = ExpressiveCookie9Shape,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        onClick = onDismiss
+                    )
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Connect YouTube Music",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 17.sp,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Sign in to sync your Liked Songs & Playlists",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            text = "Sync your Liked Songs & Playlists",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = RobotoFlexFamily
+                            ),
+                            color = onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = AccentColor,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(ExpressivePillShape)
+                                .background(colorScheme.primaryContainer)
+                                .padding(6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ExpressiveLoadingIndicator(
+                                size = 24.dp,
+                                color = colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
 
-                    IconButton(
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.AccountCircle,
+                        contentDescription = "Switch Account",
+                        containerColor = buttonBg,
+                        contentColor = onSurface,
+                        shape = ExpressiveSquircleShape,
+                        size = 40.dp,
+                        iconSize = 20.dp,
                         onClick = {
                             val cm = CookieManager.getInstance()
                             cm.removeAllCookies {
@@ -128,27 +155,20 @@ fun YouTubeLoginDialog(
                                 webViewInstance?.clearHistory()
                                 webViewInstance?.loadUrl("https://accounts.google.com/AddSession?continue=https://music.youtube.com/")
                             }
-                            Toast.makeText(context, "Session cleared. Sign into another account", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.AccountCircle,
-                            contentDescription = "Switch Account",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                            showFeedback("Session cleared. Sign into another account")
+                        }
+                    )
 
-                    IconButton(
-                        onClick = { webViewInstance?.reload() },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = "Reload",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Reload",
+                        containerColor = buttonBg,
+                        contentColor = onSurface,
+                        shape = ExpressiveSquircleShape,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        onClick = { webViewInstance?.reload() }
+                    )
                 }
 
                 // WebView Container
@@ -188,7 +208,7 @@ fun YouTubeLoginDialog(
                                             val ytmCookies = cookieManager.getCookie("https://music.youtube.com") ?: ""
                                             if (ytmCookies.contains("SAPISID") || ytmCookies.contains("__Secure-1PAPISID") || ytmCookies.contains("SID")) {
                                                 Log.d("MUESO_YTM_LOGIN", "Authenticated cookies detected on music.youtube.com")
-                                                Toast.makeText(context, "YouTube Music Connected Successfully!", Toast.LENGTH_SHORT).show()
+                                                showFeedback("YouTube Music Connected Successfully!")
                                                 onLoginSuccess(ytmCookies, null)
                                                 onDismiss()
                                             }
@@ -201,7 +221,7 @@ fun YouTubeLoginDialog(
                                             val cookies = cookieManager.getCookie("https://music.youtube.com") ?: ""
                                             if (cookies.contains("SAPISID") || cookies.contains("__Secure-1PAPISID") || cookies.contains("SID")) {
                                                 Log.d("MUESO_YTM_LOGIN", "Captured valid auth cookies before redirect to music.youtube.com")
-                                                Toast.makeText(context, "YouTube Music Connected Successfully!", Toast.LENGTH_SHORT).show()
+                                                showFeedback("YouTube Music Connected Successfully!")
                                                 onLoginSuccess(cookies, null)
                                                 onDismiss()
                                                 return true

@@ -226,9 +226,15 @@ class ListeningHistoryRepository(
     suspend fun buildPersonalizedShelves(
         history: List<ListeningHistoryEntity>,
         onlineRepo: OnlineMusicRepository,
-        preferredLanguage: String
+        preferredLanguage: String,
+        seedArtists: Set<String> = emptySet()
     ): List<InnerTubeShelf> {
-        if (history.isEmpty()) return emptyList()
+        val cleanSeedArtists = seedArtists
+            .map { it.trim() }
+            .filter { it.isNotBlank() && normalizeArtistKey(it) !in EXCLUDED_ARTIST_KEYS }
+            .distinctBy { normalizeArtistKey(it) }
+
+        if (history.isEmpty() && cleanSeedArtists.isEmpty()) return emptyList()
 
         val nowMs = clockMs()
         val shelves = ArrayList<InnerTubeShelf>(3)
@@ -238,7 +244,7 @@ class ListeningHistoryRepository(
 
         val topArtists = computeTopArtists(history, limit = 5, nowMs = nowMs)
         val topTracks = computeTopTracks(history, limit = 20, nowMs = nowMs)
-        if (topArtists.isEmpty() && topTracks.isEmpty()) {
+        if (topArtists.isEmpty() && topTracks.isEmpty() && cleanSeedArtists.isEmpty()) {
             return shelves
         }
 
@@ -273,7 +279,11 @@ class ListeningHistoryRepository(
         var firstRecSeedVideoId: String? = null
         var firstRecSeedArtistKey: String? = null
 
-        // 2. First recommendation shelf: "Because you listened to <topArtist>"
+        val isSpecificLanguage = preferredLanguage.isNotBlank() &&
+            !preferredLanguage.equals("Auto", ignoreCase = true) &&
+            !preferredLanguage.equals("Default", ignoreCase = true)
+
+        // 2. First recommendation shelf: "Because you listened to <topArtist>" (or seed artist for new users)
         if (primaryArtist != null) {
             val primaryArtistKey = normalizeArtistKey(primaryArtist)
             val seedEntry = topTracks.firstOrNull {
@@ -307,10 +317,7 @@ class ListeningHistoryRepository(
                 tracks.forEach { usedRecommendationVideoIds.add(it.videoId) }
                 firstRecSeedVideoId = seedVideoId
                 firstRecSeedArtistKey = primaryArtistKey
-                val subtitle = if (preferredLanguage.isNotBlank() &&
-                    !preferredLanguage.equals("Auto", ignoreCase = true) &&
-                    !preferredLanguage.equals("Default", ignoreCase = true)
-                ) {
+                val subtitle = if (isSpecificLanguage) {
                     "Based on your listening • $preferredLanguage"
                 } else {
                     "Similar tracks based on your listening"
@@ -323,9 +330,31 @@ class ListeningHistoryRepository(
                     )
                 )
             }
+        } else if (cleanSeedArtists.isNotEmpty()) {
+            val seedArtist = cleanSeedArtists.first()
+            val candidates = safeFetch {
+                onlineRepo.searchOnlineTracks("$seedArtist songs")
+            }
+            val tracks = filterRecommendationTracks(candidates)
+            if (tracks.isNotEmpty()) {
+                tracks.forEach { usedRecommendationVideoIds.add(it.videoId) }
+                firstRecSeedArtistKey = normalizeArtistKey(seedArtist)
+                val subtitle = if (isSpecificLanguage) {
+                    "Picked from your favorite artists • $preferredLanguage"
+                } else {
+                    "Picked from your favorite artists"
+                }
+                shelves.add(
+                    InnerTubeShelf(
+                        title = "Because you like $seedArtist",
+                        subtitle = subtitle,
+                        tracks = tracks
+                    )
+                )
+            }
         }
 
-        // 3. Second recommendation shelf: "Picked from your listening"
+        // 3. Second recommendation shelf: "Picked from your listening" (or 2nd seed artist if history < 2 artists)
         val secondarySeedEntry = topTracks.firstOrNull { entry ->
             val vid = entry.videoId?.trim()?.takeIf { it.isNotEmpty() }
             vid != null &&
@@ -339,6 +368,14 @@ class ListeningHistoryRepository(
         val secondaryArtist = topArtists.firstOrNull {
             normalizeArtistKey(it.first) != firstRecSeedArtistKey
         }?.first
+
+        val fallbackSeedArtist = if (topArtists.size < 2) {
+            cleanSeedArtists.firstOrNull {
+                normalizeArtistKey(it) != firstRecSeedArtistKey
+            }
+        } else {
+            null
+        }
 
         if (secondarySeedEntry != null) {
             val seedVid = secondarySeedEntry.videoId?.trim()?.takeIf { it.isNotEmpty() }
@@ -367,6 +404,26 @@ class ListeningHistoryRepository(
                     InnerTubeShelf(
                         title = "Picked from your listening",
                         subtitle = "Because you play $secondaryArtist",
+                        tracks = tracks
+                    )
+                )
+            }
+        } else if (fallbackSeedArtist != null) {
+            val candidates = safeFetch {
+                onlineRepo.searchOnlineTracks("$fallbackSeedArtist songs")
+            }
+            val tracks = filterRecommendationTracks(candidates)
+            if (tracks.isNotEmpty()) {
+                tracks.forEach { usedRecommendationVideoIds.add(it.videoId) }
+                val subtitle = if (isSpecificLanguage) {
+                    "Picked from your favorite artists • $preferredLanguage"
+                } else {
+                    "Picked from your favorite artists"
+                }
+                shelves.add(
+                    InnerTubeShelf(
+                        title = "Because you like $fallbackSeedArtist",
+                        subtitle = subtitle,
                         tracks = tracks
                     )
                 )

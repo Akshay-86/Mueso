@@ -1,6 +1,8 @@
 package com.akshay.musicplayer.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,23 +11,31 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
-import kotlin.math.roundToInt
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
@@ -33,11 +43,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -45,21 +56,38 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.BorderStroke
 import com.akshay.musicplayer.media.player.AudioEffectsController
-import com.akshay.musicplayer.ui.theme.LocalAccentColor
-import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveMotion
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,21 +97,15 @@ fun EqualizerBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val accent = LocalAccentColor.current
-    val isPureBlack = LocalIsPureBlack.current
-    val sheetBg = when {
-        isPureBlack -> Color(0xFF000000)
-        isDarkMode -> Color(0xFF14141E)
-        else -> Color(0xFFF9F9FB)
-    }
-    val cardBg = when {
-        isPureBlack -> Color(0xFF0C0C0C)
-        isDarkMode -> Color(0xFF1F1F2E)
-        else -> Color(0xFFEEEEF2)
-    }
-    val cardBorder = if (isPureBlack) BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)) else null
-    val textPrimary = if (isDarkMode || isPureBlack) Color.White else Color(0xFF111115)
-    val textSecondary = if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.6f) else Color(0xFF707078)
+    val colorScheme = MaterialTheme.colorScheme
+    val accent = colorScheme.primary
+    val onAccent = colorScheme.onPrimary
+
+    val sheetBg = colorScheme.surfaceContainerLow
+    val cardBg = colorScheme.surfaceContainer
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
+    val closeBtnBg = colorScheme.surfaceContainerHighest
 
     val isEqEnabled by effectsController.isEnabled.collectAsState()
     val presetName by effectsController.presetName.collectAsState()
@@ -101,21 +123,10 @@ fun EqualizerBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 36.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.20f))
-                )
-            }
+            BottomSheetDefaults.DragHandle(color = colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
         }
     ) {
         Column(
@@ -124,7 +135,7 @@ fun EqualizerBottomSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header
             Row(
@@ -134,40 +145,47 @@ fun EqualizerBottomSheet(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.GraphicEq,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.GraphicEq,
+                        contentDescription = null,
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
+                        shape = ExpressiveClover4Shape,
+                        size = 44.dp,
+                        iconSize = 22.dp
+                    )
                     Column {
                         Text(
                             text = "Equalizer & DSP",
-                            color = textPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp
+                            ),
+                            color = textPrimary
                         )
                         Text(
                             text = if (isBitPerfectEnabled) "Bit-Perfect Mode (DSP Bypassed)"
-                                   else if (isEqEnabled) "DSP Active • $presetName"
-                                   else "Equalizer Disabled",
-                            color = if (isBitPerfectEnabled) Color(0xFFFFA726) else textSecondary,
-                            fontSize = 12.sp
+                            else if (isEqEnabled) "DSP Active • $presetName"
+                            else "Equalizer Disabled",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = if (isBitPerfectEnabled) colorScheme.tertiary else textSecondary
                         )
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     val isChecked = isEqEnabled && !isBitPerfectEnabled
                     Switch(
                         checked = isChecked,
@@ -177,8 +195,8 @@ fun EqualizerBottomSheet(
                             AnimatedContent(
                                 targetState = isChecked,
                                 transitionSpec = {
-                                    (scaleIn(initialScale = 0.5f, animationSpec = tween(160)) + fadeIn(tween(140)))
-                                        .togetherWith(scaleOut(targetScale = 0.5f, animationSpec = tween(140)) + fadeOut(tween(100)))
+                                    (scaleIn(initialScale = 0.5f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(120)))
+                                        .togetherWith(scaleOut(targetScale = 0.5f, animationSpec = tween(120)) + fadeOut(tween(90)))
                                 },
                                 label = "EqSwitchThumbAnim"
                             ) { checkedState ->
@@ -200,26 +218,30 @@ fun EqualizerBottomSheet(
                             }
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
+                            checkedThumbColor = onAccent,
                             checkedTrackColor = accent
                         )
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = textSecondary
-                        )
-                    }
+                    ExpressiveIconBadge(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        containerColor = closeBtnBg,
+                        contentColor = textPrimary,
+                        shape = ExpressiveSquircleShape,
+                        size = 38.dp,
+                        iconSize = 18.dp,
+                        onClick = onDismiss
+                    )
                 }
             }
 
-            // Bit-Perfect Notice Card (if enabled)
+            // Borderless Bit-Perfect Notice Card
             if (isBitPerfectEnabled) {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1C0A)),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = colorScheme.tertiaryContainer
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -227,53 +249,74 @@ fun EqualizerBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
+                        ExpressiveIconBadge(
                             imageVector = Icons.Default.Hearing,
                             contentDescription = null,
-                            tint = Color(0xFFFFA726),
-                            modifier = Modifier.size(26.dp)
+                            containerColor = colorScheme.tertiary,
+                            contentColor = colorScheme.onTertiary,
+                            shape = ExpressiveSoftBurstShape,
+                            size = 42.dp,
+                            iconSize = 20.dp
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Bit-Perfect DAC Mode Active",
-                                color = Color(0xFFFFA726),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = colorScheme.onTertiaryContainer
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "All EQ and DSP effects are bypassed to send pure bit-for-bit audio to your output DAC.",
-                                color = Color.White.copy(alpha = 0.8f),
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp
+                                text = "EQ and DSP effects are bypassed to send pure audio to your DAC.",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                ),
+                                color = colorScheme.onTertiaryContainer.copy(alpha = 0.82f)
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFFFA726).copy(alpha = 0.2f))
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(ExpressivePillShape)
                                 .clickable { effectsController.setBitPerfectEnabled(false) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "Disable",
-                                color = Color(0xFFFFA726),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(ExpressivePillShape)
+                                    .background(colorScheme.onTertiaryContainer.copy(alpha = 0.14f))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Disable",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = colorScheme.onTertiaryContainer
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Presets Horizontal Row
+            // Presets Horizontal Row with Spring-Morphing Corners
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "PRESETS",
                     color = textSecondary,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.9.sp
                 )
                 Row(
                     modifier = Modifier
@@ -283,40 +326,57 @@ fun EqualizerBottomSheet(
                 ) {
                     presets.forEach { preset ->
                         val isSelected = presetName.equals(preset, ignoreCase = true)
+                        val interaction = remember { MutableInteractionSource() }
+                        val isPressed by interaction.collectIsPressedAsState()
+                        val corner by animateDpAsState(
+                            targetValue = if (isSelected) 24.dp else 14.dp,
+                            animationSpec = ExpressiveMotion.spatialSpring(),
+                            label = "eqPresetCorner_$preset"
+                        )
+                        val bg by animateColorAsState(
+                            targetValue = if (isSelected) accent else cardBg,
+                            animationSpec = ExpressiveMotion.effectsSpring(),
+                            label = "eqPresetBg_$preset"
+                        )
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(
-                                    if (isSelected) accent
-                                    else cardBg
-                                )
-                                .then(
-                                    if (isPureBlack && !isSelected) {
-                                        Modifier.border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
-                                    } else Modifier
-                                )
-                                .clickable(enabled = !isBitPerfectEnabled) {
+                                .heightIn(min = 48.dp)
+                                .expressivePressScale(pressed = isPressed)
+                                .clip(RoundedCornerShape(corner))
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = null,
+                                    enabled = !isBitPerfectEnabled
+                                ) {
                                     effectsController.setEqualizerEnabled(true)
                                     effectsController.applyPreset(preset)
                                 }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .padding(vertical = 4.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = preset,
-                                color = if (isSelected) Color.White else textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(corner))
+                                    .background(bg)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = preset,
+                                    color = if (isSelected) onAccent else textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Sliders Section
+            // Borderless Tonal Sliders Card
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = cardBg),
-                border = cardBorder,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -327,8 +387,8 @@ fun EqualizerBottomSheet(
                         text = "FREQUENCY BANDS",
                         color = textSecondary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.9.sp
                     )
 
                     // Real-Time Acoustic Spline Response Curve
@@ -336,10 +396,10 @@ fun EqualizerBottomSheet(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isPureBlack) Color(0xFF141414) else if (isDarkMode) Color(0xFF181824) else Color(0xFFE4E4EE))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .height(60.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colorScheme.surfaceContainerLowest)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 val w = size.width
@@ -350,7 +410,7 @@ fun EqualizerBottomSheet(
                                     val frac = ((level - minLevelDb).toFloat() / totalRange).coerceIn(0f, 1f)
                                     val x = if (bandFreqs.size > 1) idx * (w / (bandFreqs.size - 1)) else w / 2f
                                     val y = h - (frac * h)
-                                    androidx.compose.ui.geometry.Offset(x, y)
+                                    Offset(x, y)
                                 }
 
                                 if (points.size >= 2) {
@@ -371,7 +431,7 @@ fun EqualizerBottomSheet(
                                     fillPath.lineTo(points.last().x, h)
                                     fillPath.close()
 
-                                    val curveAlpha = if (isEqEnabled && !isBitPerfectEnabled) 0.35f else 0.10f
+                                    val curveAlpha = if (isEqEnabled && !isBitPerfectEnabled) 0.36f else 0.10f
                                     drawPath(
                                         path = fillPath,
                                         brush = Brush.verticalGradient(
@@ -381,14 +441,14 @@ fun EqualizerBottomSheet(
                                     drawPath(
                                         path = strokePath,
                                         color = if (isEqEnabled && !isBitPerfectEnabled) accent else Color.Gray.copy(alpha = 0.4f),
-                                        style = Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Horizontal display with wide, finger-friendly vertical touch faders
+                    // Wide, finger-friendly vertical touch faders
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -405,8 +465,6 @@ fun EqualizerBottomSheet(
                                 maxDb = maxLevelDb,
                                 enabled = isEqEnabled && !isBitPerfectEnabled,
                                 accentColor = accent,
-                                isDarkMode = isDarkMode,
-                                isPureBlack = isPureBlack,
                                 onLevelChange = { newLevel ->
                                     effectsController.setBandLevel(index, newLevel)
                                 },
@@ -417,11 +475,10 @@ fun EqualizerBottomSheet(
                 }
             }
 
-            // Bass Boost & Studio Master Clarity
+            // Borderless Tonal Bass Boost & Studio Master Clarity Card
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = cardBg),
-                border = cardBorder,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -437,45 +494,73 @@ fun EqualizerBottomSheet(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
+                                ExpressiveIconBadge(
                                     imageVector = Icons.Default.Tune,
                                     contentDescription = null,
-                                    tint = accent,
-                                    modifier = Modifier.size(18.dp)
+                                    containerColor = accent.copy(alpha = 0.16f),
+                                    contentColor = accent,
+                                    shape = ExpressiveSquircleShape,
+                                    size = 36.dp,
+                                    iconSize = 18.dp
                                 )
                                 Text(
                                     text = "Bass Boost",
                                     color = textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
-                            Text(
-                                text = "$bassBoost%",
-                                color = accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(ExpressivePillShape)
+                                    .background(colorScheme.primaryContainer)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "$bassBoost%",
+                                    style = tabularTextStyle(
+                                        MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = RobotoFlexFamily,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    ),
+                                    color = colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
 
+                        val bassSliderState = rememberSliderState(
+                            value = bassBoost.toFloat().coerceIn(0f, 100f),
+                            trackRange = 0f..100f
+                        )
+                        LaunchedEffect(bassBoost) {
+                            if (!bassSliderState.isDragging) {
+                                bassSliderState.value = bassBoost.toFloat().coerceIn(0f, 100f)
+                            }
+                        }
                         Slider(
-                            value = bassBoost.toFloat(),
-                            onValueChange = { effectsController.setBassBoost(it.toInt()) },
-                            valueRange = 0f..100f,
+                            state = bassSliderState,
+                            onValueChange = { newValue ->
+                                bassSliderState.value = newValue
+                                effectsController.setBassBoost(newValue.toInt())
+                            },
                             enabled = !isBitPerfectEnabled,
                             colors = SliderDefaults.colors(
                                 thumbColor = accent,
                                 activeTrackColor = accent,
-                                inactiveTrackColor = textSecondary.copy(alpha = 0.2f)
+                                inactiveTrackColor = colorScheme.surfaceContainerHighest
                             )
                         )
                     }
 
                     // Studio Master Clarity
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -484,18 +569,21 @@ fun EqualizerBottomSheet(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(
+                            ExpressiveIconBadge(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = if (isClarityEnabled) accent else textSecondary,
-                                modifier = Modifier.size(20.dp)
+                                containerColor = if (isClarityEnabled) accent.copy(alpha = 0.18f) else closeBtnBg,
+                                contentColor = if (isClarityEnabled) accent else textSecondary,
+                                shape = ExpressiveCookie9Shape,
+                                size = 36.dp,
+                                iconSize = 18.dp
                             )
                             Column {
                                 Text(
                                     text = "Studio Master Clarity",
                                     color = textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "Expands acoustic air sparkle & dynamic punch",
@@ -514,8 +602,8 @@ fun EqualizerBottomSheet(
                                 AnimatedContent(
                                     targetState = isClarityChecked,
                                     transitionSpec = {
-                                        (scaleIn(initialScale = 0.5f, animationSpec = tween(160)) + fadeIn(tween(140)))
-                                            .togetherWith(scaleOut(targetScale = 0.5f, animationSpec = tween(140)) + fadeOut(tween(100)))
+                                        (scaleIn(initialScale = 0.5f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(120)))
+                                            .togetherWith(scaleOut(targetScale = 0.5f, animationSpec = tween(120)) + fadeOut(tween(90)))
                                     },
                                     label = "ClaritySwitchThumbAnim"
                                 ) { checkedState ->
@@ -537,7 +625,7 @@ fun EqualizerBottomSheet(
                                 }
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
+                                checkedThumbColor = onAccent,
                                 checkedTrackColor = accent
                             )
                         )
@@ -556,13 +644,12 @@ private fun EqualizerFaderBar(
     maxDb: Int,
     enabled: Boolean,
     accentColor: Color,
-    isDarkMode: Boolean,
-    isPureBlack: Boolean = false,
     onLevelChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val textPrimary = if (isDarkMode || isPureBlack) Color.White else Color(0xFF111115)
-    val textSecondary = if (isDarkMode || isPureBlack) Color.White.copy(alpha = 0.6f) else Color(0xFF707078)
+    val colorScheme = MaterialTheme.colorScheme
+    val textPrimary = colorScheme.onSurface
+    val textSecondary = colorScheme.onSurfaceVariant
     val label = if (freqHz >= 1000) {
         val k = freqHz / 1000f
         if (k == k.toInt().toFloat()) "${k.toInt()}k" else "${k}k"
@@ -579,27 +666,31 @@ private fun EqualizerFaderBar(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
     ) {
-        // dB Label Badge
+        // Tabular dB Pill Badge
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(ExpressivePillShape)
                 .background(
-                    if (levelDb != 0 && enabled) accentColor.copy(alpha = 0.18f)
-                    else if (isPureBlack) Color.White.copy(alpha = 0.06f)
-                    else if (isDarkMode) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
+                    if (levelDb != 0 && enabled) colorScheme.primaryContainer
+                    else colorScheme.surfaceContainerHighest
                 )
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .padding(horizontal = 7.dp, vertical = 3.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (levelDb > 0) "+${levelDb}dB" else "${levelDb}dB",
-                color = if (levelDb != 0 && enabled) accentColor else textSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold
+                style = tabularTextStyle(
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                ),
+                color = if (levelDb != 0 && enabled) colorScheme.onPrimaryContainer else textSecondary
             )
         }
 
-        // Vertical Fader Touch Area (Generous studio touch targets: 28dp capsule track, 52x36dp tactile knob)
+        // Borderless Tactile Vertical Fader Touch Area
         BoxWithConstraints(
             modifier = Modifier
                 .height(200.dp)
@@ -607,7 +698,7 @@ private fun EqualizerFaderBar(
                 .pointerInput(enabled, minDb, maxDb) {
                     if (!enabled) return@pointerInput
                     detectTapGestures { offset ->
-                        val thumbHeightPx = 36.dp.toPx()
+                        val thumbHeightPx = 34.dp.toPx()
                         val availableTravel = (size.height - thumbHeightPx).coerceAtLeast(1f)
                         val touchY = (offset.y - thumbHeightPx / 2f).coerceIn(0f, availableTravel)
                         val frac = 1f - (touchY / availableTravel)
@@ -623,7 +714,7 @@ private fun EqualizerFaderBar(
                     if (!enabled) return@pointerInput
                     detectVerticalDragGestures { change, _ ->
                         change.consume()
-                        val thumbHeightPx = 36.dp.toPx()
+                        val thumbHeightPx = 34.dp.toPx()
                         val availableTravel = (size.height - thumbHeightPx).coerceAtLeast(1f)
                         val touchY = (change.position.y - thumbHeightPx / 2f).coerceIn(0f, availableTravel)
                         val frac = 1f - (touchY / availableTravel)
@@ -638,40 +729,25 @@ private fun EqualizerFaderBar(
             contentAlignment = Alignment.Center
         ) {
             val faderHeight = maxHeight
-            val thumbHeight = 36.dp
+            val thumbHeight = 34.dp
             val travel = faderHeight - thumbHeight
 
-            // Thick Capsule Background Track (28dp wide!)
+            // Thick borderless capsule background track
             Box(
                 modifier = Modifier
-                    .width(28.dp)
+                    .width(26.dp)
                     .height(faderHeight - 8.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        when {
-                            isPureBlack -> Color(0xFF141414)
-                            isDarkMode -> Color(0xFF1B1B26)
-                            else -> Color(0xFFE4E4EC)
-                        }
-                    )
-                    .border(
-                        1.dp,
-                        when {
-                            isPureBlack -> Color.White.copy(alpha = 0.08f)
-                            isDarkMode -> Color.White.copy(alpha = 0.08f)
-                            else -> Color.Black.copy(alpha = 0.06f)
-                        },
-                        RoundedCornerShape(14.dp)
-                    )
+                    .clip(ExpressivePillShape)
+                    .background(colorScheme.surfaceContainerLowest)
             )
 
             // Center 0 dB Detent line
             Box(
                 modifier = Modifier
-                    .width(36.dp)
+                    .width(34.dp)
                     .height(2.dp)
                     .clip(CircleShape)
-                    .background(textSecondary.copy(alpha = 0.45f))
+                    .background(textSecondary.copy(alpha = 0.42f))
             )
 
             // Active Track Fill from center (0 dB) to thumb position
@@ -684,72 +760,60 @@ private fun EqualizerFaderBar(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = fillTop)
-                        .width(28.dp)
+                        .width(26.dp)
                         .height(fillHeight)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accentColor.copy(alpha = 0.85f))
+                        .clip(ExpressivePillShape)
+                        .background(accentColor.copy(alpha = 0.88f))
                 )
             }
 
-            // Draggable Tactile Fader Knob / Thumb (52dp wide x 36dp high)
+            // Draggable borderless tactile fader knob
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = travel * (1f - fraction))
-                    .width(52.dp)
+                    .width(48.dp)
                     .height(thumbHeight)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(ExpressiveSquircleShape)
                     .background(
-                        if (enabled) {
-                            when {
-                                isPureBlack -> Color(0xFF222222)
-                                isDarkMode -> Color(0xFF28283C)
-                                else -> Color.White
-                            }
-                        } else {
-                            when {
-                                isPureBlack -> Color(0xFF121212)
-                                isDarkMode -> Color(0xFF181822)
-                                else -> Color(0xFFE0E0E6)
-                            }
-                        }
-                    )
-                    .border(
-                        width = 1.5.dp,
-                        color = if (enabled) accentColor else textSecondary.copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(12.dp)
+                        if (enabled) colorScheme.surfaceContainerHighest
+                        else colorScheme.surfaceContainerHigh
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                // Tactile horizontal LED glow strip & ridges on the fader knob
                 Column(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(26.dp)
+                            .width(24.dp)
                             .height(3.dp)
-                            .clip(CircleShape)
+                            .clip(ExpressivePillShape)
                             .background(if (enabled) accentColor else textSecondary.copy(alpha = 0.4f))
                     )
                     Box(
                         modifier = Modifier
-                            .width(18.dp)
+                            .width(16.dp)
                             .height(2.dp)
-                            .clip(CircleShape)
-                            .background(if (enabled) accentColor.copy(alpha = 0.6f) else textSecondary.copy(alpha = 0.25f))
+                            .clip(ExpressivePillShape)
+                            .background(if (enabled) accentColor.copy(alpha = 0.55f) else textSecondary.copy(alpha = 0.25f))
                     )
                 }
             }
         }
 
-        // Frequency Label
+        // Tabular Frequency Label
         Text(
             text = label,
-            color = textPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
+            style = tabularTextStyle(
+                MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            ),
+            color = textPrimary
         )
     }
 }

@@ -9,23 +9,58 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -37,13 +72,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.BuildConfig
 import com.akshay.musicplayer.R
+import com.akshay.musicplayer.ui.components.ExpressiveIconBadge
+import com.akshay.musicplayer.ui.components.ExpressiveSegmentedGroup
+import com.akshay.musicplayer.ui.components.ExpressiveSegmentedItem
+import com.akshay.musicplayer.ui.components.LivingShapeBackdrop
+import com.akshay.musicplayer.ui.components.LocalAppSnackbar
+import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
+import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
+import com.akshay.musicplayer.ui.theme.ExpressiveFlowerShape
+import com.akshay.musicplayer.ui.theme.ExpressivePillShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
+import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
+import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.expressivePressScale
+import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val AccentColor: Color
-    @Composable
-    get() = com.akshay.musicplayer.ui.theme.LocalAccentColor.current
+private data class AboutLinkData(
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+    val badgeShape: Shape,
+    val url: String
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,16 +108,25 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val snackbar = LocalAppSnackbar.current
+    val colorScheme = MaterialTheme.colorScheme
 
     BackHandler(onBack = onBackClick)
 
-    val isPureBlack = com.akshay.musicplayer.ui.theme.LocalIsPureBlack.current
-    val bgColor = if (isPureBlack) Color(0xFF000000) else if (isDarkMode) Color(0xFF0F0F0F) else Color(0xFFF2F2F7)
-    val cardBg = if (isPureBlack) Color(0xFF0D0D0D) else if (isDarkMode) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-    val textPrimary = if (isDarkMode) Color.White else Color(0xFF1D1D1F)
-    val textSub = if (isDarkMode) Color.White.copy(alpha = 0.6f) else Color(0xFF6E6E73)
-    val dividerColor = if (isPureBlack) Color.White.copy(alpha = 0.06f) else if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
-    val cardCorner = com.akshay.musicplayer.ui.theme.LocalCornerRadius.current.radiusDp
+    fun notifyCopied(message: String) {
+        if (snackbar != null) {
+            snackbar.show(message)
+        } else {
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val heroCardBg = Brush.linearGradient(
+        colors = listOf(
+            colorScheme.primaryContainer.copy(alpha = 0.88f),
+            colorScheme.surfaceContainerHigh
+        )
+    )
 
     val appVersion = remember {
         val name = BuildConfig.VERSION_NAME
@@ -72,120 +136,289 @@ fun AboutScreen(
     val buildTimeFormatted = remember {
         try {
             if (BuildConfig.BUILD_TIME_MILLIS > 0) {
-                SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault()).format(Date(BuildConfig.BUILD_TIME_MILLIS))
+                SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault())
+                    .format(Date(BuildConfig.BUILD_TIME_MILLIS))
             } else "N/A"
         } catch (_: Exception) {
             "N/A"
         }
     }
-
     val supportedAbi = remember {
         Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+    }
+
+    val developerLinks = remember {
+        listOf(
+            AboutLinkData(
+                icon = Icons.Default.Person,
+                title = "Created by Akshay",
+                subtitle = "@Akshay-86 on GitHub",
+                badgeShape = ExpressiveCookie9Shape,
+                url = "https://github.com/Akshay-86"
+            ),
+            AboutLinkData(
+                icon = Icons.Default.Code,
+                title = "GitHub Repository",
+                subtitle = "Source code, releases & contributions",
+                badgeShape = ExpressiveSquircleShape,
+                url = "https://github.com/Akshay-86/Mueso"
+            ),
+            AboutLinkData(
+                icon = Icons.Default.BugReport,
+                title = "Report an Issue",
+                subtitle = "Suggest features or submit bug reports",
+                badgeShape = ExpressiveClover4Shape,
+                url = "https://github.com/Akshay-86/Mueso/issues"
+            )
+        )
+    }
+
+    val specRows = remember(context.packageName, appVersion, gitSha, supportedAbi, buildTimeFormatted) {
+        listOf(
+            "Package Name" to context.packageName,
+            "Version" to appVersion,
+            "Commit Hash" to gitSha,
+            "Architecture ABI" to supportedAbi,
+            "Build Time" to buildTimeFormatted,
+            "Android Version" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+        )
+    }
+
+    val creditLinks = remember {
+        listOf(
+            AboutLinkData(
+                icon = Icons.Default.Favorite,
+                title = "Resso (by ByteDance)",
+                subtitle = "Core UI/UX inspiration for Mueso's reels-style vertical music player (now discontinued)",
+                badgeShape = ExpressiveSoftBurstShape,
+                url = "https://en.wikipedia.org/wiki/Resso"
+            ),
+            AboutLinkData(
+                icon = Icons.Default.MusicNote,
+                title = "Zuno (by @noFAYZ)",
+                subtitle = "Desktop YouTube Music client; streaming strategies & reference",
+                badgeShape = ExpressiveCookie9Shape,
+                url = "https://github.com/noFAYZ/zuno"
+            ),
+            AboutLinkData(
+                icon = Icons.Default.Shield,
+                title = "SponsorBlock API",
+                subtitle = "Crowd-sourced database for skipping non-music segments",
+                badgeShape = ExpressiveClover4Shape,
+                url = "https://sponsor.ajay.app"
+            ),
+            AboutLinkData(
+                icon = Icons.Default.Lyrics,
+                title = "LRCLIB API",
+                subtitle = "Community-driven synchronized karaoke lyrics provider",
+                badgeShape = ExpressiveSquircleShape,
+                url = "https://lrclib.net"
+            ),
+            AboutLinkData(
+                icon = Icons.Default.PlayCircle,
+                title = "android-youtube-player",
+                subtitle = "Headless IFrame audio engine by Pierfrancesco Soffritti",
+                badgeShape = ExpressiveFlowerShape,
+                url = "https://github.com/PierfrancescoSoffritti/android-youtube-player"
+            ),
+            AboutLinkData(
+                icon = Icons.AutoMirrored.Filled.Label,
+                title = "JAudioTagger",
+                subtitle = "Audio tagging library by Adrien Poupa for ID3 & MP4 metadata",
+                badgeShape = ExpressiveCookie9Shape,
+                url = "https://github.com/AdrienPoupa/jaudiotagger"
+            )
+        )
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("About Mueso", color = textPrimary, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = textPrimary)
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "About",
+                            color = colorScheme.onSurface,
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp
+                        )
+                        Text(
+                            text = "Mueso",
+                            color = colorScheme.primary,
+                            fontFamily = RobotoFlexItalicFamily,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-0.4).sp
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = bgColor)
+                navigationIcon = {
+                    ExpressiveIconBadge(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        containerColor = colorScheme.surfaceContainerHigh,
+                        contentColor = colorScheme.onSurface,
+                        shape = ExpressiveSquircleShape,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        modifier = Modifier.padding(start = 8.dp),
+                        onClick = onBackClick
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colorScheme.surface)
             )
         },
-        containerColor = bgColor
+        containerColor = colorScheme.surface
     ) { innerPadding ->
+        val bottomOverlayPadding = LocalBottomOverlayPadding.current +
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(top = 6.dp, bottom = bottomOverlayPadding)
         ) {
-            // ─── 1. Hero Header Banner ───
+            // ─── 1. Hero Header Banner with LivingShapeBackdrop ───
             item {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(cardBg)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .clip(RoundedCornerShape(32.dp))
+                        .background(heroCardBg)
                 ) {
-                    // Official App Logo
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_logo),
-                        contentDescription = "Mueso Logo",
+                    LivingShapeBackdrop(
+                        modifier = Modifier.matchParentSize(),
+                        seedKey = "about_hero",
+                        colors = listOf(
+                            colorScheme.primary.copy(alpha = 0.14f),
+                            colorScheme.tertiary.copy(alpha = 0.16f),
+                            colorScheme.secondary.copy(alpha = 0.18f)
+                        ),
+                        shapeCount = 3
+                    )
+
+                    Column(
                         modifier = Modifier
-                            .size(80.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                    )
-
-                    Text(
-                        text = "Mueso",
-                        color = textPrimary,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp
-                    )
-
-                    Text(
-                        text = "Fast, Modern & Beautiful Music Experience",
-                        color = textSub,
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    // Version & Build Badges
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 30.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = AccentColor.copy(alpha = 0.15f)
+                        Box(
+                            modifier = Modifier.size(104.dp),
+                            contentAlignment = Alignment.Center
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(104.dp)
+                                    .clip(ExpressiveFlowerShape)
+                                    .background(colorScheme.primary.copy(alpha = 0.16f))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(86.dp)
+                                    .clip(ExpressiveCookie9Shape)
+                                    .background(colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_logo),
+                                    contentDescription = "Mueso Logo",
+                                    modifier = Modifier
+                                        .size(66.dp)
+                                        .clip(ExpressiveSquircleShape)
+                                )
+                            }
+                        }
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = appVersion,
-                                color = AccentColor,
-                                fontSize = 12.sp,
+                                text = "Mueso",
+                                color = colorScheme.onPrimaryContainer,
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-0.9).sp
+                            )
+                            Text(
+                                text = "fast, fluid & expressive.",
+                                color = colorScheme.primary,
+                                fontFamily = RobotoFlexItalicFamily,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                letterSpacing = (-0.2).sp
                             )
                         }
 
-                        if (gitSha.isNotBlank() && gitSha != "dev") {
+                        Text(
+                            text = "Modern Material 3 Expressive music experience crafted for offline & streaming listening.",
+                            color = colorScheme.onSurfaceVariant,
+                            fontFamily = RobotoFlexFamily,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Medium
+                        )
+
+                        // Version & Build Badges
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (isDarkMode) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
-                                modifier = Modifier.clickable {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("Commit SHA", gitSha))
-                                    Toast.makeText(context, "Copied commit SHA: $gitSha", Toast.LENGTH_SHORT).show()
-                                }
+                                shape = ExpressivePillShape,
+                                color = colorScheme.primary
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                Text(
+                                    text = appVersion,
+                                    color = colorScheme.onPrimary,
+                                    fontFamily = RobotoFlexFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = tabularTextStyle(MaterialTheme.typography.labelMedium),
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
+                                )
+                            }
+
+                            if (gitSha.isNotBlank() && gitSha != "dev") {
+                                Surface(
+                                    shape = ExpressivePillShape,
+                                    color = colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
+                                    modifier = Modifier
+                                        .clip(ExpressivePillShape)
+                                        .clickable {
+                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("Commit SHA", gitSha))
+                                            notifyCopied("Copied commit SHA: $gitSha")
+                                        }
                                 ) {
-                                    Icon(
-                                        Icons.Default.Code,
-                                        contentDescription = null,
-                                        tint = textSub,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = gitSha,
-                                        color = textSub,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Code,
+                                            contentDescription = null,
+                                            tint = colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = gitSha,
+                                            color = colorScheme.onSurface,
+                                            fontFamily = RobotoFlexFamily,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = tabularTextStyle(MaterialTheme.typography.labelSmall)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -193,99 +426,47 @@ fun AboutScreen(
                 }
             }
 
-
-            // ─── 2. Developer & Links ───
+            // ─── 2. Developer & Community (ExpressiveSegmentedGroup) ───
             item {
-                Text(
-                    text = "Developer & Community",
-                    color = AccentColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(cardCorner))
-                        .background(cardBg)
-                        .padding(vertical = 4.dp)
-                ) {
-                    LinkRow(
-                        icon = Icons.Default.Person,
-                        title = "Created by Akshay",
-                        subtitle = "@Akshay-86 on GitHub",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://github.com/Akshay-86")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
-                    HorizontalDivider(color = dividerColor)
-                    LinkRow(
-                        icon = Icons.Default.Code,
-                        title = "GitHub Repository",
-                        subtitle = "Source code, releases & contributions",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://github.com/Akshay-86/Mueso")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
-                    HorizontalDivider(color = dividerColor)
-                    LinkRow(
-                        icon = Icons.Default.BugReport,
-                        title = "Report an Issue",
-                        subtitle = "Suggest features or submit bug reports",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://github.com/Akshay-86/Mueso/issues")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
+                AboutSectionHeader("Developer & Community")
+                ExpressiveSegmentedGroup {
+                    developerLinks.forEachIndexed { index, link ->
+                        ExpressiveSegmentedItem(
+                            index = index,
+                            count = developerLinks.size,
+                            containerColor = colorScheme.surfaceContainer,
+                            onClick = {
+                                try {
+                                    uriHandler.openUri(link.url)
+                                } catch (_: Exception) {}
+                            }
+                        ) {
+                            LinkRowContent(link = link)
+                        }
+                    }
                 }
             }
 
-            // ─── 3. Build & System Info ───
+            // ─── 3. Build & System Info (ExpressiveSegmentedGroup) ───
             item {
-                Text(
-                    text = "Build & System Information",
-                    color = AccentColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                AboutSectionHeader("Build & System Information")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExpressiveSegmentedGroup {
+                        specRows.forEachIndexed { index, (label, value) ->
+                            ExpressiveSegmentedItem(
+                                index = index,
+                                count = specRows.size,
+                                containerColor = colorScheme.surfaceContainer
+                            ) {
+                                InfoRowContent(label = label, value = value)
+                            }
+                        }
+                    }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(cardCorner))
-                        .background(cardBg)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    InfoRow("Package Name", context.packageName, textPrimary, textSub)
-                    HorizontalDivider(color = dividerColor)
-                    InfoRow("Version", appVersion, textPrimary, textSub)
-                    HorizontalDivider(color = dividerColor)
-                    InfoRow("Commit Hash", gitSha, textPrimary, textSub)
-                    HorizontalDivider(color = dividerColor)
-                    InfoRow("Architecture ABI", supportedAbi, textPrimary, textSub)
-                    HorizontalDivider(color = dividerColor)
-                    InfoRow("Build Time", buildTimeFormatted, textPrimary, textSub)
-                    HorizontalDivider(color = dividerColor)
-                    InfoRow("Android Version", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", textPrimary, textSub)
-                    HorizontalDivider(color = dividerColor)
+                    val copyInteraction = remember { MutableInteractionSource() }
+                    val copyPressed by copyInteraction.collectIsPressedAsState()
 
-                    FilledTonalButton(
+                    Button(
                         onClick = {
                             val specs = """
                                 Mueso Diagnostic Specs:
@@ -297,171 +478,112 @@ fun AboutScreen(
                             """.trimIndent()
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(ClipData.newPlainText("Mueso Diagnostic Specs", specs))
-                            Toast.makeText(context, "Copied diagnostic specs to clipboard", Toast.LENGTH_SHORT).show()
+                            notifyCopied("Copied diagnostic specs to clipboard")
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        interactionSource = copyInteraction,
+                        shape = ExpressivePillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colorScheme.primaryContainer,
+                            contentColor = colorScheme.onPrimaryContainer
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp)
+                            .heightIn(min = 50.dp)
+                            .expressivePressScale(copyPressed)
                     ) {
                         Icon(
                             Icons.Default.ContentCopy,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Copy Diagnostic Specs",
+                            fontFamily = RobotoFlexFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = 13.5.sp
                         )
                     }
                 }
             }
 
-            // ─── 4. Credits & Inspirations ───
+            // ─── 4. Credits & Inspirations (ExpressiveSegmentedGroup) ───
             item {
-                Text(
-                    text = "Credits & Inspirations",
-                    color = AccentColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(cardCorner))
-                        .background(cardBg)
-                        .padding(vertical = 4.dp)
-                ) {
-                    LinkRow(
-                        icon = Icons.Default.Favorite,
-                        title = "Resso (by ByteDance)",
-                        subtitle = "Core UI/UX inspiration for Mueso's reels-style vertical music player (now discontinued)",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://en.wikipedia.org/wiki/Resso")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
-                    HorizontalDivider(color = dividerColor)
-                    LinkRow(
-                        icon = Icons.Default.MusicNote,
-                        title = "Zuno (by @noFAYZ)",
-                        subtitle = "Desktop YouTube Music client; streaming strategies & reference",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://github.com/noFAYZ/zuno")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
-                    HorizontalDivider(color = dividerColor)
-                    LinkRow(
-                        icon = Icons.Default.Shield,
-                        title = "SponsorBlock API",
-                        subtitle = "Crowd-sourced database for skipping non-music segments",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://sponsor.ajay.app")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
-                    HorizontalDivider(color = dividerColor)
-                    LinkRow(
-                        icon = Icons.Default.Lyrics,
-                        title = "LRCLIB API",
-                        subtitle = "Community-driven synchronized karaoke lyrics provider",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://lrclib.net")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
-                    HorizontalDivider(color = dividerColor)
-                    LinkRow(
-                        icon = Icons.Default.PlayCircle,
-                        title = "android-youtube-player",
-                        subtitle = "Headless IFrame audio engine by Pierfrancesco Soffritti",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://github.com/PierfrancescoSoffritti/android-youtube-player")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
-                    HorizontalDivider(color = dividerColor)
-                    LinkRow(
-                        icon = Icons.AutoMirrored.Filled.Label,
-                        title = "JAudioTagger",
-                        subtitle = "Audio tagging library by Adrien Poupa for ID3 & MP4 metadata",
-                        onClick = {
-                            try {
-                                uriHandler.openUri("https://github.com/AdrienPoupa/jaudiotagger")
-                            } catch (_: Exception) {}
-                        },
-                        textPrimary = textPrimary,
-                        textSub = textSub
-                    )
+                AboutSectionHeader("Credits & Inspirations")
+                ExpressiveSegmentedGroup {
+                    creditLinks.forEachIndexed { index, link ->
+                        ExpressiveSegmentedItem(
+                            index = index,
+                            count = creditLinks.size,
+                            containerColor = colorScheme.surfaceContainer,
+                            onClick = {
+                                try {
+                                    uriHandler.openUri(link.url)
+                                } catch (_: Exception) {}
+                            }
+                        ) {
+                            LinkRowContent(link = link)
+                        }
+                    }
                 }
             }
 
             // ─── 5. License ───
             item {
-                Text(
-                    text = "License",
-                    color = AccentColor,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(cardCorner))
-                        .background(cardBg)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                AboutSectionHeader("License")
+                ExpressiveSegmentedGroup {
+                    ExpressiveSegmentedItem(
+                        index = 0,
+                        count = 1,
+                        containerColor = colorScheme.surfaceContainer
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(AccentColor.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = AccentColor, modifier = Modifier.size(20.dp))
-                        }
-                        Column {
-                            Text("MIT License", color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text("Free and Open Source Software", color = textSub, fontSize = 12.sp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                ExpressiveIconBadge(
+                                    imageVector = Icons.Default.VerifiedUser,
+                                    contentDescription = null,
+                                    containerColor = colorScheme.secondaryContainer,
+                                    contentColor = colorScheme.onSecondaryContainer,
+                                    shape = ExpressiveCookie9Shape,
+                                    size = 44.dp,
+                                    iconSize = 21.dp
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "MIT License",
+                                        color = colorScheme.onSurface,
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.2).sp
+                                    )
+                                    Text(
+                                        text = "Free and Open Source Software",
+                                        color = colorScheme.onSurfaceVariant,
+                                        fontFamily = RobotoFlexFamily,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "Mueso is 100% free and open-source software distributed under the MIT License.",
+                                color = colorScheme.onSurfaceVariant,
+                                fontFamily = RobotoFlexFamily,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp
+                            )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Mueso is 100% free and open-source software distributed under the MIT License.",
-                        color = textSub,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
                 }
             }
 
@@ -470,20 +592,23 @@ fun AboutScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Crafted with passion for music lovers",
-                        color = textSub,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        text = "crafted with passion for music lovers",
+                        color = colorScheme.onSurfaceVariant,
+                        fontFamily = RobotoFlexItalicFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "© 2026 Mueso",
-                        color = textSub.copy(alpha = 0.7f),
-                        fontSize = 11.sp
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        fontFamily = RobotoFlexFamily,
+                        fontSize = 11.5.sp,
+                        style = tabularTextStyle(MaterialTheme.typography.labelSmall)
                     )
                 }
             }
@@ -492,18 +617,25 @@ fun AboutScreen(
 }
 
 @Composable
-private fun LinkRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    textPrimary: Color,
-    textSub: Color
-) {
+private fun AboutSectionHeader(title: String) {
+    Text(
+        text = title,
+        color = MaterialTheme.colorScheme.primary,
+        fontFamily = RobotoFlexFamily,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = (-0.25).sp,
+        modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun LinkRowContent(link: AboutLinkData) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .defaultMinSize(minHeight = 62.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -513,44 +645,74 @@ private fun LinkRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(AccentColor.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = AccentColor, modifier = Modifier.size(20.dp))
-            }
+            ExpressiveIconBadge(
+                imageVector = link.icon,
+                contentDescription = null,
+                containerColor = colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
+                shape = link.badgeShape,
+                size = 42.dp,
+                iconSize = 20.dp
+            )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = textSub, fontSize = 12.sp)
+                Text(
+                    text = link.title,
+                    color = colorScheme.onSurface,
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = link.subtitle,
+                    color = colorScheme.onSurfaceVariant,
+                    fontFamily = RobotoFlexFamily,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                )
             }
         }
-        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = textSub, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            Icons.AutoMirrored.Filled.OpenInNew,
+            contentDescription = null,
+            tint = colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
 @Composable
-private fun InfoRow(
+private fun InfoRowContent(
     label: String,
-    value: String,
-    textPrimary: Color,
-    textSub: Color
+    value: String
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = textSub, fontSize = 13.sp)
         Text(
-            value,
-            color = textPrimary,
+            text = label,
+            color = colorScheme.onSurfaceVariant,
+            fontFamily = RobotoFlexFamily,
             fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(end = 12.dp)
+        )
+        Text(
+            text = value,
+            color = colorScheme.onSurface,
+            fontFamily = RobotoFlexFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            style = tabularTextStyle(MaterialTheme.typography.bodyMedium),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f, fill = false)
         )
     }
 }
