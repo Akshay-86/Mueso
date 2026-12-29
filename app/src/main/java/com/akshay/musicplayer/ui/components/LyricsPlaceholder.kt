@@ -16,8 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 
 @Composable
 fun LyricsPlaceholder(
@@ -51,7 +51,7 @@ fun LyricsPlaceholder(
             Text(
                 text = "You were the shadow\nto my light",
                 style = MaterialTheme.typography.displayMedium.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 36.sp,
                     lineHeight = 44.sp,
                     letterSpacing = (-0.6).sp,
@@ -67,7 +67,7 @@ fun LyricsPlaceholder(
             Text(
                 text = "Did you feel us",
                 style = MaterialTheme.typography.displaySmall.copy(
-                    fontFamily = RobotoFlexItalicFamily,
+                    fontFamily = ActiveAppItalicFontFamily,
                     fontSize = 24.sp,
                     lineHeight = 32.sp,
                     letterSpacing = (-0.25).sp,

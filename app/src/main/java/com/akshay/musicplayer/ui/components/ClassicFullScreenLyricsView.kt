@@ -109,8 +109,8 @@ import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
 import com.akshay.musicplayer.ui.theme.LocalLyricsFontSize
 import com.akshay.musicplayer.ui.theme.MorphPolygonShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.LyricsFetchStatus
@@ -260,7 +260,7 @@ fun ClassicFullScreenLyricsView(
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.3).sp
                         ),
@@ -271,7 +271,7 @@ fun ClassicFullScreenLyricsView(
                     Text(
                         text = track.artist,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = RobotoFlexItalicFamily
+                            fontFamily = ActiveAppItalicFontFamily
                         ),
                         color = textSecondary,
                         maxLines = 1,
@@ -366,7 +366,7 @@ fun ClassicFullScreenLyricsView(
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             color = textPrimary,
                             fontWeight = FontWeight.SemiBold
                         ),
@@ -495,7 +495,7 @@ fun ClassicFullScreenLyricsView(
                             Text(
                                 text = "Sync offset",
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = textPrimary
@@ -510,7 +510,7 @@ fun ClassicFullScreenLyricsView(
                                     text = formattedOffset,
                                     style = tabularTextStyle(
                                         MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     ),
@@ -587,7 +587,7 @@ fun ClassicFullScreenLyricsView(
                                     Text(
                                         text = "Reset",
                                         style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontWeight = FontWeight.ExtraBold
                                         ),
                                         color = textPrimary,
@@ -618,7 +618,7 @@ fun ClassicFullScreenLyricsView(
                             Text(
                                 text = "Searching lyrics candidates online...",
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.Medium
                                 ),
                                 color = textSecondary
@@ -638,7 +638,7 @@ fun ClassicFullScreenLyricsView(
                                 text = "Found ${currentCandidates.size} Matches",
                                 style = tabularTextStyle(
                                     MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = (-0.2).sp
                                     )
@@ -658,7 +658,7 @@ fun ClassicFullScreenLyricsView(
                                     Text(
                                         text = "Show lyrics",
                                         style = MaterialTheme.typography.labelLarge.copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
                                         color = textPrimary
@@ -685,7 +685,7 @@ fun ClassicFullScreenLyricsView(
                                     Text(
                                         text = "No matches found for \"$searchQuery\"",
                                         style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontWeight = FontWeight.Medium
                                         ),
                                         color = textSecondary,
@@ -728,7 +728,7 @@ fun ClassicFullScreenLyricsView(
                             Text(
                                 text = "Searching lyrics for \"${track.title}\"...",
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.Medium
                                 ),
                                 color = textSecondary,
@@ -737,7 +737,7 @@ fun ClassicFullScreenLyricsView(
                         }
                     }
                 } else if (lyrics != null && lyrics.lines.isNotEmpty()) {
-                    // ── ALL LYRICS AT ONCE, EMPHASIZED RobotoFlexItalicFamily ACTIVE LINE, AUTO-SCROLL ──
+                    // ── ALL LYRICS AT ONCE, EMPHASIZED ActiveAppItalicFontFamily ACTIVE LINE, AUTO-SCROLL ──
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -771,7 +771,7 @@ fun ClassicFullScreenLyricsView(
                                 Text(
                                     text = line.text,
                                     style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontFamily = if (isActive) RobotoFlexItalicFamily else RobotoFlexFamily,
+                                        fontFamily = if (isActive) ActiveAppItalicFontFamily else ActiveAppFontFamily,
                                         fontSize = if (isActive) activeFontSize else inactiveFontSize,
                                         lineHeight = if (isActive) (activeFontSize.value * 1.26f).sp else (inactiveFontSize.value * 1.32f).sp,
                                         letterSpacing = if (isActive) (-0.5).sp else 0.sp
@@ -813,7 +813,7 @@ fun ClassicFullScreenLyricsView(
                             Text(
                                 text = "Plain text lyrics • Synced unavailable",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = colorScheme.onPrimaryContainer
@@ -831,7 +831,7 @@ fun ClassicFullScreenLyricsView(
                                 Text(
                                     text = line,
                                     style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 16.5.sp,
                                         lineHeight = 25.sp
                                     ),
@@ -859,7 +859,7 @@ fun ClassicFullScreenLyricsView(
                             Text(
                                 text = "No lyrics found for this song",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = (-0.3).sp
                                 ),
@@ -898,7 +898,7 @@ fun ClassicFullScreenLyricsView(
                                 Text(
                                     text = "Search Lyrics Online",
                                     style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
                                     color = colorScheme.onPrimary
@@ -945,7 +945,7 @@ fun ClassicFullScreenLyricsView(
                         text = formatTime(currentPosMs),
                         style = tabularTextStyle(
                             MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.Bold
                             )
                         ),
@@ -955,7 +955,7 @@ fun ClassicFullScreenLyricsView(
                         text = formatTime(durationMs),
                         style = tabularTextStyle(
                             MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.Bold
                             )
                         ),
@@ -1132,7 +1132,7 @@ private fun SyncPillButton(
             text = label,
             style = tabularTextStyle(
                 MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontWeight = FontWeight.ExtraBold
                 )
             ),
@@ -1186,7 +1186,7 @@ private fun FullScreenCandidateSegmentedItem(
                     Text(
                         text = item.trackName,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
                         color = colorScheme.onSurface,
@@ -1220,7 +1220,7 @@ private fun FullScreenCandidateSegmentedItem(
                             Text(
                                 text = if (item.isSynced) "Synced" else "Plain",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 10.sp
                                 ),

@@ -122,8 +122,8 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import com.akshay.musicplayer.util.BatteryOptimizationHelper
@@ -388,7 +388,7 @@ fun WelcomeScreen(
                                     Text(
                                         text = "Your music,",
                                         color = colorScheme.onSurface,
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 30.sp,
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = (-0.8).sp,
@@ -397,7 +397,7 @@ fun WelcomeScreen(
                                     Text(
                                         text = "in every shape.",
                                         color = colorScheme.primary,
-                                        fontFamily = RobotoFlexItalicFamily,
+                                        fontFamily = ActiveAppItalicFontFamily,
                                         fontSize = 28.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = (-0.5).sp,
@@ -408,7 +408,7 @@ fun WelcomeScreen(
                                 Text(
                                     text = "Step 1 of 2 • Choose your player & permissions",
                                     color = colorScheme.onSurfaceVariant,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp,
                                     textAlign = TextAlign.Center
@@ -424,7 +424,7 @@ fun WelcomeScreen(
                             Text(
                                 text = "Choose your interface",
                                 color = colorScheme.primary,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.25).sp,
@@ -500,7 +500,7 @@ fun WelcomeScreen(
                             Text(
                                 text = "Permissions & setup",
                                 color = colorScheme.onSurface,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.25).sp,
@@ -552,7 +552,7 @@ fun WelcomeScreen(
                             Text(
                                 text = "Skip Setup",
                                 color = colorScheme.primary,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -580,7 +580,7 @@ fun WelcomeScreen(
                         ) {
                             Text(
                                 text = if (allPermissionsGranted) "Next: Pick Your Vibe →" else "Grant All Permissions to Continue",
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.2).sp
@@ -629,7 +629,7 @@ fun WelcomeScreen(
                         Text(
                             text = info.title,
                             color = colorScheme.onSurface,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 18.sp,
                             letterSpacing = (-0.3).sp
@@ -641,14 +641,14 @@ fun WelcomeScreen(
                         Text(
                             text = info.whatItDoes,
                             color = colorScheme.onSurface,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 13.5.sp,
                             lineHeight = 19.sp
                         )
                         Text(
                             text = info.whenToUse,
                             color = colorScheme.onSurfaceVariant,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 12.5.sp,
                             lineHeight = 18.sp
                         )
@@ -665,7 +665,7 @@ fun WelcomeScreen(
                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Got it", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                        Text("Got it", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
                     }
                 }
             )
@@ -770,7 +770,7 @@ private fun WelcomeVibeStep(
                     Text(
                         text = "Step 2 of 2",
                         color = colorScheme.onPrimaryContainer,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -784,7 +784,7 @@ private fun WelcomeVibeStep(
                 Text(
                     text = "Tailor your music",
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = (-0.7).sp
@@ -792,7 +792,7 @@ private fun WelcomeVibeStep(
                 Text(
                     text = "just for you.",
                     color = colorScheme.primary,
-                    fontFamily = RobotoFlexItalicFamily,
+                    fontFamily = ActiveAppItalicFontFamily,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.4).sp
@@ -800,7 +800,7 @@ private fun WelcomeVibeStep(
                 Text(
                     text = "Pick languages & favorite artists to seed your Explore mixes right away.",
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
                 )
@@ -818,7 +818,7 @@ private fun WelcomeVibeStep(
                 Text(
                     text = "Music Languages",
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -865,7 +865,7 @@ private fun WelcomeVibeStep(
                         ) {
                             Text(
                                 text = lang,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 12.sp,
                                 fontWeight = if (checked) FontWeight.Bold else FontWeight.SemiBold,
                                 maxLines = 1,
@@ -889,7 +889,7 @@ private fun WelcomeVibeStep(
                     Text(
                         text = "Favorite Artists",
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -903,7 +903,7 @@ private fun WelcomeVibeStep(
                             Text(
                                 text = "${favoriteArtists.size} picked",
                                 color = colorScheme.onSecondaryContainer,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -931,7 +931,7 @@ private fun WelcomeVibeStep(
                                 Text(
                                     text = picked,
                                     color = colorScheme.onPrimaryContainer,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -955,7 +955,7 @@ private fun WelcomeVibeStep(
                     placeholder = {
                         Text(
                             text = "Search any artist...",
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 13.5.sp
                         )
                     },
@@ -1032,7 +1032,7 @@ private fun WelcomeVibeStep(
                                     "No artists found for \"${artistQuery.trim()}\""
                                 },
                                 color = colorScheme.onSurfaceVariant,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -1047,7 +1047,7 @@ private fun WelcomeVibeStep(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Retry", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                                Text("Retry", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1088,7 +1088,7 @@ private fun WelcomeVibeStep(
                                             Text(
                                                 text = artist.name,
                                                 color = if (isPicked) colorScheme.onSecondaryContainer else colorScheme.onSurface,
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
@@ -1102,7 +1102,7 @@ private fun WelcomeVibeStep(
                                                     } else {
                                                         colorScheme.onSurfaceVariant
                                                     },
-                                                    fontFamily = RobotoFlexFamily,
+                                                    fontFamily = ActiveAppFontFamily,
                                                     fontSize = 11.5.sp,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -1152,7 +1152,7 @@ private fun WelcomeVibeStep(
                 Text(
                     text = "Skip for now",
                     color = colorScheme.primary,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1177,7 +1177,7 @@ private fun WelcomeVibeStep(
             ) {
                 Text(
                     text = "Finish & Start Listening",
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp
@@ -1237,7 +1237,7 @@ private fun WelcomePermissionRow(
                 Text(
                     text = item.title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -1254,7 +1254,7 @@ private fun WelcomePermissionRow(
                         Text(
                             text = "Optional",
                             color = colorScheme.onSurfaceVariant,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -1267,7 +1267,7 @@ private fun WelcomePermissionRow(
             Text(
                 text = item.description,
                 color = colorScheme.onSurfaceVariant,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
                 maxLines = 2,
@@ -1309,7 +1309,7 @@ private fun WelcomePermissionRow(
                         Text(
                             text = "Active",
                             color = successColor,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -1338,7 +1338,7 @@ private fun WelcomePermissionRow(
                 ) {
                     Text(
                         text = item.actionLabel,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1427,7 +1427,7 @@ private fun UiStyleCard(
                 Text(
                     text = title,
                     color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.25).sp,
@@ -1441,7 +1441,7 @@ private fun UiStyleCard(
                     } else {
                         colorScheme.onSurfaceVariant
                     },
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                     maxLines = 2,
@@ -1497,7 +1497,7 @@ private fun DualRealmToggleCard(
                 Text(
                     text = "Separate Offline & Online Players",
                     color = if (isEnabled) colorScheme.onSecondaryContainer else colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f, fill = false),
@@ -1524,7 +1524,7 @@ private fun DualRealmToggleCard(
                 } else {
                     colorScheme.onSurfaceVariant
                 },
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 11.5.sp,
                 lineHeight = 15.sp,
                 maxLines = 2,

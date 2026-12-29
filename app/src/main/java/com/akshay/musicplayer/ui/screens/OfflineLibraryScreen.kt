@@ -69,7 +69,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.data.db.PlaylistEntity
 import com.akshay.musicplayer.ui.state.PlayerUiState
@@ -177,7 +177,7 @@ fun OfflineLibraryScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = title,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 14.sp,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                             letterSpacing = (-0.2).sp
@@ -1210,7 +1210,7 @@ private fun RenamePlaylistDialog(
             Text(
                 "Rename Playlist",
                 color = textPrimary,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 21.sp,
                 letterSpacing = (-0.4).sp
@@ -1289,7 +1289,7 @@ fun CreatePlaylistDialog(
             Text(
                 "New Playlist",
                 color = textPrimary,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 21.sp,
                 letterSpacing = (-0.4).sp
@@ -1355,7 +1355,7 @@ fun AddToPlaylistDialog(
     onPlaylistSelected: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
 
@@ -1608,7 +1608,7 @@ private fun RenameTrackDialog(
             Text(
                 "Rename Song",
                 color = textPrimary,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 21.sp,
                 letterSpacing = (-0.4).sp
@@ -1686,7 +1686,7 @@ private fun DeleteTrackConfirmationDialog(
             Text(
                 "Delete Song?",
                 color = textPrimary,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 21.sp,
                 letterSpacing = (-0.4).sp
@@ -1709,7 +1709,7 @@ private fun DeleteTrackConfirmationDialog(
                 ),
                 shape = ExpressivePillShape
             ) {
-                Text("Delete", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.ExtraBold)
+                Text("Delete", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {

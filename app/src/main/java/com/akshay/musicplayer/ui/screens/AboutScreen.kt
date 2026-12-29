@@ -3,6 +3,7 @@ package com.akshay.musicplayer.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
@@ -51,11 +53,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,10 +89,11 @@ import com.akshay.musicplayer.ui.theme.ExpressiveFlowerShape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
+import com.akshay.musicplayer.ui.utils.AppDiagnostics
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -242,7 +248,7 @@ fun AboutScreen(
                         Text(
                             text = "About",
                             color = colorScheme.onSurface,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 23.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.5).sp
@@ -250,7 +256,7 @@ fun AboutScreen(
                         Text(
                             text = "Mueso",
                             color = colorScheme.primary,
-                            fontFamily = RobotoFlexItalicFamily,
+                            fontFamily = ActiveAppItalicFontFamily,
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = (-0.4).sp
@@ -342,7 +348,7 @@ fun AboutScreen(
                             Text(
                                 text = "Mueso",
                                 color = colorScheme.onPrimaryContainer,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.Black,
                                 letterSpacing = (-0.9).sp
@@ -350,7 +356,7 @@ fun AboutScreen(
                             Text(
                                 text = "fast, fluid & expressive.",
                                 color = colorScheme.primary,
-                                fontFamily = RobotoFlexItalicFamily,
+                                fontFamily = ActiveAppItalicFontFamily,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.2).sp
@@ -360,7 +366,7 @@ fun AboutScreen(
                         Text(
                             text = "Modern Material 3 Expressive music experience crafted for offline & streaming listening.",
                             color = colorScheme.onSurfaceVariant,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
                             textAlign = TextAlign.Center,
@@ -379,7 +385,7 @@ fun AboutScreen(
                                 Text(
                                     text = appVersion,
                                     color = colorScheme.onPrimary,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     style = tabularTextStyle(MaterialTheme.typography.labelMedium),
@@ -413,7 +419,7 @@ fun AboutScreen(
                                         Text(
                                             text = gitSha,
                                             color = colorScheme.onSurface,
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -463,47 +469,148 @@ fun AboutScreen(
                         }
                     }
 
-                    val copyInteraction = remember { MutableInteractionSource() }
-                    val copyPressed by copyInteraction.collectIsPressedAsState()
+                    var logCount by remember { mutableIntStateOf(AppDiagnostics.getLogCount()) }
 
-                    Button(
-                        onClick = {
-                            val specs = """
-                                Mueso Diagnostic Specs:
-                                Version: $appVersion ($gitSha)
-                                Architecture: $supportedAbi
-                                Build Time: $buildTimeFormatted
-                                Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
-                                Device: ${Build.MANUFACTURER} ${Build.MODEL}
-                            """.trimIndent()
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Mueso Diagnostic Specs", specs))
-                            notifyCopied("Copied diagnostic specs to clipboard")
-                        },
-                        interactionSource = copyInteraction,
-                        shape = ExpressivePillShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colorScheme.primaryContainer,
-                            contentColor = colorScheme.onPrimaryContainer
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                    fun buildDiagnosticReport(): String = AppDiagnostics.buildReport(
+                        context = context,
+                        extraSpecs = mapOf(
+                            "Version" to "$appVersion ($gitSha)",
+                            "ABI" to supportedAbi,
+                            "Build Time" to buildTimeFormatted
+                        )
+                    )
+
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 50.dp)
-                            .expressivePressScale(copyPressed)
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.ContentCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Copy Diagnostic Specs",
-                            fontFamily = RobotoFlexFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.5.sp
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(ExpressivePillShape)
+                                .background(
+                                    if (logCount > 0) colorScheme.errorContainer else colorScheme.surfaceContainerHigh
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = if (logCount > 0) "$logCount warnings/errors" else "Clean • 0 errors",
+                                color = if (logCount > 0) colorScheme.onErrorContainer else colorScheme.onSurfaceVariant,
+                                fontFamily = ActiveAppFontFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = tabularTextStyle(MaterialTheme.typography.labelSmall)
+                            )
+                        }
+
+                        if (logCount > 0) {
+                            TextButton(
+                                onClick = {
+                                    AppDiagnostics.clearLogs()
+                                    logCount = 0
+                                    notifyCopied("Diagnostic logs cleared")
+                                },
+                                shape = ExpressivePillShape,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    text = "Clear",
+                                    color = colorScheme.primary,
+                                    fontFamily = ActiveAppFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    val copyInteraction = remember { MutableInteractionSource() }
+                    val copyPressed by copyInteraction.collectIsPressedAsState()
+                    val shareInteraction = remember { MutableInteractionSource() }
+                    val sharePressed by shareInteraction.collectIsPressedAsState()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                val report = buildDiagnosticReport()
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Mueso Diagnostic Specs", report))
+                                notifyCopied("Copied diagnostic report to clipboard")
+                            },
+                            interactionSource = copyInteraction,
+                            shape = ExpressivePillShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colorScheme.primaryContainer,
+                                contentColor = colorScheme.onPrimaryContainer
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 50.dp)
+                                .expressivePressScale(copyPressed)
+                        ) {
+                            Icon(
+                                Icons.Default.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Copy Specs",
+                                fontFamily = ActiveAppFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val report = buildDiagnosticReport()
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Mueso Diagnostic Report ($appVersion)")
+                                    putExtra(Intent.EXTRA_TEXT, report)
+                                }
+                                try {
+                                    context.startActivity(Intent.createChooser(sendIntent, "Share Mueso Diagnostics"))
+                                } catch (_: Exception) {
+                                    notifyCopied("No app available to share logs")
+                                }
+                            },
+                            interactionSource = shareInteraction,
+                            shape = ExpressivePillShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colorScheme.primary,
+                                contentColor = colorScheme.onPrimary
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 50.dp)
+                                .expressivePressScale(sharePressed)
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Share Logs",
+                                fontFamily = ActiveAppFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
@@ -561,7 +668,7 @@ fun AboutScreen(
                                     Text(
                                         text = "MIT License",
                                         color = colorScheme.onSurface,
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = (-0.2).sp
@@ -569,7 +676,7 @@ fun AboutScreen(
                                     Text(
                                         text = "Free and Open Source Software",
                                         color = colorScheme.onSurfaceVariant,
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 12.5.sp
                                     )
                                 }
@@ -578,7 +685,7 @@ fun AboutScreen(
                             Text(
                                 text = "Mueso is 100% free and open-source software distributed under the MIT License.",
                                 color = colorScheme.onSurfaceVariant,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 12.5.sp,
                                 lineHeight = 18.sp
                             )
@@ -599,14 +706,14 @@ fun AboutScreen(
                     Text(
                         text = "crafted with passion for music lovers",
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexItalicFamily,
+                        fontFamily = ActiveAppItalicFontFamily,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "© 2026 Mueso",
                         color = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp,
                         style = tabularTextStyle(MaterialTheme.typography.labelSmall)
                     )
@@ -621,7 +728,7 @@ private fun AboutSectionHeader(title: String) {
     Text(
         text = title,
         color = MaterialTheme.colorScheme.primary,
-        fontFamily = RobotoFlexFamily,
+        fontFamily = ActiveAppFontFamily,
         fontSize = 14.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.25).sp,
@@ -658,14 +765,14 @@ private fun LinkRowContent(link: AboutLinkData) {
                 Text(
                     text = link.title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = link.subtitle,
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 )
@@ -698,14 +805,14 @@ private fun InfoRowContent(
         Text(
             text = label,
             color = colorScheme.onSurfaceVariant,
-            fontFamily = RobotoFlexFamily,
+            fontFamily = ActiveAppFontFamily,
             fontSize = 13.sp,
             modifier = Modifier.padding(end = 12.dp)
         )
         Text(
             text = value,
             color = colorScheme.onSurface,
-            fontFamily = RobotoFlexFamily,
+            fontFamily = ActiveAppFontFamily,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             style = tabularTextStyle(MaterialTheme.typography.bodyMedium),

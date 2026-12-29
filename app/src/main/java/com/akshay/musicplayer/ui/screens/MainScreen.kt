@@ -80,7 +80,7 @@ import com.akshay.musicplayer.ui.screens.ClassicPlayerScreen
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 import kotlinx.coroutines.launch
@@ -657,7 +657,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             ) {
                                 Text(
                                     text = cat,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                     letterSpacing = (-0.1).sp,
@@ -683,7 +683,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             Text(
                                 "Searching $searchCategory online...",
                                 color = colorScheme.onSurfaceVariant,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -708,7 +708,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             Text(
                                 "No matching $searchCategory found",
                                 color = colorScheme.onSurfaceVariant,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -734,7 +734,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                             Text(
                                                 "Songs",
                                                 color = colorScheme.primary,
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = (-0.2).sp,
@@ -781,7 +781,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                             Text(
                                                                 text = track.title,
                                                                 color = colorScheme.onSurface,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 14.5.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 letterSpacing = (-0.2).sp,
@@ -791,7 +791,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                             Text(
                                                                 text = track.artist,
                                                                 color = colorScheme.onSurfaceVariant,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 12.sp,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
@@ -820,7 +820,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                                 shadowElevation = 12.dp
                                                             ) {
                                                                 DropdownMenuItem(
-                                                                    text = { Text("Play Next", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                                                    text = { Text("Play Next", color = colorScheme.onSurface, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold) },
                                                                     leadingIcon = {
                                                                         Icon(
                                                                             Icons.AutoMirrored.Filled.PlaylistPlay,
@@ -837,7 +837,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                                     }
                                                                 )
                                                                 DropdownMenuItem(
-                                                                    text = { Text("Add to Queue", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                                                    text = { Text("Add to Queue", color = colorScheme.onSurface, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold) },
                                                                     leadingIcon = {
                                                                         Icon(
                                                                             Icons.AutoMirrored.Filled.QueueMusic,
@@ -854,7 +854,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                                     }
                                                                 )
                                                                 DropdownMenuItem(
-                                                                    text = { Text("Add to Playlist", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                                                    text = { Text("Add to Playlist", color = colorScheme.onSurface, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold) },
                                                                     leadingIcon = {
                                                                         Icon(
                                                                             Icons.AutoMirrored.Filled.PlaylistAdd,
@@ -887,7 +887,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                             Text(
                                                 "Albums & Playlists",
                                                 color = colorScheme.primary,
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = (-0.2).sp,
@@ -948,7 +948,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                             Text(
                                                                 text = pl.title,
                                                                 color = colorScheme.onSurface,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 14.5.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 letterSpacing = (-0.2).sp,
@@ -959,7 +959,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                                 Text(
                                                                     text = pl.subtitle,
                                                                     color = colorScheme.onSurfaceVariant,
-                                                                    fontFamily = RobotoFlexFamily,
+                                                                    fontFamily = ActiveAppFontFamily,
                                                                     fontSize = 12.sp,
                                                                     maxLines = 1,
                                                                     overflow = TextOverflow.Ellipsis
@@ -982,7 +982,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                             Text(
                                                 "Artists",
                                                 color = colorScheme.primary,
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 12.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 letterSpacing = (-0.2).sp,
@@ -1036,7 +1036,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                             Text(
                                                                 text = artist.name,
                                                                 color = colorScheme.onSurface,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 14.5.sp,
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 letterSpacing = (-0.2).sp,
@@ -1047,7 +1047,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                             Text(
                                                                 text = sub,
                                                                 color = colorScheme.onSurfaceVariant,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 12.sp,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
@@ -1418,7 +1418,7 @@ fun TopNavigationBarWithSearch(
                     Text(
                         text = "Mueso",
                         color = textColor,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp,
                         letterSpacing = (-0.5).sp
@@ -1460,7 +1460,7 @@ fun TopNavigationBarWithSearch(
                     onValueChange = onQueryChange,
                     textStyle = TextStyle(
                         color = textColor,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Medium
                     ),

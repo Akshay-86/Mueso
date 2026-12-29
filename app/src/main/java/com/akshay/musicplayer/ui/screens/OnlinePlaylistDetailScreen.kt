@@ -70,7 +70,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
 private val AccentOrange: Color
@@ -762,7 +762,7 @@ fun OnlinePlaylistDetailScreen(
                                     ) {
                                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize))
                                         Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                                        Text("Play All", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1)
+                                        Text("Play All", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1)
                                     }
                                 },
                                 trailingButton = {
@@ -798,7 +798,7 @@ fun OnlinePlaylistDetailScreen(
                                 shadowElevation = 12.dp
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Shuffle play", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    text = { Text("Shuffle play", color = menuTextPrimary, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold) },
                                     leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     onClick = {
@@ -808,7 +808,7 @@ fun OnlinePlaylistDetailScreen(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Start mix / Radio", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    text = { Text("Start mix / Radio", color = menuTextPrimary, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold) },
                                     leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     onClick = {
@@ -820,7 +820,7 @@ fun OnlinePlaylistDetailScreen(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Play next", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Medium) },
+                                    text = { Text("Play next", color = menuTextPrimary, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Medium) },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp)) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     onClick = {
@@ -855,7 +855,7 @@ fun OnlinePlaylistDetailScreen(
                         ) {
                             Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                            Text("Shuffle", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                         }
 
                         // 3-Dots Action Row Menu Button
@@ -1102,7 +1102,7 @@ fun OnlinePlaylistDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             ExpressiveContainedLoadingIndicator(size = 56.dp)
-                            Text("Loading playlist tracks...", color = TextSecondary, fontFamily = RobotoFlexFamily, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Loading playlist tracks...", color = TextSecondary, fontFamily = ActiveAppFontFamily, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

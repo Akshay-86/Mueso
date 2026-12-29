@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -192,8 +193,8 @@ import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalDynamicSeedColor
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 import com.akshay.musicplayer.ui.theme.ThemeMode
 import com.akshay.musicplayer.ui.theme.ThemePresets
 import com.akshay.musicplayer.ui.theme.expressivePressScale
@@ -224,7 +225,7 @@ private enum class SettingsCategory(
     AUDIO_PLAYBACK("Audio & Playback", "Quality, EQ, crossfade, effects & auto-skip"),
     DISCOVERY_PRIVACY("Discovery & Privacy", "Languages, on-device taste learning & history"),
     DOWNLOADS_STORAGE("Downloads & Storage", "Audio quality, folder, lyrics & library rescan"),
-    LIBRARY_SYNC("Library & Sync", "Spotify import, Google Drive & JSON backup"),
+    LIBRARY_SYNC("Import & Backup", "Import Spotify playlists, Google Drive cloud backup & JSON export"),
     PERMISSIONS_UPDATES("Permissions, Updates & About", "System access, app updates & About Mueso")
 }
 
@@ -427,7 +428,7 @@ fun SettingsScreen(
                     Text(
                         text = "Restore Playlists from Cloud?",
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 19.sp,
                         letterSpacing = (-0.4).sp
@@ -438,7 +439,7 @@ fun SettingsScreen(
                 Text(
                     text = "Restoring from Google Drive will merge cloud playlists with your local library. Any conflicting playlists will be updated to match the cloud version. Continue?",
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp
                 )
@@ -457,7 +458,7 @@ fun SettingsScreen(
                     shape = ExpressivePillShape,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Restore Now", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                    Text("Restore Now", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -466,7 +467,7 @@ fun SettingsScreen(
                     shape = ExpressivePillShape,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold)
+                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold)
                 }
             },
             containerColor = colorScheme.surfaceContainerHigh,
@@ -496,7 +497,7 @@ fun SettingsScreen(
                     Text(
                         text = info.title,
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
                         letterSpacing = (-0.3).sp
@@ -508,14 +509,14 @@ fun SettingsScreen(
                     Text(
                         text = info.whatItDoes,
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp
                     )
                     Text(
                         text = info.whenToUse,
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp
                     )
@@ -532,7 +533,7 @@ fun SettingsScreen(
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Got it", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                    Text("Got it", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -585,7 +586,7 @@ fun SettingsScreen(
                     Text(
                         text = "Reset Guest Taste Profile?",
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 19.sp,
                         letterSpacing = (-0.4).sp
@@ -596,7 +597,7 @@ fun SettingsScreen(
                 Text(
                     text = "This will wipe your anonymous guest token and clear recommendation history. Recommendations without sign-in will adapt anew. Continue?",
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp
                 )
@@ -616,7 +617,7 @@ fun SettingsScreen(
                     shape = ExpressivePillShape,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Reset Profile", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                    Text("Reset Profile", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -625,7 +626,7 @@ fun SettingsScreen(
                     shape = ExpressivePillShape,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold)
+                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold)
                 }
             },
             containerColor = colorScheme.surfaceContainerHigh,
@@ -655,7 +656,7 @@ fun SettingsScreen(
                     Text(
                         text = info.title,
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
                         letterSpacing = (-0.3).sp
@@ -667,14 +668,14 @@ fun SettingsScreen(
                     Text(
                         text = info.whatItDoes,
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp
                     )
                     Text(
                         text = info.whenToUse,
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp
                     )
@@ -691,7 +692,7 @@ fun SettingsScreen(
                     elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Got it", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                    Text("Got it", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -733,7 +734,7 @@ fun SettingsScreen(
                                     Text(
                                         text = "Settings",
                                         color = colorScheme.onSurface,
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 25.sp,
                                         letterSpacing = (-0.6).sp
@@ -741,7 +742,7 @@ fun SettingsScreen(
                                     Text(
                                         text = "expressive",
                                         color = colorScheme.primary,
-                                        fontFamily = RobotoFlexItalicFamily,
+                                        fontFamily = ActiveAppItalicFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
                                         modifier = Modifier.padding(top = 4.dp)
@@ -751,7 +752,7 @@ fun SettingsScreen(
                                 Text(
                                     text = category.title,
                                     color = colorScheme.onSurface,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 20.sp,
                                     letterSpacing = (-0.4).sp,
@@ -979,7 +980,7 @@ fun SettingsScreen(
                                 Text(
                                     text = "Mueso Player $appVersionName • Open Source MIT",
                                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -1278,13 +1279,13 @@ fun SettingsScreen(
                                                                 Text(
                                                                     text = "Transition Duration",
                                                                     color = colorScheme.onSurfaceVariant,
-                                                                    fontFamily = RobotoFlexFamily,
+                                                                    fontFamily = ActiveAppFontFamily,
                                                                     fontSize = 12.sp
                                                                 )
                                                                 Text(
                                                                     text = "${crossfadeSliderState.value.toInt()}s",
                                                                     color = colorScheme.primary,
-                                                                    fontFamily = RobotoFlexFamily,
+                                                                    fontFamily = ActiveAppFontFamily,
                                                                     fontSize = 12.5.sp,
                                                                     fontWeight = FontWeight.Bold,
                                                                     style = tabularTextStyle(MaterialTheme.typography.labelMedium)
@@ -1338,14 +1339,14 @@ fun SettingsScreen(
                                                         Text(
                                                             text = "Advanced Audio & DSP",
                                                             color = colorScheme.onSurface,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 14.5.sp,
                                                             fontWeight = FontWeight.SemiBold
                                                         )
                                                         Text(
                                                             text = if (isAdvancedDspExpanded) "Tap to collapse" else "Bypass Audio Effects & Vocal Boost",
                                                             color = colorScheme.onSurfaceVariant,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 11.5.sp
                                                         )
                                                     }
@@ -1530,14 +1531,14 @@ fun SettingsScreen(
                                                         Text(
                                                             text = "Music & Content Language",
                                                             color = colorScheme.onSurface,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 14.5.sp,
                                                             fontWeight = FontWeight.SemiBold
                                                         )
                                                         Text(
                                                             text = languageSubtitle,
                                                             color = colorScheme.onSurfaceVariant,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 11.5.sp,
                                                             lineHeight = 15.sp,
                                                             maxLines = 2,
@@ -1558,7 +1559,7 @@ fun SettingsScreen(
                                                         Text(
                                                             text = languageChipLabel,
                                                             color = colorScheme.onPrimaryContainer,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 12.sp,
                                                             fontWeight = FontWeight.Bold
                                                         )
@@ -1693,14 +1694,14 @@ fun SettingsScreen(
                                                         Text(
                                                             text = "Rescan Songs & Refresh Library",
                                                             color = colorScheme.onSurface,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 14.5.sp,
                                                             fontWeight = FontWeight.SemiBold
                                                         )
                                                         Text(
                                                             text = "Re-index local tracks & refresh playlists",
                                                             color = colorScheme.onSurfaceVariant,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 11.5.sp
                                                         )
                                                     }
@@ -1721,7 +1722,7 @@ fun SettingsScreen(
                                 // 7. LIBRARY & SYNC (LOWER — STORAGE & SYNC)
                                 // ═══════════════════════════════════════════════════════════
                                 item {
-                                    SettingsSectionHeader("Library & Sync")
+                                    SettingsSectionHeader("Import & Backup")
                                     val isConnected = !googleAccountEmail.isNullOrBlank() || googleAccount != null
                                     val totalItems = 3
                                     ExpressiveSegmentedGroup {
@@ -1760,14 +1761,14 @@ fun SettingsScreen(
                                                         Text(
                                                             text = "Import from Spotify",
                                                             color = colorScheme.onSurface,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 14.5.sp,
                                                             fontWeight = FontWeight.SemiBold
                                                         )
                                                         Text(
                                                             text = "Import public Spotify playlist via link",
                                                             color = colorScheme.onSurfaceVariant,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 11.5.sp
                                                         )
                                                     }
@@ -1810,14 +1811,14 @@ fun SettingsScreen(
                                                             Text(
                                                                 text = googleAccount?.displayName ?: googleAccountEmail ?: googleAccount?.email ?: "Google Drive",
                                                                 color = colorScheme.onSurface,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 14.5.sp,
                                                                 fontWeight = FontWeight.SemiBold
                                                             )
                                                             Text(
                                                                 text = if (isConnected) "Cloud backup connected" else "Sign in to backup playlists",
                                                                 color = colorScheme.onSurfaceVariant,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 11.5.sp
                                                             )
                                                         }
@@ -1834,7 +1835,7 @@ fun SettingsScreen(
                                                             Text(
                                                                 text = "Sign Out",
                                                                 color = colorScheme.primary,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 12.5.sp,
                                                                 fontWeight = FontWeight.Bold
                                                             )
@@ -1854,7 +1855,7 @@ fun SettingsScreen(
                                                             modifier = Modifier.heightIn(min = 48.dp),
                                                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                                                         ) {
-                                                            Text("Sign In", fontFamily = RobotoFlexFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Sign In", fontFamily = ActiveAppFontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                                         }
                                                     }
                                                 }
@@ -1898,7 +1899,7 @@ fun SettingsScreen(
                                                                 Text(
                                                                     text = if (hasUnbackedUpChanges) "Pending Changes" else "Synced",
                                                                     color = syncColor,
-                                                                    fontFamily = RobotoFlexFamily,
+                                                                    fontFamily = ActiveAppFontFamily,
                                                                     fontSize = 11.5.sp,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -1906,7 +1907,7 @@ fun SettingsScreen(
                                                             Text(
                                                                 text = "Last sync: $lastTimeStr • $sizeStr",
                                                                 color = colorScheme.onSurfaceVariant,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 11.sp,
                                                                 style = tabularTextStyle(MaterialTheme.typography.labelSmall)
                                                             )
@@ -1939,7 +1940,7 @@ fun SettingsScreen(
                                                                     )
                                                                     Spacer(modifier = Modifier.width(6.dp))
                                                                 }
-                                                                Text("Backup Now", fontFamily = RobotoFlexFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                                Text("Backup Now", fontFamily = ActiveAppFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                                             }
 
                                                             Button(
@@ -1963,7 +1964,7 @@ fun SettingsScreen(
                                                                     )
                                                                     Spacer(modifier = Modifier.width(6.dp))
                                                                 }
-                                                                Text("Restore", fontFamily = RobotoFlexFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                                Text("Restore", fontFamily = ActiveAppFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                                             }
                                                         }
 
@@ -1987,7 +1988,7 @@ fun SettingsScreen(
                                                                 modifier = Modifier.size(17.dp)
                                                             )
                                                             Spacer(modifier = Modifier.width(6.dp))
-                                                            Text("Clear Cloud Backup", fontFamily = RobotoFlexFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Clear Cloud Backup", fontFamily = ActiveAppFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                                         }
                                                     }
                                                 }
@@ -2043,14 +2044,14 @@ fun SettingsScreen(
                                                         Text(
                                                             text = "Local JSON Playlists",
                                                             color = colorScheme.onSurface,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 14.5.sp,
                                                             fontWeight = FontWeight.SemiBold
                                                         )
                                                         Text(
                                                             text = "Export or restore playlists locally",
                                                             color = colorScheme.onSurfaceVariant,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 11.5.sp
                                                         )
                                                     }
@@ -2077,7 +2078,7 @@ fun SettingsScreen(
                                                         modifier = Modifier.heightIn(min = 48.dp),
                                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                                     ) {
-                                                        Text("Export", fontFamily = RobotoFlexFamily, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                                        Text("Export", fontFamily = ActiveAppFontFamily, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                     Button(
                                                         onClick = { jsonPickerLauncher.launch("*/*") },
@@ -2090,7 +2091,7 @@ fun SettingsScreen(
                                                         modifier = Modifier.heightIn(min = 48.dp),
                                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                                     ) {
-                                                        Text("Import", fontFamily = RobotoFlexFamily, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                                        Text("Import", fontFamily = ActiveAppFontFamily, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                             }
@@ -2217,14 +2218,14 @@ fun SettingsScreen(
                                                             Text(
                                                                 text = "Check for Updates",
                                                                 color = colorScheme.onSurface,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 14.5.sp,
                                                                 fontWeight = FontWeight.SemiBold
                                                             )
                                                             Text(
                                                                 text = updateStatusMessage ?: "Version $appVersionName",
                                                                 color = colorScheme.onSurfaceVariant,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 11.5.sp,
                                                                 style = tabularTextStyle(MaterialTheme.typography.labelSmall)
                                                             )
@@ -2248,11 +2249,11 @@ fun SettingsScreen(
                                                         if (isCheckingUpdate) {
                                                             ExpressiveLoadingIndicator(color = updateBtnInk, size = 18.dp)
                                                             Spacer(modifier = Modifier.width(6.dp))
-                                                            Text("Checking...", fontFamily = RobotoFlexFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Checking...", fontFamily = ActiveAppFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                         } else if (updateDownloadProgress != null) {
                                                             Text(
                                                                 text = "${(updateDownloadProgress!! * 100).toInt()}%",
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 12.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -2260,13 +2261,13 @@ fun SettingsScreen(
                                                         } else if (isUpdateDownloaded) {
                                                             Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(15.dp))
                                                             Spacer(modifier = Modifier.width(4.dp))
-                                                            Text("Install", fontFamily = RobotoFlexFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Install", fontFamily = ActiveAppFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                         } else if (updateInfo?.isNewVersionAvailable == true) {
                                                             Icon(Icons.Default.DownloadForOffline, contentDescription = null, modifier = Modifier.size(15.dp))
                                                             Spacer(modifier = Modifier.width(4.dp))
-                                                            Text("Download", fontFamily = RobotoFlexFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Download", fontFamily = ActiveAppFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                         } else {
-                                                            Text("Check", fontFamily = RobotoFlexFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Check", fontFamily = ActiveAppFontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                                         }
                                                     }
                                                 }
@@ -2286,7 +2287,7 @@ fun SettingsScreen(
                                                             Text(
                                                                 text = "Update Available: ${updateInfo!!.tagName}",
                                                                 color = updateGreen,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontWeight = FontWeight.Bold,
                                                                 fontSize = 13.5.sp
                                                             )
@@ -2304,7 +2305,7 @@ fun SettingsScreen(
                                                                 Text(
                                                                     text = "What's New in ${updateInfo!!.tagName}:",
                                                                     color = colorScheme.onSurface,
-                                                                    fontFamily = RobotoFlexFamily,
+                                                                    fontFamily = ActiveAppFontFamily,
                                                                     fontSize = 12.5.sp,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -2322,7 +2323,7 @@ fun SettingsScreen(
                                                                     Text(
                                                                         text = updateInfo!!.releaseNotes!!.trim(),
                                                                         color = colorScheme.onSurfaceVariant,
-                                                                        fontFamily = RobotoFlexFamily,
+                                                                        fontFamily = ActiveAppFontFamily,
                                                                         fontSize = 11.5.sp,
                                                                         lineHeight = 16.sp,
                                                                         maxLines = if (isNotesExpanded) Int.MAX_VALUE else 4,
@@ -2334,7 +2335,7 @@ fun SettingsScreen(
                                                                     Text(
                                                                         text = if (isNotesExpanded) "Show Less" else "Show Full Description",
                                                                         color = colorScheme.primary,
-                                                                        fontFamily = RobotoFlexFamily,
+                                                                        fontFamily = ActiveAppFontFamily,
                                                                         fontSize = 11.5.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                         modifier = Modifier
@@ -2352,11 +2353,11 @@ fun SettingsScreen(
                                                                     modifier = Modifier.fillMaxWidth(),
                                                                     horizontalArrangement = Arrangement.SpaceBetween
                                                                 ) {
-                                                                    Text("Downloading update...", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontSize = 11.5.sp)
+                                                                    Text("Downloading update...", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontSize = 11.5.sp)
                                                                     Text(
                                                                         text = "${(prog * 100).toInt()}%",
                                                                         color = colorScheme.primary,
-                                                                        fontFamily = RobotoFlexFamily,
+                                                                        fontFamily = ActiveAppFontFamily,
                                                                         fontSize = 11.5.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                         style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -2385,7 +2386,7 @@ fun SettingsScreen(
                                                             ) {
                                                                 Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
                                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                                Text("Install Update", fontFamily = RobotoFlexFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                                Text("Install Update", fontFamily = ActiveAppFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                                             }
                                                         } else {
                                                             Button(
@@ -2404,7 +2405,7 @@ fun SettingsScreen(
                                                                 Icon(Icons.Default.DownloadForOffline, contentDescription = null, modifier = Modifier.size(16.dp))
                                                                 Spacer(modifier = Modifier.width(6.dp))
                                                                 val sizeStr = updateInfo!!.apkSizeString?.let { " ($it)" } ?: ""
-                                                                Text("Download Update$sizeStr", fontFamily = RobotoFlexFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                                Text("Download Update$sizeStr", fontFamily = ActiveAppFontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                                             }
                                                         }
                                                     }
@@ -2455,7 +2456,7 @@ fun SettingsScreen(
                                                 Text(
                                                     text = "Developer Pre-Builds",
                                                     color = colorScheme.primary,
-                                                    fontFamily = RobotoFlexFamily,
+                                                    fontFamily = ActiveAppFontFamily,
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     letterSpacing = (-0.3).sp
@@ -2463,7 +2464,7 @@ fun SettingsScreen(
                                                 Text(
                                                     text = preBuildStatusMessage ?: "Install testing release from GitHub tag 'Pre_Builds'",
                                                     color = colorScheme.onSurfaceVariant,
-                                                    fontFamily = RobotoFlexFamily,
+                                                    fontFamily = ActiveAppFontFamily,
                                                     fontSize = 11.5.sp
                                                 )
 
@@ -2479,7 +2480,7 @@ fun SettingsScreen(
                                                         Text(
                                                             text = "Pre-Build Details:",
                                                             color = colorScheme.onSurface,
-                                                            fontFamily = RobotoFlexFamily,
+                                                            fontFamily = ActiveAppFontFamily,
                                                             fontSize = 12.5.sp,
                                                             fontWeight = FontWeight.Bold
                                                         )
@@ -2497,7 +2498,7 @@ fun SettingsScreen(
                                                             Text(
                                                                 text = preBuildUpdateInfo!!.releaseNotes!!.trim(),
                                                                 color = colorScheme.onSurfaceVariant,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 11.5.sp,
                                                                 lineHeight = 16.sp,
                                                                 maxLines = if (isPreBuildNotesExpanded) Int.MAX_VALUE else 4,
@@ -2509,7 +2510,7 @@ fun SettingsScreen(
                                                             Text(
                                                                 text = if (isPreBuildNotesExpanded) "Show Less" else "Show Full Description",
                                                                 color = colorScheme.primary,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 11.5.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 modifier = Modifier
@@ -2527,11 +2528,11 @@ fun SettingsScreen(
                                                             modifier = Modifier.fillMaxWidth(),
                                                             horizontalArrangement = Arrangement.SpaceBetween
                                                         ) {
-                                                            Text("Downloading Pre-Build...", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontSize = 11.5.sp)
+                                                            Text("Downloading Pre-Build...", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontSize = 11.5.sp)
                                                             Text(
                                                                 text = "${(prog * 100).toInt()}%",
                                                                 color = colorScheme.primary,
-                                                                fontFamily = RobotoFlexFamily,
+                                                                fontFamily = ActiveAppFontFamily,
                                                                 fontSize = 11.5.sp,
                                                                 fontWeight = FontWeight.Bold,
                                                                 style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -2561,20 +2562,20 @@ fun SettingsScreen(
                                                         if (isCheckingPreBuild) {
                                                             ExpressiveLoadingIndicator(color = preBuildBtnInk, size = 18.dp)
                                                             Spacer(modifier = Modifier.width(8.dp))
-                                                            Text("Checking Pre-Build...", fontFamily = RobotoFlexFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Checking Pre-Build...", fontFamily = ActiveAppFontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                                         } else if (isPreBuildDownloaded) {
                                                             Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
                                                             Spacer(modifier = Modifier.width(6.dp))
-                                                            Text("Install Pre-Build", fontFamily = RobotoFlexFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Install Pre-Build", fontFamily = ActiveAppFontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                                         } else if (preBuildUpdateInfo?.isNewVersionAvailable == true) {
                                                             Icon(Icons.Default.DownloadForOffline, contentDescription = null, modifier = Modifier.size(16.dp))
                                                             Spacer(modifier = Modifier.width(6.dp))
                                                             val sizeStr = preBuildUpdateInfo?.apkSizeString?.let { " ($it)" } ?: ""
-                                                            Text("Download Pre-Build$sizeStr", fontFamily = RobotoFlexFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Download Pre-Build$sizeStr", fontFamily = ActiveAppFontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                                         } else {
                                                             Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp))
                                                             Spacer(modifier = Modifier.width(6.dp))
-                                                            Text("Check for Pre-Build", fontFamily = RobotoFlexFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                            Text("Check for Pre-Build", fontFamily = ActiveAppFontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                                         }
                                                     }
                                                 }
@@ -2584,7 +2585,7 @@ fun SettingsScreen(
                                         Text(
                                             text = "Mueso Player $appVersionName • Open Source MIT",
                                             color = colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Medium,
                                             style = tabularTextStyle(MaterialTheme.typography.labelSmall),
@@ -2720,7 +2721,7 @@ private fun ColorEngineCard(
                         Text(
                             text = "Live Color Theme",
                             color = colorScheme.onSurface,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.25).sp
@@ -2742,9 +2743,9 @@ private fun ColorEngineCard(
                     Text(
                         text = "Themes the app from album art, wallpaper, or preset colors",
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2759,7 +2760,7 @@ private fun ColorEngineCard(
                 Text(
                     text = activeStyle.label,
                     color = colorScheme.onTertiaryContainer,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -2777,7 +2778,7 @@ private fun ColorEngineCard(
             Text(
                 text = "Color Source",
                 color = colorScheme.onSurfaceVariant,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -2810,20 +2811,21 @@ private fun ColorEngineCard(
                             checkedContainerColor = colorScheme.primaryContainer,
                             checkedContentColor = colorScheme.onPrimaryContainer
                         ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = modeIcon,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = shortLabel,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 12.sp,
                             fontWeight = if (checked) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -2838,7 +2840,7 @@ private fun ColorEngineCard(
             Text(
                 text = "Palette Style (${ExpressivePaletteStyle.entries.size} live schemes)",
                 color = colorScheme.onSurfaceVariant,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -2937,7 +2939,7 @@ private fun ColorEngineCard(
                         Text(
                             text = style.label,
                             color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                             maxLines = 1,
@@ -2986,7 +2988,7 @@ private fun SettingsHubRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 68.dp)
+            .heightIn(min = 68.dp)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -3009,23 +3011,23 @@ private fun SettingsHubRow(
                 Text(
                     text = title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = summary,
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,
@@ -3040,7 +3042,7 @@ private fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
         color = MaterialTheme.colorScheme.primary,
-        fontFamily = RobotoFlexFamily,
+        fontFamily = ActiveAppFontFamily,
         fontSize = 14.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.25).sp,
@@ -3058,7 +3060,7 @@ private fun SettingsRowContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
+            .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -3081,21 +3083,26 @@ private fun SettingsRowContent(
                 Text(
                     text = title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp,
-                        lineHeight = 15.sp
+                        lineHeight = 15.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
+        Spacer(modifier = Modifier.width(12.dp))
         Icon(
             imageVector = Icons.Default.ChevronRight,
             contentDescription = null,
@@ -3135,7 +3142,7 @@ private fun SettingsToggleItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
+            .heightIn(min = 64.dp)
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -3163,20 +3170,24 @@ private fun SettingsToggleItem(
                 Text(
                     text = title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp,
-                    lineHeight = 15.sp
+                    lineHeight = 15.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         if (onInfoClick != null) {
             IconButton(
                 onClick = onInfoClick,
@@ -3246,7 +3257,7 @@ private fun SettingsSelectorItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
+            .heightIn(min = 64.dp)
             .clickable { showDialog = true }
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -3270,23 +3281,27 @@ private fun SettingsSelectorItem(
                 Text(
                     text = title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp,
-                        lineHeight = 15.sp
+                        lineHeight = 15.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -3294,6 +3309,7 @@ private fun SettingsSelectorItem(
         ) {
             Box(
                 modifier = Modifier
+                    .widthIn(max = 128.dp)
                     .clip(ExpressivePillShape)
                     .background(colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 11.dp, vertical = 5.dp)
@@ -3301,7 +3317,7 @@ private fun SettingsSelectorItem(
                 Text(
                     text = currentValue,
                     color = colorScheme.primary,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     style = tabularTextStyle(MaterialTheme.typography.labelMedium),
@@ -3338,7 +3354,7 @@ private fun SettingsSelectorItem(
                     Text(
                         text = title,
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.4).sp
@@ -3381,7 +3397,7 @@ private fun SettingsSelectorItem(
                             Text(
                                 text = option,
                                 color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 14.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 style = tabularTextStyle(MaterialTheme.typography.bodyMedium)
@@ -3413,7 +3429,7 @@ private fun SettingsSelectorItem(
                     shape = ExpressivePillShape,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             },
             containerColor = colorScheme.surfaceContainerHigh,
@@ -3461,14 +3477,14 @@ private fun PlayerLayoutStyleSection(
                     Text(
                         text = "Player Layout Style",
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Choose your playback interface",
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp
                     )
                 }
@@ -3487,7 +3503,7 @@ private fun PlayerLayoutStyleSection(
                 Text(
                     text = activeBadge,
                     color = colorScheme.onPrimaryContainer,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -3633,7 +3649,7 @@ private fun PrimaryLayoutCard(
                 Text(
                     text = title,
                     color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp,
@@ -3643,11 +3659,11 @@ private fun PrimaryLayoutCard(
                 Text(
                     text = subtitle,
                     color = if (isSelected) colorScheme.onPrimaryContainer.copy(alpha = 0.80f) else colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                     minLines = 2,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -3700,7 +3716,7 @@ private fun DualRealmToggleSettingCard(
                 Text(
                     text = "Separate Offline & Online Players",
                     color = if (isEnabled) colorScheme.onSecondaryContainer else colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f, fill = false),
@@ -3725,10 +3741,10 @@ private fun DualRealmToggleSettingCard(
             Text(
                 text = "Gives local songs and YouTube streams their own independent player pages & queues",
                 color = if (isEnabled) colorScheme.onSecondaryContainer.copy(alpha = 0.80f) else colorScheme.onSurfaceVariant,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 11.5.sp,
                 lineHeight = 15.sp,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -3802,14 +3818,14 @@ private fun ThemeModeSelectorItem(
                     Text(
                         text = "App Theme",
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Choose system, dark, or light appearance",
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp
                     )
                 }
@@ -3824,7 +3840,7 @@ private fun ThemeModeSelectorItem(
                 Text(
                     text = resolvedBadge,
                     color = colorScheme.onPrimaryContainer,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -3858,20 +3874,21 @@ private fun ThemeModeSelectorItem(
                         checkedContainerColor = colorScheme.primaryContainer,
                         checkedContentColor = colorScheme.onPrimaryContainer
                     ),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = label,
-                        fontFamily = RobotoFlexFamily,
-                        fontSize = 12.5.sp,
+                        fontFamily = ActiveAppFontFamily,
+                        fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -3928,14 +3945,14 @@ private fun AccentColorPickerItem(
                     Text(
                         text = "Preset Seed Color",
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Fallback & Preset mode seed color",
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.5.sp
                     )
                 }
@@ -3951,7 +3968,7 @@ private fun AccentColorPickerItem(
                 Text(
                     text = activeName,
                     color = colorScheme.onPrimaryContainer,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -3998,7 +4015,7 @@ private fun AccentColorPickerItem(
                         Text(
                             text = "Custom",
                             color = colorScheme.primary,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -4051,7 +4068,7 @@ private fun AccentColorPickerItem(
                     Text(
                         text = palette.name,
                         color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
@@ -4086,7 +4103,7 @@ private fun AccentColorPickerItem(
                     Text(
                         text = "Custom",
                         color = colorScheme.onSurfaceVariant,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -4180,7 +4197,7 @@ private fun CustomColorPickerDialog(
                 Text(
                     text = "Custom Accent Color",
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 19.sp,
                     letterSpacing = (-0.4).sp
@@ -4203,7 +4220,7 @@ private fun CustomColorPickerDialog(
                     Text(
                         text = "#$currentHex",
                         color = readableOnColor(currentColor),
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp,
                         style = tabularTextStyle(MaterialTheme.typography.titleMedium)
@@ -4213,7 +4230,7 @@ private fun CustomColorPickerDialog(
                 Text(
                     text = "Quick Swatches",
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -4256,7 +4273,7 @@ private fun CustomColorPickerDialog(
                         Text(
                             "Red: ${red.toInt()}",
                             color = Color(0xFFFF5252),
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -4264,7 +4281,7 @@ private fun CustomColorPickerDialog(
                         Text(
                             "Green: ${green.toInt()}",
                             color = Color(0xFF4ADE80),
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -4272,7 +4289,7 @@ private fun CustomColorPickerDialog(
                         Text(
                             "Blue: ${blue.toInt()}",
                             color = Color(0xFF60A5FA),
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             style = tabularTextStyle(MaterialTheme.typography.labelSmall)
@@ -4333,8 +4350,8 @@ private fun CustomColorPickerDialog(
                             } catch (_: Exception) {}
                         }
                     },
-                    prefix = { Text("#", color = currentColor, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold) },
-                    label = { Text("Hex Color Code", fontFamily = RobotoFlexFamily) },
+                    prefix = { Text("#", color = currentColor, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold) },
+                    label = { Text("Hex Color Code", fontFamily = ActiveAppFontFamily) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -4366,7 +4383,7 @@ private fun CustomColorPickerDialog(
                 shape = ExpressivePillShape,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Apply Color", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                Text("Apply Color", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -4375,7 +4392,7 @@ private fun CustomColorPickerDialog(
                 shape = ExpressivePillShape,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold)
+                Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -4449,14 +4466,14 @@ private fun SettingsFolderSelectorItem(
                 Text(
                     text = title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = subtitle,
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp
                 )
             }
@@ -4477,7 +4494,7 @@ private fun SettingsFolderSelectorItem(
                 Text(
                     text = displayFolder,
                     color = colorScheme.primary,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -4510,7 +4527,7 @@ private fun SettingsFolderSelectorItem(
                     Text(
                         text = "Choose Download Location",
                         color = colorScheme.onSurface,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 19.sp,
                         letterSpacing = (-0.4).sp
@@ -4547,14 +4564,14 @@ private fun SettingsFolderSelectorItem(
                             Text(
                                 text = "Music/Mueso (Recommended)",
                                 color = if (isPublicDefault) colorScheme.onPrimaryContainer else colorScheme.onSurface,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
                             Text(
                                 text = "Public music directory. Visible to all media players & file managers.",
                                 color = if (isPublicDefault) colorScheme.onPrimaryContainer.copy(alpha = 0.80f) else colorScheme.onSurfaceVariant,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 11.5.sp,
                                 lineHeight = 15.sp
                             )
@@ -4585,14 +4602,14 @@ private fun SettingsFolderSelectorItem(
                             Text(
                                 text = "Choose Custom Directory...",
                                 color = colorScheme.onSurface,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
                             Text(
                                 text = "Pick any folder on internal storage or SD card via system file picker.",
                                 color = colorScheme.onSurfaceVariant,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 11.5.sp,
                                 lineHeight = 15.sp
                             )
@@ -4607,7 +4624,7 @@ private fun SettingsFolderSelectorItem(
                     shape = ExpressivePillShape,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold)
+                    Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -4654,14 +4671,14 @@ private fun SettingsPermissionRow(
                 Text(
                     text = title,
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = subtitle,
                     color = colorScheme.onSurfaceVariant,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp
                 )
@@ -4679,7 +4696,7 @@ private fun SettingsPermissionRow(
             Text(
                 text = if (isGranted) grantedLabel else actionLabel,
                 color = stateColor,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -4713,7 +4730,7 @@ fun ConfirmClearBackupDialog(
                 Text(
                     text = "Clear Cloud Backup?",
                     color = colorScheme.onSurface,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 19.sp,
                     letterSpacing = (-0.4).sp
@@ -4724,7 +4741,7 @@ fun ConfirmClearBackupDialog(
             Text(
                 text = "This will permanently delete your playlist, settings, and lyrics backup from Google Drive. Your local playlists and device settings will not be affected.\n\nAre you sure you want to proceed?",
                 color = colorScheme.onSurfaceVariant,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp
             )
@@ -4740,7 +4757,7 @@ fun ConfirmClearBackupDialog(
                 shape = ExpressivePillShape,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Clear Backup", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                Text("Clear Backup", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -4749,7 +4766,7 @@ fun ConfirmClearBackupDialog(
                 shape = ExpressivePillShape,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold)
+                Text("Cancel", color = colorScheme.onSurfaceVariant, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold)
             }
         },
         containerColor = colorScheme.surfaceContainerHigh,

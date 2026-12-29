@@ -44,7 +44,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -103,7 +103,7 @@ fun YouTubeLoginDialog(
                         Text(
                             text = "Connect YouTube Music",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 17.sp,
                                 letterSpacing = (-0.3).sp
@@ -115,7 +115,7 @@ fun YouTubeLoginDialog(
                         Text(
                             text = "Sync your Liked Songs & Playlists",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = RobotoFlexFamily
+                                fontFamily = ActiveAppFontFamily
                             ),
                             color = onSurfaceVariant,
                             maxLines = 1,

@@ -84,8 +84,8 @@ import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.MorphPolygonShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
@@ -176,7 +176,7 @@ fun PlayerScreen(
                 Text(
                     text = emptyTitle,
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.5).sp
                     ),
@@ -185,7 +185,7 @@ fun PlayerScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = emptySubtitle,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = RobotoFlexFamily),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = ActiveAppFontFamily),
                     color = colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = 280.dp)
@@ -715,7 +715,7 @@ private fun ReelSongInfo(
         Text(
             text = track.title,
             style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.5).sp,
@@ -743,7 +743,7 @@ private fun ReelSongInfo(
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = RobotoFlexItalicFamily,
+                    fontFamily = ActiveAppItalicFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -884,7 +884,7 @@ private fun ReelPlayerControls(
                         text = formatReelTime(displayPosMs),
                         style = tabularTextStyle(
                             MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         ),
@@ -926,7 +926,7 @@ private fun ReelPlayerControls(
                 text = formatReelTime(displayPosMs),
                 style = tabularTextStyle(
                     MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.Bold
                     )
                 ),
@@ -944,7 +944,7 @@ private fun ReelPlayerControls(
                     text = if (showRemainingTime) "-${formatReelTime(remainingMs)}" else formatReelTime(playbackState.durationMs),
                     style = tabularTextStyle(
                         MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.Bold
                         )
                     ),
@@ -1068,7 +1068,7 @@ private fun PlayerEmptyStateView() {
             Text(
                 text = "No Song Playing",
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.5).sp
                 ),
@@ -1077,7 +1077,7 @@ private fun PlayerEmptyStateView() {
 
             Text(
                 text = "Pick a song from your Offline Library or Online Charts to start playing",
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = RobotoFlexFamily),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = ActiveAppFontFamily),
                 color = colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 280.dp)

@@ -1,6 +1,7 @@
 package com.akshay.musicplayer.data.remote.innertube
 
 import android.util.Log
+import com.akshay.musicplayer.ui.utils.AppDiagnostics
 import com.akshay.musicplayer.ui.viewmodel.managers.SettingsManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -352,6 +353,7 @@ class InnerTubeClient(
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "bootstrapVisitorSession failed: sw.js_data returned HTTP ${response.code}")
+                    AppDiagnostics.logW(TAG, "bootstrapVisitorSession failed: sw.js_data HTTP ${response.code}")
                     return@withContext null
                 }
                 val rawBody = response.body?.string().orEmpty()
@@ -362,6 +364,7 @@ class InnerTubeClient(
                 val token = bodyToken ?: headerToken
                 if (token.isNullOrBlank()) {
                     Log.w(TAG, "bootstrapVisitorSession: HTTP ${response.code} but no visitorData found in sw.js_data")
+                    AppDiagnostics.logW(TAG, "bootstrapVisitorSession: HTTP ${response.code} missing visitor token")
                     return@withContext null
                 }
                 if (isLoggedIn()) {
@@ -376,6 +379,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "bootstrapVisitorSession failed", e)
+            AppDiagnostics.logW(TAG, "bootstrapVisitorSession failed", e)
             return@withContext null
         }
     }
@@ -468,10 +472,12 @@ class InnerTubeClient(
             val tracking = httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "reportPlaybackStart /player failed for $videoId with HTTP ${response.code}")
+                    AppDiagnostics.logW(TAG, "reportPlaybackStart /player failed for $videoId HTTP ${response.code}")
                     return@withContext null
                 }
                 val bodyStr = response.body?.string() ?: run {
                     Log.w(TAG, "reportPlaybackStart /player empty body for $videoId (HTTP ${response.code})")
+                    AppDiagnostics.logW(TAG, "reportPlaybackStart /player empty body for $videoId (HTTP ${response.code})")
                     return@withContext null
                 }
                 val json = JSONObject(bodyStr)
@@ -505,6 +511,7 @@ class InnerTubeClient(
             val playbackUrl = tracking.playbackBaseUrl
             if (playbackUrl.isNullOrBlank()) {
                 Log.w(TAG, "reportPlaybackStart: missing videostatsPlaybackUrl for $videoId (hasWatchtime=${!tracking.watchtimeBaseUrl.isNullOrBlank()})")
+                AppDiagnostics.logW(TAG, "reportPlaybackStart: missing videostatsPlaybackUrl for $videoId")
                 return@withContext null
             }
 
@@ -526,6 +533,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "reportPlaybackStart failed for videoId=$videoId", e)
+            AppDiagnostics.logW(TAG, "reportPlaybackStart failed for videoId=$videoId", e)
             return@withContext null
         }
     }
@@ -604,6 +612,7 @@ class InnerTubeClient(
                     Log.d(TAG, "reportWatchtime OK (HTTP ${response.code}) for $videoId cpn=$cpn state=$state cmt=${formatSeconds(cmtSec)} final=$isFinal")
                 } else {
                     Log.w(TAG, "reportWatchtime FAILED (HTTP ${response.code}) for $videoId cpn=$cpn state=$state final=$isFinal")
+                    AppDiagnostics.logW(TAG, "reportWatchtime FAILED HTTP ${response.code} for $videoId state=$state final=$isFinal")
                 }
                 response.isSuccessful
             }
@@ -616,6 +625,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "reportWatchtime exception for videoId=$videoId cpn=$cpn", e)
+            AppDiagnostics.logW(TAG, "reportWatchtime exception for videoId=$videoId", e)
             return@withContext false
         }
     }
@@ -671,12 +681,14 @@ class InnerTubeClient(
                     Log.d(TAG, "Playback stats ping OK (HTTP ${response.code}) for $videoId cpn=$cpn hasCookies=$hasCookies")
                 } else {
                     Log.w(TAG, "Playback stats ping FAILED (HTTP ${response.code}) for $videoId cpn=$cpn hasCookies=$hasCookies")
+                    AppDiagnostics.logW(TAG, "Playback stats ping FAILED HTTP ${response.code} for $videoId")
                 }
                 response.isSuccessful
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "Failed to ping playback tracking URL for $videoId", e)
+            AppDiagnostics.logW(TAG, "Playback tracking ping failed for $videoId", e)
             false
         }
     }
@@ -794,6 +806,7 @@ class InnerTubeClient(
                 ensureActive()
                 if (!response.isSuccessful) {
                     Log.w(TAG, "Search returned error code: ${response.code}")
+                    AppDiagnostics.logW(TAG, "Search returned HTTP ${response.code}")
                     return@withContext emptyList()
                 }
                 val json = JSONObject(response.body?.string() ?: return@withContext emptyList())
@@ -803,6 +816,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "Search failed for query: '$cleanQuery'", e)
+            AppDiagnostics.logE(TAG, "Search failed", e)
             return@withContext emptyList()
         }
     }
@@ -1094,6 +1108,7 @@ class InnerTubeClient(
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "Radio /next request returned code: ${response.code}")
+                    AppDiagnostics.logW(TAG, "Radio /next returned HTTP ${response.code} for $videoId")
                     return@withContext emptyList()
                 }
                 val json = JSONObject(response.body?.string() ?: return@withContext emptyList())
@@ -1103,6 +1118,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "Radio /next request failed for videoId: '$videoId'", e)
+            AppDiagnostics.logE(TAG, "Radio /next failed for $videoId", e)
             return@withContext emptyList()
         }
     }
@@ -1167,11 +1183,13 @@ class InnerTubeClient(
                 ensureActive()
                 if (!response.isSuccessful) {
                     Log.w(TAG, "getHomeFeedResult: FEmusic_home returned HTTP ${response.code}, falling back to FEmusic_explore")
+                    AppDiagnostics.logW(TAG, "Home feed FEmusic_home returned HTTP ${response.code}, falling back to explore")
                     return@use null
                 }
                 val bodyStr = response.body?.string()
                 if (bodyStr.isNullOrBlank()) {
                     Log.w(TAG, "getHomeFeedResult: FEmusic_home returned empty body (HTTP ${response.code}), falling back to FEmusic_explore")
+                    AppDiagnostics.logW(TAG, "Home feed FEmusic_home empty body (HTTP ${response.code})")
                     return@use null
                 }
                 val json = JSONObject(bodyStr)
@@ -1188,6 +1206,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "getHomeFeedResult failed, falling back to explore", e)
+            AppDiagnostics.logE(TAG, "Home feed failed, falling back to explore", e)
             return@withContext getExploreResult()
         }
     }
@@ -1271,6 +1290,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "getExploreResult failed", e)
+            AppDiagnostics.logE(TAG, "getExploreResult failed", e)
             return@withContext InnerTubeBrowseResult(emptyList(), null)
         }
     }
@@ -1296,6 +1316,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "getShelvesContinuation failed", e)
+            AppDiagnostics.logE(TAG, "getShelvesContinuation failed", e)
             return@withContext InnerTubeBrowseResult(emptyList(), null)
         }
     }
@@ -1331,6 +1352,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "getChartsShelves failed", e)
+            AppDiagnostics.logE(TAG, "getChartsShelves failed", e)
         }
 
         // When YouTube Music FEmusic_charts delivers video charts or no audio songs,
@@ -2741,6 +2763,7 @@ class InnerTubeClient(
             val resultTracks = httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "getPlaylistTracks returned error: ${response.code}")
+                    AppDiagnostics.logW(TAG, "getPlaylistTracks returned HTTP ${response.code} for $playlistId")
                     return@use null
                 }
                 val json = JSONObject(response.body?.string() ?: return@use null)
@@ -2773,6 +2796,7 @@ class InnerTubeClient(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.e(TAG, "getPlaylistTracks failed for playlistId: $playlistId", e)
+            AppDiagnostics.logE(TAG, "getPlaylistTracks failed for $playlistId", e)
             if (playlistId.contains("RD")) {
                 val videoId = playlistId.removePrefix("VL").removePrefix("RDAMVM").removePrefix("RD")
                 return@withContext getRadioTracks(videoId)

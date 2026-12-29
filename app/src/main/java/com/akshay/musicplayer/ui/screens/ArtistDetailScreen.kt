@@ -44,7 +44,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
 
@@ -94,7 +94,7 @@ fun ArtistDetailScreen(
                     Text(
                         "Loading artist details...",
                         color = textSubColor,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -190,7 +190,7 @@ fun ArtistDetailScreen(
                             Text(
                                 text = artistPage.name,
                                 color = textColor,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 34.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.6).sp,
@@ -219,7 +219,7 @@ fun ArtistDetailScreen(
                                 Text(
                                     text = artistPage.description,
                                     color = textColor.copy(alpha = 0.82f),
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 13.sp,
                                     maxLines = if (isBioExpanded) Int.MAX_VALUE else 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -228,7 +228,7 @@ fun ArtistDetailScreen(
                                 Text(
                                     text = if (isBioExpanded) "Show less" else "Read more",
                                     color = accent,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier
@@ -277,7 +277,7 @@ fun ArtistDetailScreen(
                                                 Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
                                                 Text(
                                                     "Play All",
-                                                    fontFamily = RobotoFlexFamily,
+                                                    fontFamily = ActiveAppFontFamily,
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.ExtraBold
                                                 )
@@ -318,7 +318,7 @@ fun ArtistDetailScreen(
                                                 Text(
                                                     "Shuffle Artist",
                                                     color = textColor,
-                                                    fontFamily = RobotoFlexFamily,
+                                                    fontFamily = ActiveAppFontFamily,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                             },
@@ -337,7 +337,7 @@ fun ArtistDetailScreen(
                                                 Text(
                                                     "Start Radio Mix",
                                                     color = textColor,
-                                                    fontFamily = RobotoFlexFamily,
+                                                    fontFamily = ActiveAppFontFamily,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                             },
@@ -375,7 +375,7 @@ fun ArtistDetailScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "Radio Mix",
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -562,7 +562,7 @@ private fun SectionHeader(
         Text(
             text = title,
             color = textColor,
-            fontFamily = RobotoFlexFamily,
+            fontFamily = ActiveAppFontFamily,
             fontSize = 21.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.4).sp
@@ -580,7 +580,7 @@ private fun SectionHeader(
                 Text(
                     text = actionText,
                     color = colorScheme.onPrimaryContainer,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -644,7 +644,7 @@ private fun ArtistTrackRow(
             Text(
                 text = track.title,
                 color = textColor,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -658,7 +658,7 @@ private fun ArtistTrackRow(
                 Text(
                     text = subText,
                     color = textSubColor,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -733,7 +733,7 @@ private fun PlaylistShelfRow(
                 Text(
                     text = pl.title,
                     color = textColor,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp,
@@ -809,7 +809,7 @@ private fun VideoShelfRow(
                 Text(
                     text = vid.title,
                     color = textColor,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -871,7 +871,7 @@ private fun SimilarArtistsShelfRow(
                 Text(
                     text = artist.name,
                     color = textColor,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp,

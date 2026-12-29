@@ -45,7 +45,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,7 +70,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 
 @Composable
@@ -96,7 +97,7 @@ fun LanguageBadge(
         Text(
             text = script,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = fontSize,
                 fontWeight = FontWeight.ExtraBold
             ),
@@ -141,7 +142,10 @@ fun LanguageSelectorBottomSheet(
     selectedLanguages: Set<String> = setOf(selectedLanguage),
     onApplyLanguages: ((Set<String>) -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val colorScheme = MaterialTheme.colorScheme
     val accentColor = colorScheme.primary
     val onAccent = colorScheme.onPrimary
@@ -256,7 +260,7 @@ fun LanguageSelectorBottomSheet(
                         Text(
                             text = "Music & Content Languages",
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.4).sp
@@ -275,7 +279,7 @@ fun LanguageSelectorBottomSheet(
                                 Text(
                                     text = summaryText,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     ),
@@ -309,7 +313,7 @@ fun LanguageSelectorBottomSheet(
                     Text(
                         text = "Search language (e.g. Telugu, Hindi, Tamil...)",
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 13.sp
                         ),
                         color = textSub
@@ -337,7 +341,7 @@ fun LanguageSelectorBottomSheet(
                 },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = RobotoFlexFamily
+                    fontFamily = ActiveAppFontFamily
                 ),
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -420,7 +424,7 @@ fun LanguageSelectorBottomSheet(
                                         Text(
                                             text = lang.name,
                                             style = MaterialTheme.typography.titleSmall.copy(
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 15.sp,
                                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold
                                             ),
@@ -429,7 +433,7 @@ fun LanguageSelectorBottomSheet(
                                         Text(
                                             text = "(${lang.nativeName})",
                                             style = MaterialTheme.typography.bodySmall.copy(
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Medium
                                             ),
@@ -442,7 +446,7 @@ fun LanguageSelectorBottomSheet(
                                         Text(
                                             text = lang.sampleArtists,
                                             style = MaterialTheme.typography.bodySmall.copy(
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 11.sp
                                             ),
                                             color = textSub,
@@ -492,7 +496,7 @@ fun LanguageSelectorBottomSheet(
                                 Text(
                                     text = "No languages matching \"$searchQuery\"",
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium
                                     ),
@@ -532,7 +536,7 @@ fun LanguageSelectorBottomSheet(
                     Text(
                         text = "Reset to Auto",
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
@@ -553,7 +557,7 @@ fun LanguageSelectorBottomSheet(
                     Text(
                         text = if (isAutoSelected) "Done" else "Apply ($selectedSpecificCount)",
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold
                         ),

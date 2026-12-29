@@ -22,10 +22,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
@@ -86,7 +86,7 @@ fun OfflineActionsOverlay(
     val completedColor = colorScheme.tertiary
     val tabularLabelStyle = tabularTextStyle(
         MaterialTheme.typography.labelSmall.copy(
-            fontFamily = RobotoFlexFamily,
+            fontFamily = ActiveAppFontFamily,
             fontSize = 10.sp,
             fontWeight = FontWeight.ExtraBold,
             lineHeight = 10.sp
@@ -125,8 +125,8 @@ fun OfflineActionsOverlay(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.Bottom
         ) {
             // Download Button with Progress Indicator & Completed Checkmark
@@ -144,7 +144,7 @@ fun OfflineActionsOverlay(
                 )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(50.dp)
+                    modifier = Modifier.weight(1f)
                 ) {
                     val labelText = when {
                         isDownloaded -> "Saved"
@@ -178,10 +178,8 @@ fun OfflineActionsOverlay(
                     }
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
-                            .expressivePressScale(pressed = isDlPressed, pressedScale = 0.88f)
-                            .clip(ExpressiveSquircleShape)
-                            .background(dlBg)
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .combinedClickable(
                                 interactionSource = dlInteraction,
                                 indication = null,
@@ -201,48 +199,57 @@ fun OfflineActionsOverlay(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        when {
-                            isDownloading -> {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.size(26.dp)
-                                ) {
-                                    if (downloadProgress > 0f) {
-                                        ExpressiveCircularWavyProgress(
-                                            progress = { downloadProgress },
-                                            size = 28.dp,
-                                            color = accentColor,
-                                            trackColor = Color.White.copy(alpha = 0.24f)
-                                        )
-                                    } else {
-                                        ExpressiveLoadingIndicator(
-                                            size = 28.dp,
-                                            color = accentColor
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .expressivePressScale(pressed = isDlPressed, pressedScale = 0.88f)
+                                .clip(ExpressiveSquircleShape)
+                                .background(dlBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when {
+                                isDownloading -> {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(26.dp)
+                                    ) {
+                                        if (downloadProgress > 0f) {
+                                            ExpressiveCircularWavyProgress(
+                                                progress = { downloadProgress },
+                                                size = 26.dp,
+                                                color = accentColor,
+                                                trackColor = Color.White.copy(alpha = 0.24f)
+                                            )
+                                        } else {
+                                            ExpressiveLoadingIndicator(
+                                                size = 26.dp,
+                                                color = accentColor
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Cancel Download",
+                                            tint = accentColor,
+                                            modifier = Modifier.size(11.dp)
                                         )
                                     }
+                                }
+                                isDownloaded -> {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Cancel Download",
-                                        tint = accentColor,
-                                        modifier = Modifier.size(11.dp)
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = "Downloaded",
+                                        tint = completedColor,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
-                            }
-                            isDownloaded -> {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = "Downloaded",
-                                    tint = completedColor,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            else -> {
-                                Icon(
-                                    imageVector = Icons.Default.Download,
-                                    contentDescription = "Download Song",
-                                    tint = Color.White.copy(alpha = 0.88f),
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                else -> {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Download Song",
+                                        tint = Color.White.copy(alpha = 0.88f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -255,15 +262,13 @@ fun OfflineActionsOverlay(
                 val isPlaylistPressed by playlistInteraction.collectIsPressedAsState()
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(50.dp)
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(modifier = Modifier.fillMaxWidth().height(16.dp))
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
-                            .expressivePressScale(pressed = isPlaylistPressed, pressedScale = 0.88f)
-                            .clip(ExpressiveSquircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .combinedClickable(
                                 interactionSource = playlistInteraction,
                                 indication = null,
@@ -271,12 +276,21 @@ fun OfflineActionsOverlay(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-                            contentDescription = "Add to Online Playlist",
-                            tint = Color.White.copy(alpha = 0.88f),
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .expressivePressScale(pressed = isPlaylistPressed, pressedScale = 0.88f)
+                                .clip(ExpressiveSquircleShape)
+                                .background(Color.White.copy(alpha = 0.08f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                contentDescription = "Add to Online Playlist",
+                                tint = Color.White.copy(alpha = 0.88f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -306,7 +320,7 @@ fun OfflineActionsOverlay(
             )
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(50.dp)
+                modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
@@ -335,14 +349,8 @@ fun OfflineActionsOverlay(
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .expressivePressScale(pressed = isSleepPressed, pressedScale = 0.88f)
-                        .graphicsLayer {
-                            scaleX = sleepScale
-                            scaleY = sleepScale
-                        }
-                        .clip(ExpressiveSquircleShape)
-                        .background(sleepBg)
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .combinedClickable(
                             interactionSource = sleepInteraction,
                             indication = null,
@@ -350,14 +358,27 @@ fun OfflineActionsOverlay(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AvTimer,
-                        contentDescription = "Sleep Timer",
-                        tint = sleepTint,
+                    Box(
                         modifier = Modifier
-                            .size(24.dp)
-                            .graphicsLayer { rotationZ = sleepRotation }
-                    )
+                            .size(42.dp)
+                            .expressivePressScale(pressed = isSleepPressed, pressedScale = 0.88f)
+                            .graphicsLayer {
+                                scaleX = sleepScale
+                                scaleY = sleepScale
+                            }
+                            .clip(ExpressiveSquircleShape)
+                            .background(sleepBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AvTimer,
+                            contentDescription = "Sleep Timer",
+                            tint = sleepTint,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer { rotationZ = sleepRotation }
+                        )
+                    }
                 }
             }
 
@@ -386,7 +407,7 @@ fun OfflineActionsOverlay(
             )
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(50.dp)
+                modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
@@ -415,14 +436,8 @@ fun OfflineActionsOverlay(
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .expressivePressScale(pressed = isShufflePressed, pressedScale = 0.88f)
-                        .graphicsLayer {
-                            scaleX = shuffleScale
-                            scaleY = shuffleScale
-                        }
-                        .clip(ExpressiveSquircleShape)
-                        .background(shuffleBg)
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .combinedClickable(
                             interactionSource = shuffleInteraction,
                             indication = null,
@@ -430,14 +445,27 @@ fun OfflineActionsOverlay(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Shuffle,
-                        contentDescription = if (isShuffleEnabled) "Shuffle On" else "Shuffle Off",
-                        tint = shuffleTint,
+                    Box(
                         modifier = Modifier
-                            .size(24.dp)
-                            .graphicsLayer { rotationZ = shuffleRotation }
-                    )
+                            .size(42.dp)
+                            .expressivePressScale(pressed = isShufflePressed, pressedScale = 0.88f)
+                            .graphicsLayer {
+                                scaleX = shuffleScale
+                                scaleY = shuffleScale
+                            }
+                            .clip(ExpressiveSquircleShape)
+                            .background(shuffleBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shuffle,
+                            contentDescription = if (isShuffleEnabled) "Shuffle On" else "Shuffle Off",
+                            tint = shuffleTint,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer { rotationZ = shuffleRotation }
+                        )
+                    }
                 }
             }
 
@@ -475,7 +503,7 @@ fun OfflineActionsOverlay(
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(50.dp)
+                modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
@@ -504,14 +532,8 @@ fun OfflineActionsOverlay(
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .expressivePressScale(pressed = isRepeatPressed, pressedScale = 0.88f)
-                        .graphicsLayer {
-                            scaleX = repeatScale
-                            scaleY = repeatScale
-                        }
-                        .clip(ExpressiveSquircleShape)
-                        .background(repeatBg)
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .combinedClickable(
                             interactionSource = repeatInteraction,
                             indication = null,
@@ -519,22 +541,35 @@ fun OfflineActionsOverlay(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    AnimatedContent(
-                        targetState = repeatIcon,
-                        transitionSpec = {
-                            (scaleIn(initialScale = 0.7f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(140)))
-                                .togetherWith(scaleOut(targetScale = 0.7f, animationSpec = tween(110)) + fadeOut(tween(110)))
-                        },
-                        label = "RepeatIconAnim"
-                    ) { icon ->
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = "Repeat",
-                            tint = repeatTint,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer { rotationZ = repeatRotation }
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .expressivePressScale(pressed = isRepeatPressed, pressedScale = 0.88f)
+                            .graphicsLayer {
+                                scaleX = repeatScale
+                                scaleY = repeatScale
+                            }
+                            .clip(ExpressiveSquircleShape)
+                            .background(repeatBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AnimatedContent(
+                            targetState = repeatIcon,
+                            transitionSpec = {
+                                (scaleIn(initialScale = 0.7f, animationSpec = ExpressiveMotion.spatialSpring()) + fadeIn(tween(140)))
+                                    .togetherWith(scaleOut(targetScale = 0.7f, animationSpec = tween(110)) + fadeOut(tween(110)))
+                            },
+                            label = "RepeatIconAnim"
+                        ) { icon ->
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = "Repeat",
+                                tint = repeatTint,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer { rotationZ = repeatRotation }
+                            )
+                        }
                     }
                 }
             }
@@ -544,7 +579,7 @@ fun OfflineActionsOverlay(
             val isQueuePressed by queueInteraction.collectIsPressedAsState()
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(50.dp)
+                modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
@@ -553,58 +588,66 @@ fun OfflineActionsOverlay(
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .expressivePressScale(pressed = isQueuePressed, pressedScale = 0.88f)
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .combinedClickable(
+                            interactionSource = queueInteraction,
+                            indication = null,
+                            onClick = onQueueClick
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .clip(ExpressiveSquircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .combinedClickable(
-                                interactionSource = queueInteraction,
-                                indication = null,
-                                onClick = onQueueClick
-                            ),
+                            .expressivePressScale(pressed = isQueuePressed, pressedScale = 0.88f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                            contentDescription = "Queue",
-                            tint = Color.White.copy(alpha = 0.92f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    AnimatedContent(
-                        targetState = if (queueSize > 0) "$queueSize" else null,
-                        transitionSpec = {
-                            (fadeIn(tween(140)) + scaleIn(initialScale = 0.7f, animationSpec = ExpressiveMotion.spatialSpring()))
-                                .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale = 0.7f, animationSpec = tween(100)))
-                        },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 5.dp, y = (-5).dp),
-                        label = "QueueBadgeAnim"
-                    ) { label ->
-                        if (label != null) {
-                            Box(
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 18.dp, minHeight = 16.dp)
-                                    .clip(ExpressivePillShape)
-                                    .background(colorScheme.secondaryContainer)
-                                    .padding(horizontal = 5.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = tabularLabelStyle.copy(
-                                        fontSize = 10.sp,
-                                        lineHeight = 10.sp
-                                    ),
-                                    color = colorScheme.onSecondaryContainer,
-                                    maxLines = 1,
-                                    textAlign = TextAlign.Center
-                                )
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(ExpressiveSquircleShape)
+                                .background(Color.White.copy(alpha = 0.08f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                contentDescription = "Queue",
+                                tint = Color.White.copy(alpha = 0.92f),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        AnimatedContent(
+                            targetState = if (queueSize > 0) "$queueSize" else null,
+                            transitionSpec = {
+                                (fadeIn(tween(140)) + scaleIn(initialScale = 0.7f, animationSpec = ExpressiveMotion.spatialSpring()))
+                                    .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale = 0.7f, animationSpec = tween(100)))
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(y = (-2).dp),
+                            label = "QueueBadgeAnim"
+                        ) { label ->
+                            if (label != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 18.dp, minHeight = 16.dp)
+                                        .clip(ExpressivePillShape)
+                                        .background(colorScheme.secondaryContainer)
+                                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = tabularLabelStyle.copy(
+                                            fontSize = 10.sp,
+                                            lineHeight = 10.sp
+                                        ),
+                                        color = colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     }

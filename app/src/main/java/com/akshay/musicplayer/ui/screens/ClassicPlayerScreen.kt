@@ -116,8 +116,8 @@ import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
 import com.akshay.musicplayer.ui.theme.MorphPolygonShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
@@ -331,7 +331,7 @@ fun ClassicPlayerScreen(
                     Text(
                         text = "NOW PLAYING",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.4.sp
                         ),
@@ -340,7 +340,7 @@ fun ClassicPlayerScreen(
                     Text(
                         text = track.album.ifBlank { "Mueso Master" },
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.SemiBold
                         ),
                         color = textPrimary,
@@ -474,7 +474,7 @@ fun ClassicPlayerScreen(
                                     text = badgeText,
                                     style = tabularTextStyle(
                                         MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontWeight = FontWeight.Bold
                                         )
                                     ),
@@ -581,7 +581,7 @@ fun ClassicPlayerScreen(
                         Text(
                             text = track.title,
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.6).sp
                             ),
@@ -607,7 +607,7 @@ fun ClassicPlayerScreen(
                                 Text(
                                     text = track.artist,
                                     style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = RobotoFlexItalicFamily,
+                                        fontFamily = ActiveAppItalicFontFamily,
                                         fontWeight = FontWeight.Bold
                                     ),
                                     color = colorScheme.onSecondaryContainer,
@@ -711,7 +711,7 @@ fun ClassicPlayerScreen(
                                         text = "${formatTime(scrubPos)} ($deltaFormatted)",
                                         style = tabularTextStyle(
                                             MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         ),
@@ -757,7 +757,7 @@ fun ClassicPlayerScreen(
                                 text = formatTime(currentPosMs),
                                 style = tabularTextStyle(
                                     MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
                                 ),
@@ -768,7 +768,7 @@ fun ClassicPlayerScreen(
                                 text = if (showRemainingTime) "-${formatTime(remainingMs)}" else formatTime(durationMs),
                                 style = tabularTextStyle(
                                     MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontWeight = FontWeight.Bold
                                     )
                                 ),
@@ -1131,7 +1131,7 @@ fun ClassicPlayerScreen(
                                     else -> "Save"
                                 },
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = if (isDownloaded || isDownloading) FontWeight.ExtraBold else FontWeight.SemiBold,
                                     fontSize = 10.sp
                                 ),
@@ -1339,7 +1339,7 @@ private fun ToolbarDockItem(
                         text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                         style = tabularTextStyle(
                             MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 9.5.sp,
                                 lineHeight = 11.sp
@@ -1355,7 +1355,7 @@ private fun ToolbarDockItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
                 fontSize = 10.sp
             ),

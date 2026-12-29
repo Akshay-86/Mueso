@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 
 @Composable
@@ -49,7 +49,7 @@ fun SongInfo(
         Text(
             text = track.title,
             style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.45).sp
             ),
@@ -77,7 +77,7 @@ fun SongInfo(
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 ),

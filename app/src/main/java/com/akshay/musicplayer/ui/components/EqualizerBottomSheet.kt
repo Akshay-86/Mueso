@@ -55,7 +55,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,7 +85,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import kotlin.math.roundToInt
@@ -96,7 +97,10 @@ fun EqualizerBottomSheet(
     isDarkMode: Boolean = true,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val colorScheme = MaterialTheme.colorScheme
     val accent = colorScheme.primary
     val onAccent = colorScheme.onPrimary
@@ -161,7 +165,7 @@ fun EqualizerBottomSheet(
                         Text(
                             text = "Equalizer & DSP",
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.4).sp
@@ -173,7 +177,7 @@ fun EqualizerBottomSheet(
                             else if (isEqEnabled) "DSP Active • $presetName"
                             else "Equalizer Disabled",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             ),
@@ -262,7 +266,7 @@ fun EqualizerBottomSheet(
                             Text(
                                 text = "Bit-Perfect DAC Mode Active",
                                 style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
@@ -272,7 +276,7 @@ fun EqualizerBottomSheet(
                             Text(
                                 text = "EQ and DSP effects are bypassed to send pure audio to your DAC.",
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp
                                 ),
@@ -297,7 +301,7 @@ fun EqualizerBottomSheet(
                                 Text(
                                     text = "Disable",
                                     style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
@@ -522,7 +526,7 @@ fun EqualizerBottomSheet(
                                     text = "$bassBoost%",
                                     style = tabularTextStyle(
                                         MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -681,7 +685,7 @@ private fun EqualizerFaderBar(
                 text = if (levelDb > 0) "+${levelDb}dB" else "${levelDb}dB",
                 style = tabularTextStyle(
                     MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -808,7 +812,7 @@ private fun EqualizerFaderBar(
             text = label,
             style = tabularTextStyle(
                 MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
                 )

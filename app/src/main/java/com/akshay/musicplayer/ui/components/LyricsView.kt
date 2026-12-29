@@ -83,8 +83,8 @@ import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalLyricsFontSize
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
-import com.akshay.musicplayer.ui.theme.RobotoFlexItalicFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppItalicFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.LyricsFetchStatus
@@ -181,7 +181,7 @@ fun LyricsView(
                                 Text(
                                     text = previous,
                                     style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = prevFontSize,
                                         lineHeight = (prevFontSize.value * 1.32f).sp
                                     ),
@@ -193,13 +193,13 @@ fun LyricsView(
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
 
-                            // Current Active Line — Emphasized RobotoFlexItalicFamily / ExtraBold
+                            // Current Active Line — Emphasized ActiveAppItalicFontFamily / ExtraBold
                             val activeFontSize = lyricsFont.activeSp.sp
                             val isPlaceholder = lyricsFetchStatus == LyricsFetchStatus.FETCHING || lyrics == null
                             Text(
                                 text = if (current.equals("null", ignoreCase = true)) "" else current,
                                 style = MaterialTheme.typography.displayMedium.copy(
-                                    fontFamily = if (isPlaceholder) RobotoFlexFamily else RobotoFlexItalicFamily,
+                                    fontFamily = if (isPlaceholder) ActiveAppFontFamily else ActiveAppItalicFontFamily,
                                     fontSize = activeFontSize,
                                     lineHeight = (activeFontSize.value * 1.24f).sp,
                                     letterSpacing = (-0.5).sp
@@ -217,7 +217,7 @@ fun LyricsView(
                                 Text(
                                     text = next,
                                     style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = nextFontSize,
                                         lineHeight = (nextFontSize.value * 1.32f).sp
                                     ),
@@ -254,7 +254,7 @@ fun LyricsView(
                             Text(
                                 text = if (isPlainOnly) "Plain text lyrics" else "Tap for sync & search",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = colorScheme.onPrimaryContainer
@@ -279,7 +279,7 @@ fun LyricsView(
                                 Text(
                                     text = "Saved",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontWeight = FontWeight.Bold
                                     ),
                                     color = colorScheme.onTertiaryContainer
@@ -410,7 +410,7 @@ private fun InlineLyricsTonalCard(
                 Text(
                     text = "Lyrics saved to playlist",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
                     color = colorScheme.onTertiaryContainer
@@ -445,7 +445,7 @@ private fun InlineLyricsTonalCard(
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             color = colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold
                         ),
@@ -461,7 +461,7 @@ private fun InlineLyricsTonalCard(
                                     Text(
                                         text = "Search song or artist...",
                                         style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = RobotoFlexFamily
+                                            fontFamily = ActiveAppFontFamily
                                         ),
                                         color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -568,7 +568,7 @@ private fun InlineLyricsTonalCard(
                         text = formattedOffset,
                         style = tabularTextStyle(
                             MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.Bold
                             )
                         ),
@@ -650,7 +650,7 @@ private fun InlineLyricsTonalCard(
                     Text(
                         text = if (isSearching) "Searching candidates..." else "Fetching synced lyrics...",
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.Medium
                         ),
                         color = colorScheme.onSurfaceVariant
@@ -672,7 +672,7 @@ private fun InlineLyricsTonalCard(
                         text = "Matches (${currentCandidates.size})",
                         style = tabularTextStyle(
                             MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         ),
@@ -694,7 +694,7 @@ private fun InlineLyricsTonalCard(
                             Text(
                                 text = "Show Lyrics",
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = colorScheme.onSurface
@@ -724,7 +724,7 @@ private fun InlineLyricsTonalCard(
                         Text(
                             text = "No matches for '$searchQuery'",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = colorScheme.onSurface
@@ -795,7 +795,7 @@ private fun InlineLyricsTonalCard(
                         Text(
                             text = line.text,
                             style = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = if (isActive) RobotoFlexItalicFamily else RobotoFlexFamily,
+                                fontFamily = if (isActive) ActiveAppItalicFontFamily else ActiveAppFontFamily,
                                 fontSize = if (isActive) activeFontSize else inactiveFontSize,
                                 lineHeight = if (isActive) (activeFontSize.value * 1.26f).sp else (inactiveFontSize.value * 1.3f).sp,
                                 letterSpacing = if (isActive) (-0.35).sp else 0.sp
@@ -841,7 +841,7 @@ private fun InlineLyricsTonalCard(
                     Text(
                         text = "Synced unavailable • Plain text",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
                         color = colorScheme.onPrimaryContainer
@@ -859,7 +859,7 @@ private fun InlineLyricsTonalCard(
                         Text(
                             text = lineText,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 15.sp,
                                 lineHeight = 22.sp
                             ),
@@ -892,7 +892,7 @@ private fun InlineLyricsTonalCard(
                     Text(
                         text = "No lyrics loaded",
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.ExtraBold
                         ),
                         color = colorScheme.onSurface
@@ -936,7 +936,7 @@ private fun OffsetPillAction(
             text = label,
             style = tabularTextStyle(
                 MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontWeight = FontWeight.ExtraBold
                 )
             ),
@@ -990,7 +990,7 @@ private fun CandidateResultSegmentedItem(
                     Text(
                         text = item.trackName,
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
                         color = colorScheme.onSurface,
@@ -1025,7 +1025,7 @@ private fun CandidateResultSegmentedItem(
                             Text(
                                 text = if (item.isSynced) "Synced" else "Plain",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 9.5.sp
                                 ),

@@ -40,7 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 
 enum class ClassicNavTab(val title: String, val icon: ImageVector) {
@@ -140,7 +140,7 @@ fun ClassicBottomBar(
                     Text(
                         text = tab.title,
                         color = labelColor,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.sp,
                         lineHeight = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,

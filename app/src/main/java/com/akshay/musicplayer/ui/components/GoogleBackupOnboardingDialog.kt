@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 
 @Composable
@@ -92,7 +92,7 @@ fun GoogleBackupOnboardingDialog(
                 Text(
                     text = "Backup Your Playlists",
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 21.sp,
                         letterSpacing = (-0.4).sp
@@ -106,7 +106,7 @@ fun GoogleBackupOnboardingDialog(
             Text(
                 text = "Connect your Google account to safely store your custom playlists in your personal Google Drive. You can restore them anytime if you reinstall Mueso or switch devices.",
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     lineHeight = 20.sp
                 ),
                 color = textSub,
@@ -136,7 +136,7 @@ fun GoogleBackupOnboardingDialog(
                     Text(
                         text = "Connect Google Drive",
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp
                         ),
@@ -153,7 +153,7 @@ fun GoogleBackupOnboardingDialog(
                     Text(
                         text = "Skip for Now",
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
                         ),

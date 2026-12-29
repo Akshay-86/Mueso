@@ -55,7 +55,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.MorphPolygonShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
@@ -208,7 +208,7 @@ fun PlayerControls(
 
     val timeStyle = tabularTextStyle(
         MaterialTheme.typography.labelMedium.copy(
-            fontFamily = RobotoFlexFamily,
+            fontFamily = ActiveAppFontFamily,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )

@@ -66,7 +66,7 @@ import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalIsPureBlack
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.data.db.OnlinePlaylistEntity
 import com.akshay.musicplayer.data.remote.innertube.InnerTubePlaylist
 import com.akshay.musicplayer.data.remote.innertube.InnerTubeShelf
@@ -598,7 +598,7 @@ fun OnlinePlaylistsScreen(
                                     Text(
                                         text = languageChipLabel,
                                         color = textColor,
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = (-0.2).sp
@@ -658,7 +658,7 @@ fun OnlinePlaylistsScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = mood,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 letterSpacing = (-0.2).sp,
@@ -759,7 +759,7 @@ fun OnlinePlaylistsScreen(
                                 Text(
                                     text = "YouTube Music",
                                     color = heroTextInk,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.sp,
                                     lineHeight = 18.sp,
@@ -774,7 +774,7 @@ fun OnlinePlaylistsScreen(
                                         "Sign in to sync library & likes"
                                     },
                                     color = heroSubInk,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 12.sp,
                                     lineHeight = 15.sp,
                                     maxLines = 1,
@@ -799,7 +799,7 @@ fun OnlinePlaylistsScreen(
                             ) {
                                 Text(
                                     text = "Sign in",
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 12.5.sp,
                                     maxLines = 1
@@ -820,7 +820,7 @@ fun OnlinePlaylistsScreen(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Account",
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     maxLines = 1
@@ -864,7 +864,7 @@ fun OnlinePlaylistsScreen(
                             Text(
                                 text = "Featured Picks",
                                 color = textColor,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.4).sp
@@ -876,7 +876,7 @@ fun OnlinePlaylistsScreen(
                                     "Top highlights across charts, albums & playlists"
                                 },
                                 color = textSub,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(top = 2.dp)
                             )
@@ -940,7 +940,7 @@ fun OnlinePlaylistsScreen(
                                     Text(
                                         text = item.badge,
                                         color = colorScheme.onPrimaryContainer,
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
@@ -957,7 +957,7 @@ fun OnlinePlaylistsScreen(
                                     Text(
                                         text = item.title,
                                         color = Color.White,
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = (-0.2).sp,
@@ -968,7 +968,7 @@ fun OnlinePlaylistsScreen(
                                         Text(
                                             text = item.subtitle,
                                             color = Color.White.copy(alpha = 0.82f),
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontSize = 12.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1603,7 +1603,7 @@ fun OnlinePlaylistsScreen(
                         ) {
                             Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFF1DB954), modifier = Modifier.size(16.dp))
                         }
-                        Text("Link Spotify Playlist", color = colorScheme.onSurface, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Link Spotify Playlist", color = colorScheme.onSurface, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 },
                 text = {
@@ -1977,7 +1977,7 @@ fun CompactSongRowItem(
             Text(
                 text = track.title,
                 color = textPrimary,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,

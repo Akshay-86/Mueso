@@ -2,6 +2,7 @@ package com.akshay.musicplayer.ui.theme
 
 import android.os.Build
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -254,3 +255,23 @@ fun appTypographyFor(option: AppFontOption): Typography = when (option) {
     AppFontOption.SERIF -> SerifTypography
     AppFontOption.MONO -> MonoTypography
 }
+
+fun appFontFamilyFor(option: AppFontOption): FontFamily = when (option) {
+    AppFontOption.ROBOTO_FLEX -> RobotoFlexFamily
+    AppFontOption.SYSTEM -> FontFamily.SansSerif
+    AppFontOption.SERIF -> FontFamily.Serif
+    AppFontOption.MONO -> FontFamily.Monospace
+}
+
+fun appItalicFontFamilyFor(option: AppFontOption): FontFamily = when (option) {
+    AppFontOption.ROBOTO_FLEX -> RobotoFlexItalicFamily
+    AppFontOption.SYSTEM -> FontFamily.SansSerif
+    AppFontOption.SERIF -> FontFamily.Serif
+    AppFontOption.MONO -> FontFamily.Monospace
+}
+
+val ActiveAppFontFamily: FontFamily
+    @Composable get() = LocalAppFontFamily.current
+
+val ActiveAppItalicFontFamily: FontFamily
+    @Composable get() = LocalAppItalicFontFamily.current

@@ -11,6 +11,7 @@ import com.akshay.musicplayer.media.player.PlayerEvent
 import com.akshay.musicplayer.ui.components.SleepTimerMode
 import com.akshay.musicplayer.ui.state.PlaybackState
 import com.akshay.musicplayer.ui.state.PlayerUiState
+import com.akshay.musicplayer.ui.utils.AppDiagnostics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -181,6 +182,7 @@ class PlayerViewModel(
             val filePath = if (cleanVideoId.isNotBlank()) "online:$cleanVideoId" else entry.filePath.orEmpty()
             if (filePath.isBlank()) {
                 Log.w("MUESO_HISTORY", "Cannot play online history entry id=${entry.id}: missing videoId/filePath")
+                AppDiagnostics.logW("MUESO_HISTORY", "Cannot play online history entry id=${entry.id}: missing videoId/filePath")
                 return
             }
             val numericId = entry.trackId.toLongOrNull()
@@ -200,6 +202,7 @@ class PlayerViewModel(
             val path = entry.filePath
             if (path.isNullOrBlank()) {
                 Log.w("MUESO_HISTORY", "Cannot play local history entry id=${entry.id}: missing filePath")
+                AppDiagnostics.logW("MUESO_HISTORY", "Cannot play local history entry id=${entry.id}: missing filePath")
                 return
             }
             val fileExists = try {
@@ -209,6 +212,7 @@ class PlayerViewModel(
             }
             if (!fileExists) {
                 Log.w("MUESO_HISTORY", "Local history entry file missing: $path")
+                AppDiagnostics.logW("MUESO_HISTORY", "Local history entry file missing")
                 viewModelScope.launch(Dispatchers.Main) {
                     try {
                         android.widget.Toast.makeText(
@@ -1549,6 +1553,7 @@ class PlayerViewModel(
                     throw e
                 } catch (e: Exception) {
                     Log.w("MUESO_GUEST", "bootstrapVisitorSession failed: ${e.message}")
+                    AppDiagnostics.logW("MUESO_GUEST", "bootstrapVisitorSession failed", e)
                 }
             }
         }
@@ -1693,6 +1698,7 @@ class PlayerViewModel(
                     } else emptyList()
                 } catch (e: Exception) {
                     Log.w("MUESO_SYNC", "resolveTrack search failed for '$q': ${e.message}")
+                    AppDiagnostics.logW("MUESO_SYNC", "resolveTrack search failed", e)
                     emptyList()
                 }
                 val ranked = OnlineMusicRepository.rankTracks(searchResults, q)
@@ -1726,6 +1732,7 @@ class PlayerViewModel(
                 } else emptyList()
             } catch (e: Exception) {
                 Log.w("MUESO_SYNC", "reResolveTrackStream search failed for '$query': ${e.message}")
+                AppDiagnostics.logW("MUESO_SYNC", "reResolveTrackStream search failed", e)
                 emptyList()
             }
             val ranked = OnlineMusicRepository.rankTracks(searchResults, query)
@@ -2307,6 +2314,7 @@ class PlayerViewModel(
                     throw e
                 } catch (e: Exception) {
                     Log.w("MUESO_GUEST", "Final reportWatchtime failed for $cleanVideoId: ${e.message}")
+                    AppDiagnostics.logW("MUESO_GUEST", "Final reportWatchtime failed for $cleanVideoId", e)
                 }
             }
         }
@@ -2394,7 +2402,7 @@ class PlayerViewModel(
                                 lastPositionMs = state.currentPositionMs.coerceAtLeast(0L),
                                 wasPlaying = state.isPlaying
                             )
-                        } else if (currentSession != null) {
+                        } else {
                             if (currentSession.videoId.isBlank() && videoId.isNotBlank()) {
                                 currentSession.videoId = videoId
                             }
@@ -2448,6 +2456,7 @@ class PlayerViewModel(
                                     } catch (e: Exception) {
                                         sessionRef.playbackStartInFlight = false
                                         Log.w("MUESO_GUEST", "reportPlaybackStart failed for $targetVideoId: ${e.message}")
+                                        AppDiagnostics.logW("MUESO_GUEST", "reportPlaybackStart failed for $targetVideoId", e)
                                     }
                                 }
                             }
@@ -2484,6 +2493,7 @@ class PlayerViewModel(
                                         throw e
                                     } catch (e: Exception) {
                                         Log.w("MUESO_GUEST", "Periodic reportWatchtime failed for $targetVideoId: ${e.message}")
+                                        AppDiagnostics.logW("MUESO_GUEST", "Periodic reportWatchtime failed for $targetVideoId", e)
                                     }
                                 }
                             }
@@ -3170,6 +3180,7 @@ class PlayerViewModel(
 
                         if (is403Error) {
                             Log.w("MUESO_STREAM", "HTTP 403 detected in error chain. Refreshing stream URL...")
+                            AppDiagnostics.logW("MUESO_STREAM", "HTTP 403 playback error; refreshing stream URL")
                             val currentIdx = currentTracks.indexOfFirst { it.id == _playbackState.value.currentTrackId }
                             if (currentIdx in currentTracks.indices) {
                                 val track = currentTracks[currentIdx]
@@ -3195,6 +3206,7 @@ class PlayerViewModel(
                                                 val videoId = onlineRepository.extractVideoId(track)
                                                 if (videoId.isNotBlank()) {
                                                     Log.w("MUESO_STREAM", "Direct stream re-resolve failed for '${track.title}'. Switching to YouTube Player fallback.")
+                                                    AppDiagnostics.logW("MUESO_STREAM", "Direct stream re-resolve failed for $videoId; using fallback")
                                                     val fallbackTrack = track.copy(filePath = "online:$videoId")
                                                     val list = currentTracks.toMutableList()
                                                     list[targetIdx] = fallbackTrack
@@ -3209,10 +3221,12 @@ class PlayerViewModel(
                             }
                         } else if (isNetworkError) {
                             Log.w("MUESO_NET", "Playback error caused by network outage: ${event.message}. NOT auto-advancing, awaiting connection.")
+                            AppDiagnostics.logW("MUESO_NET", "Playback network error: ${event.message}")
                         } else if (isRecentUserAction || isTransientError) {
                             Log.d("MUESO_STREAM", "Ignoring transient error during rapid track switch: ${event.message}")
                         } else {
                             Log.w("MUESO_STREAM", "Playback error encountered: ${event.message}. Auto-advancing to next track.")
+                            AppDiagnostics.logE("MUESO_STREAM", "Playback error: ${event.message}")
                             delay(500)
                             playNextTrack()
                         }
@@ -3372,6 +3386,7 @@ class PlayerViewModel(
                         }
                     } catch (e: Exception) {
                         Log.e("MUESO_QUEUE", "Error fetching radio recommendations in playTrack", e)
+                        AppDiagnostics.logE("MUESO_QUEUE", "Radio recommendations failed in playTrack", e)
                     } finally {
                         isFetchingMoreQueue = false
                     }

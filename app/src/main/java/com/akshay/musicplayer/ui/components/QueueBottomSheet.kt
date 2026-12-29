@@ -35,7 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,7 +64,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
@@ -86,7 +87,7 @@ fun QueueBottomSheet(
     onClearQueue: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val colorScheme = MaterialTheme.colorScheme
     val sheetBg = colorScheme.surfaceContainerLow
     val cardBg = colorScheme.surfaceContainer
@@ -146,7 +147,7 @@ fun QueueBottomSheet(
                         Text(
                             text = "Playing Queue",
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.4).sp
@@ -157,7 +158,7 @@ fun QueueBottomSheet(
                             text = "${tracks.size} tracks total",
                             style = tabularTextStyle(
                                 MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -288,7 +289,7 @@ fun QueueBottomSheet(
                 text = "UP NEXT (${upcomingTracks.size})",
                 style = tabularTextStyle(
                     MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.9.sp
@@ -469,7 +470,7 @@ fun QueueBottomSheet(
                                     Text(
                                         text = "END OF PLAYLIST  •  RADIO RECOMMENDATIONS NEXT",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             letterSpacing = 0.7.sp
@@ -527,7 +528,7 @@ private fun QueueTrackItem(
             text = "$indexNumber",
             style = tabularTextStyle(
                 MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -557,7 +558,7 @@ private fun QueueTrackItem(
             Text(
                 text = track.title,
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 ),
@@ -568,7 +569,7 @@ private fun QueueTrackItem(
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 12.sp
                 ),
                 color = colorScheme.onSurfaceVariant,
@@ -583,7 +584,7 @@ private fun QueueTrackItem(
             text = "%d:%02d".format(minutes, seconds),
             style = tabularTextStyle(
                 MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )

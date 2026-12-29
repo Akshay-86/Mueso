@@ -68,7 +68,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.utils.rememberPlaylistGradient
 
@@ -528,7 +528,7 @@ fun PlaylistDetailScreen(
                                         Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
                                         Text(
                                             "Play All",
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 14.sp,
                                             maxLines = 1
@@ -567,7 +567,7 @@ fun PlaylistDetailScreen(
                                 shadowElevation = 12.dp
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Shuffle play", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    text = { Text("Shuffle play", color = menuTextPrimary, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold) },
                                     leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     onClick = {
@@ -578,7 +578,7 @@ fun PlaylistDetailScreen(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Start mix / Radio", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.SemiBold) },
+                                    text = { Text("Start mix / Radio", color = menuTextPrimary, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.SemiBold) },
                                     leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     onClick = {
@@ -590,7 +590,7 @@ fun PlaylistDetailScreen(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Play next", color = menuTextPrimary, fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Medium) },
+                                    text = { Text("Play next", color = menuTextPrimary, fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Medium) },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = menuIconTint, modifier = Modifier.size(18.dp)) },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     onClick = {
@@ -621,7 +621,7 @@ fun PlaylistDetailScreen(
                         ) {
                             Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                            Text("Shuffle", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                         }
 
                         // 3-Dots Action Menu Button

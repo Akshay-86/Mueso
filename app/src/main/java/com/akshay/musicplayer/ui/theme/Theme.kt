@@ -87,9 +87,10 @@ fun MusicPlayerTheme(
 
     val currentDensity = LocalDensity.current
     val fontScaleFactor = FontScaleOption.fromId(fontScaleOption).scale
+    val clampedSystemScale = currentDensity.fontScale.coerceIn(0.85f, 1.35f)
     val scaledDensity = Density(
         density = currentDensity.density,
-        fontScale = currentDensity.fontScale * fontScaleFactor
+        fontScale = clampedSystemScale * fontScaleFactor
     )
 
     val cornerRadius = CornerRadiusOption.fromId(cornerRadiusOption)
@@ -132,6 +133,8 @@ fun MusicPlayerTheme(
         LocalDynamicSeedColor provides dynamicSeedColor,
         LocalReduceMotion provides reduceMotion,
         LocalAppFontOption provides fontEnum,
+        LocalAppFontFamily provides appFontFamilyFor(fontEnum),
+        LocalAppItalicFontFamily provides appItalicFontFamilyFor(fontEnum),
         LocalDensity provides scaledDensity
     ) {
         MaterialExpressiveTheme(

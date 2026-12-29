@@ -58,7 +58,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -93,7 +94,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
@@ -125,7 +126,7 @@ fun AddToPlaylistBottomSheet(
     isDarkMode: Boolean = true,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val context = LocalContext.current
     val snackbar = LocalAppSnackbar.current
     val showFeedback: (String) -> Unit = { message ->
@@ -308,7 +309,7 @@ fun AddToPlaylistBottomSheet(
                     Text(
                         text = "Add to Playlist",
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.4).sp
@@ -483,7 +484,7 @@ fun AddToPlaylistBottomSheet(
                     text = if (searchQuery.isNotBlank()) "Search Results (${filteredItems.size})" else "Choose Destination Playlist",
                     style = tabularTextStyle(
                         MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.3.sp
@@ -749,7 +750,7 @@ private fun CategoryFilterChip(
                 },
                 style = tabularTextStyle(
                     MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
                     )
@@ -803,7 +804,7 @@ private fun CreatePlaylistElevatedCard(
                 Text(
                     text = "Create New Playlist",
                     style = MaterialTheme.typography.titleSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold
                     ),
@@ -817,7 +818,7 @@ private fun CreatePlaylistElevatedCard(
                         else -> "YouTube, Online, or Device playlist"
                     },
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.sp
                     ),
                     color = colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
@@ -937,7 +938,7 @@ private fun YouTubePlaylistItemRow(
             ) {
                 Text(
                     text = ytPlaylist.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                     color = textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -951,7 +952,7 @@ private fun YouTubePlaylistItemRow(
                 ) {
                     Text(
                         text = "YouTube",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
                         color = colorScheme.onErrorContainer
                     )
                 }
@@ -962,7 +963,7 @@ private fun YouTubePlaylistItemRow(
             ) {
                 Text(
                     text = if (ytPlaylist.subtitle.isNotBlank()) ytPlaylist.subtitle else "YouTube Music Playlist",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = RobotoFlexFamily, fontSize = 11.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 11.sp),
                     color = textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -971,7 +972,7 @@ private fun YouTubePlaylistItemRow(
                 if (isAlreadyInYtPlaylist) {
                     Text(
                         text = "• Added",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         color = addedColor
                     )
                 }
@@ -1073,7 +1074,7 @@ private fun CustomOnlinePlaylistItemRow(
             ) {
                 Text(
                     text = onlinePl.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                     color = textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1087,7 +1088,7 @@ private fun CustomOnlinePlaylistItemRow(
                 ) {
                     Text(
                         text = "Online",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
                         color = colorScheme.onSecondaryContainer
                     )
                 }
@@ -1098,7 +1099,7 @@ private fun CustomOnlinePlaylistItemRow(
             ) {
                 Text(
                     text = if (!onlinePl.description.isNullOrBlank()) onlinePl.description else "${userTracks.size} songs",
-                    style = tabularTextStyle(MaterialTheme.typography.bodySmall.copy(fontFamily = RobotoFlexFamily, fontSize = 11.sp)),
+                    style = tabularTextStyle(MaterialTheme.typography.bodySmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 11.sp)),
                     color = textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1107,7 +1108,7 @@ private fun CustomOnlinePlaylistItemRow(
                 if (isAlreadyInPlaylist) {
                     Text(
                         text = "• Added",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         color = addedColor
                     )
                 }
@@ -1209,7 +1210,7 @@ private fun LocalPlaylistItemRow(
             ) {
                 Text(
                     text = localPl.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                     color = textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1223,7 +1224,7 @@ private fun LocalPlaylistItemRow(
                 ) {
                     Text(
                         text = "Local",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
                         color = colorScheme.onTertiaryContainer
                     )
                 }
@@ -1234,7 +1235,7 @@ private fun LocalPlaylistItemRow(
             ) {
                 Text(
                     text = "${localTracks.size} songs",
-                    style = tabularTextStyle(MaterialTheme.typography.bodySmall.copy(fontFamily = RobotoFlexFamily, fontSize = 11.sp)),
+                    style = tabularTextStyle(MaterialTheme.typography.bodySmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 11.sp)),
                     color = textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1243,7 +1244,7 @@ private fun LocalPlaylistItemRow(
                 if (isAlreadyInPlaylist) {
                     Text(
                         text = "• Added",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = RobotoFlexFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = ActiveAppFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         color = addedColor
                     )
                 }
@@ -1331,7 +1332,7 @@ fun CreatePlaylistChoiceDialog(
             Text(
                 text = "Create New Playlist",
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 20.sp,
                     letterSpacing = (-0.4).sp
@@ -1368,7 +1369,7 @@ fun CreatePlaylistChoiceDialog(
                                 Text(
                                     text = spec.title,
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp
                                     ),
@@ -1377,7 +1378,7 @@ fun CreatePlaylistChoiceDialog(
                                 Text(
                                     text = spec.subtitle,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 11.sp
                                     ),
                                     color = textSecondary
@@ -1398,7 +1399,7 @@ fun CreatePlaylistChoiceDialog(
                 Text(
                     text = "Cancel",
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
                     color = textSecondary

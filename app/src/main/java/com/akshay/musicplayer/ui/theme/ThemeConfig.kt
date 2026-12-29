@@ -3,6 +3,7 @@ package com.akshay.musicplayer.ui.theme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
@@ -174,3 +175,5 @@ val LocalColorSourceMode = staticCompositionLocalOf { ColorSourceMode.ALBUM_ART 
 val LocalDynamicSeedColor = staticCompositionLocalOf<Color?> { null }
 val LocalReduceMotion = staticCompositionLocalOf { false }
 val LocalAppFontOption = staticCompositionLocalOf { AppFontOption.ROBOTO_FLEX }
+val LocalAppFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.SansSerif }
+val LocalAppItalicFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.SansSerif }

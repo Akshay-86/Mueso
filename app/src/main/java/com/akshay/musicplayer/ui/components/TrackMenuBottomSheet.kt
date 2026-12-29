@@ -22,7 +22,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,7 +44,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveCookie12Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 
 private data class TrackMenuActionSpec(
     val icon: ImageVector,
@@ -69,7 +70,10 @@ fun TrackMenuBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val colorScheme = MaterialTheme.colorScheme
 
     val sheetBg = colorScheme.surfaceContainerLow
@@ -223,7 +227,7 @@ fun TrackMenuBottomSheet(
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.35).sp
@@ -236,7 +240,7 @@ fun TrackMenuBottomSheet(
                     Text(
                         text = track.artist,
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         ),
@@ -277,7 +281,7 @@ fun TrackMenuBottomSheet(
                                 Text(
                                     text = spec.title,
                                     style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold
                                     ),
@@ -286,7 +290,7 @@ fun TrackMenuBottomSheet(
                                 Text(
                                     text = spec.subtitle,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = RobotoFlexFamily,
+                                        fontFamily = ActiveAppFontFamily,
                                         fontSize = 12.sp
                                     ),
                                     color = textSecondary,

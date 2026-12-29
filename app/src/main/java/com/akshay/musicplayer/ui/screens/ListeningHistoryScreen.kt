@@ -72,7 +72,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveCookie9Shape
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import java.text.SimpleDateFormat
@@ -144,7 +144,7 @@ fun ListeningHistoryScreen(
                 Text(
                     text = "Clear Listening History?",
                     color = textPrimary,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.4).sp,
@@ -179,7 +179,7 @@ fun ListeningHistoryScreen(
                 ) {
                     Text(
                         "Clear All",
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
@@ -197,7 +197,7 @@ fun ListeningHistoryScreen(
                         .expressivePressScale(pressed = isCancelPressed)
                         .heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel", fontFamily = RobotoFlexFamily, fontWeight = FontWeight.Bold)
+                    Text("Cancel", fontFamily = ActiveAppFontFamily, fontWeight = FontWeight.Bold)
                 }
             },
             containerColor = menuBg,
@@ -213,7 +213,7 @@ fun ListeningHistoryScreen(
                         Text(
                             text = "Listening History",
                             color = textPrimary,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 22.sp,
                             letterSpacing = (-0.5).sp,
@@ -315,7 +315,7 @@ fun ListeningHistoryScreen(
                             Text(
                                 text = group.label,
                                 color = textPrimary,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.3).sp
@@ -462,7 +462,7 @@ private fun PersonalizationStatusBanner(
                         "Guest personalization is off"
                     },
                     color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textPrimary,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.2).sp
@@ -474,7 +474,7 @@ private fun PersonalizationStatusBanner(
                         "History stays on this device only"
                     },
                     color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else textSub,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 11.5.sp
                 )
             }
@@ -486,7 +486,7 @@ private fun PersonalizationStatusBanner(
                     Text(
                         text = "Privacy",
                         color = if (isGuestPersonalizationEnabled) colorScheme.onPrimary else textPrimary,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -572,7 +572,7 @@ private fun HistoryTrackRow(
             Text(
                 text = entry.title.ifBlank { "Untitled Track" },
                 color = textPrimary,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.2).sp,
@@ -582,7 +582,7 @@ private fun HistoryTrackRow(
             Text(
                 text = entry.artist.ifBlank { "Unknown Artist" },
                 color = textSub,
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -599,7 +599,7 @@ private fun HistoryTrackRow(
                     Text(
                         text = if (entry.isOnline) "Online" else "Local",
                         color = badgeTextColor,
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -621,7 +621,7 @@ private fun HistoryTrackRow(
                         Text(
                             text = "Skipped",
                             color = colorScheme.onTertiaryContainer,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -658,7 +658,7 @@ private fun HistoryTrackRow(
                         Text(
                             text = "Play now",
                             color = textPrimary,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -682,7 +682,7 @@ private fun HistoryTrackRow(
                         Text(
                             text = "Remove from history",
                             color = destructiveRed,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -748,7 +748,7 @@ private fun EmptyListeningHistoryState(
         Text(
             text = "No listening history yet",
             color = textPrimary,
-            fontFamily = RobotoFlexFamily,
+            fontFamily = ActiveAppFontFamily,
             fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.5).sp,
@@ -760,7 +760,7 @@ private fun EmptyListeningHistoryState(
         Text(
             text = "Songs you play — online or local — will appear here automatically to power your on-device personalized picks.",
             color = textSub,
-            fontFamily = RobotoFlexFamily,
+            fontFamily = ActiveAppFontFamily,
             fontSize = 14.sp,
             lineHeight = 20.sp,
             textAlign = TextAlign.Center
@@ -794,7 +794,7 @@ private fun EmptyListeningHistoryState(
                         "Guest Personalization is OFF"
                     },
                     color = if (isGuestPersonalizationEnabled) colorScheme.onPrimaryContainer else textPrimary,
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -820,7 +820,7 @@ private fun EmptyListeningHistoryState(
             ) {
                 Text(
                     text = "Manage Privacy Settings",
-                    fontFamily = RobotoFlexFamily,
+                    fontFamily = ActiveAppFontFamily,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(horizontal = 8.dp)

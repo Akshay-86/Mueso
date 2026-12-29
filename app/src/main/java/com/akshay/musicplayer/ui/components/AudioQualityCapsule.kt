@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.domain.models.ActiveAudioFormat
 import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 
@@ -103,7 +103,7 @@ fun AudioQualityCapsule(
                 text = audioFormat.pillLabel,
                 style = tabularTextStyle(
                     MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.35.sp

@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
 
+        com.akshay.musicplayer.ui.utils.AppDiagnostics.init(applicationContext)
         AppContainer.initialize(applicationContext)
         com.akshay.musicplayer.data.remote.stream.OnlineStreamExtractor.init(applicationContext)
 

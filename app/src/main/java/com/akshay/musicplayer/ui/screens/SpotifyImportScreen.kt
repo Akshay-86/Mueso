@@ -53,7 +53,7 @@ import com.akshay.musicplayer.ui.theme.ExpressiveMotion
 import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
@@ -600,7 +600,7 @@ fun SpotifyImportScreen(
                                 Text(
                                     "Import Failed",
                                     color = colorScheme.onErrorContainer,
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
                                     letterSpacing = (-0.2).sp
@@ -608,7 +608,7 @@ fun SpotifyImportScreen(
                                 Text(
                                     errorMessage!!,
                                     color = colorScheme.onErrorContainer.copy(alpha = 0.88f),
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = 13.sp,
                                     lineHeight = 19.sp
                                 )
@@ -704,7 +704,7 @@ fun SpotifyImportScreen(
                                         Text(
                                             "Finding YouTube alternatives...",
                                             color = textSub,
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -943,7 +943,7 @@ fun SpotifyImportScreen(
                             Text(
                                 if (isSyncMode) "Adding tracks to playlist..." else "Creating playlist...",
                                 color = textPrimary,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.2).sp
@@ -1694,7 +1694,7 @@ private fun TrackMatchItem(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             ExpressiveLoadingIndicator(color = AccentOrange, size = 18.dp)
-                            Text("Searching...", color = textSub, fontFamily = RobotoFlexFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text("Searching...", color = textSub, fontFamily = ActiveAppFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }

@@ -63,7 +63,7 @@ import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.ui.state.PlaybackState
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.MorphPolygonShape
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import kotlin.math.abs
@@ -206,7 +206,7 @@ fun DockedMiniPlayer(
                         Text(
                             text = track.title,
                             color = colorScheme.onSurface,
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2).sp,
@@ -220,7 +220,7 @@ fun DockedMiniPlayer(
                             Text(
                                 text = track.artist,
                                 color = colorScheme.onSurfaceVariant,
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
@@ -241,7 +241,7 @@ fun DockedMiniPlayer(
                                     Text(
                                         text = " • $qualityText",
                                         style = tabularTextStyle(MaterialTheme.typography.labelSmall).copy(
-                                            fontFamily = RobotoFlexFamily,
+                                            fontFamily = ActiveAppFontFamily,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (audioFormat.isHiRes || audioFormat.isLossless) {

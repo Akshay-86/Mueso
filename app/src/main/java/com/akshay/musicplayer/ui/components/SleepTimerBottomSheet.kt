@@ -65,7 +65,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,7 +93,7 @@ import com.akshay.musicplayer.ui.theme.ExpressivePillShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSoftBurstShape
 import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.LocalAccentGradient
-import com.akshay.musicplayer.ui.theme.RobotoFlexFamily
+import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -115,7 +116,7 @@ fun SleepTimerBottomSheet(
     onCancelTimer: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val colorScheme = MaterialTheme.colorScheme
     val accentColor = colorScheme.primary
     val accentGradient = LocalAccentGradient.current
@@ -168,7 +169,7 @@ fun SleepTimerBottomSheet(
                     Text(
                         text = "Sleep Timer",
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = RobotoFlexFamily,
+                            fontFamily = ActiveAppFontFamily,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.4).sp
@@ -245,7 +246,7 @@ fun SleepTimerBottomSheet(
                                         text = statusText,
                                         style = tabularTextStyle(
                                             MaterialTheme.typography.titleSmall.copy(
-                                                fontFamily = RobotoFlexFamily,
+                                                fontFamily = ActiveAppFontFamily,
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -418,7 +419,7 @@ fun SleepTimerBottomSheet(
                         Text(
                             text = "Cancel Sleep Timer",
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
                             color = colorScheme.error
@@ -561,7 +562,7 @@ private fun PresetCard(
                 text = "$minutes",
                 style = tabularTextStyle(
                     MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = RobotoFlexFamily,
+                        fontFamily = ActiveAppFontFamily,
                         fontSize = 25.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -591,7 +592,7 @@ private fun TimerTab(
         Text(
             text = "Stop playing after",
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             ),
@@ -837,7 +838,7 @@ private fun ScrollWheelPicker(
                             text = "%02d".format(items[index]),
                             style = tabularTextStyle(
                                 MaterialTheme.typography.titleLarge.copy(
-                                    fontFamily = RobotoFlexFamily,
+                                    fontFamily = ActiveAppFontFamily,
                                     fontSize = if (isSelected) 26.sp else 18.sp,
                                     fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
                                 )
@@ -870,7 +871,7 @@ private fun AfterSongTab(
         Text(
             text = "Stop after this song finishes",
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             ),
@@ -953,7 +954,7 @@ private fun AfterSongTab(
                         Text(
                             track.title,
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 14.sp,
                                 fontWeight = if (isSelected || isCurrent) FontWeight.Bold else FontWeight.Medium
                             ),
@@ -964,7 +965,7 @@ private fun AfterSongTab(
                         Text(
                             track.artist,
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = RobotoFlexFamily,
+                                fontFamily = ActiveAppFontFamily,
                                 fontSize = 12.sp
                             ),
                             color = colorScheme.onSurfaceVariant,
@@ -1092,7 +1093,7 @@ private fun EndOfPlaylistTab(
                 else -> "Stop playback when the current playlist ends"
             },
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = RobotoFlexFamily,
+                fontFamily = ActiveAppFontFamily,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             ),
