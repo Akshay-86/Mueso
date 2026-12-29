@@ -446,9 +446,12 @@ class MusicPlayerService : MediaSessionService() {
             }
         }
 
-        MediaSessionBridge.onTransitionStateChanged = { _ ->
+        MediaSessionBridge.onTransitionStateChanged = { isTransitioning ->
             mainHandler.post {
                 updateLocks()
+                if (isTransitioning) {
+                    mediaSession?.let { onUpdateNotification(it, true) }
+                }
             }
         }
 
@@ -586,11 +589,12 @@ class MusicPlayerService : MediaSessionService() {
     }
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        val keepForeground = startInForegroundRequired || MediaSessionBridge.isTransitioningOrBuffering
         try {
-            super.onUpdateNotification(session, startInForegroundRequired)
-            isForegroundServiceStarted = startInForegroundRequired
+            super.onUpdateNotification(session, keepForeground)
+            isForegroundServiceStarted = keepForeground
         } catch (e: Exception) {
-            Log.w("MusicPlayerService", "Failed to startForeground in onUpdateNotification (required=$startInForegroundRequired): ${e.message}")
+            Log.w("MusicPlayerService", "Failed to startForeground in onUpdateNotification (required=$keepForeground): ${e.message}")
             try {
                 super.onUpdateNotification(session, false)
                 isForegroundServiceStarted = false

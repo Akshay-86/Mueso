@@ -13,7 +13,8 @@ data class TrackEntity(
     val socialMetrics: SocialMetrics? = null,
     val dateModified: Long = 0L,
     val isVideo: Boolean = false,
-    val albumBrowseId: String? = null
+    val albumBrowseId: String? = null,
+    val artistBrowseId: String? = null
 )
 
 data class LyricsData(

@@ -563,7 +563,7 @@ fun PlayerPageContent(
                     Box(modifier = Modifier.weight(1f)) {
                         ReelSongInfo(
                             track = track,
-                            onArtistClick = { viewModel.openArtistByName(track.artist) },
+                            onArtistClick = { viewModel.openArtistFromTrack(track) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -627,7 +627,7 @@ fun PlayerPageContent(
                         activePlaylistInfo = activePlaylistInfo,
                         isPlaylistContext = isPlaylistContext,
                         onGoToArtist = {
-                            viewModel.openArtistByName(track.artist)
+                            viewModel.openArtistFromTrack(track)
                         },
                         onGoToAlbum = {
                             viewModel.openAlbumForCurrentTrack(track)

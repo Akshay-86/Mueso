@@ -858,6 +858,15 @@ class PlayerViewModel(
         }
     }
 
+    fun openArtistFromTrack(track: TrackEntity) {
+        val directArtistId = track.artistBrowseId?.takeIf { it.isNotBlank() }
+        if (directArtistId != null) {
+            openArtist(directArtistId, track.artist)
+        } else {
+            openArtistByName(track.artist)
+        }
+    }
+
     fun openArtistByName(artistName: String) {
         val cleanName = artistName.trim().removeSuffix(" - Topic")
         if (cleanName.isBlank()) return
@@ -2517,11 +2526,13 @@ class PlayerViewModel(
 
                             saveQueueToPreferences()
                         }
+                        if (oldTrackId != state.currentTrackId) {
+                            lastPrefetchedNextIndex = -1
+                        }
                         // Only fetch lyrics and prefetch on actual track transitions or initial start
                         if (oldTrackId != state.currentTrackId || _lyricsFetchStatus.value[curTrack.id] == null) {
                             val newTrackId = state.currentTrackId
                             _lyricsOffsetMs.value = sharedPreferences.getLong("lyrics_offset_$newTrackId", 0L)
-                            lastPrefetchedNextIndex = -1
                             fetchLyricsForTrack(curTrack)
                             prefetchAndKeepQueueAlive(currentTrackIdx)
                         }
@@ -2714,6 +2725,7 @@ class PlayerViewModel(
 
     private fun warmNextTrack(nextIndex: Int) {
         if (nextIndex !in currentTracks.indices) return
+        if (lastPrefetchedNextIndex == nextIndex) return
         val nextTrack = currentTracks[nextIndex]
         val isUnresolved = nextTrack.filePath.startsWith("online:") &&
                 (nextTrack.filePath.removePrefix("online:").contains(" ") || nextTrack.filePath.removePrefix("online:").length != 11)
@@ -2734,30 +2746,46 @@ class PlayerViewModel(
                 }
                 val vid = onlineRepository.extractVideoId(resolvedNext).ifBlank { resolvedNext.filePath.removePrefix("online:") }
                 if (vid.isNotBlank() && vid.length == 11) {
-                    onlineRepository.resolveStreamUrl(vid, com.akshay.musicplayer.AppContainer.getContext())
+                    val streamUrl = onlineRepository.resolveStreamUrl(vid, com.akshay.musicplayer.AppContainer.getContext())
+                    if (streamUrl.isNotBlank() && streamUrl.startsWith("http")) {
+                        withContext(Dispatchers.Main) {
+                            mediaPlayerController.prepareNextOnlineTrack(nextIndex, resolvedNext, streamUrl)
+                        }
+                    }
                 }
             }
         } else {
             val vid = onlineRepository.extractVideoId(nextTrack).ifBlank { nextTrack.filePath.removePrefix("online:") }
-            if (vid.isNotBlank() && vid.length == 11 && lastPrefetchedNextIndex != nextIndex) {
+            if (vid.isNotBlank() && vid.length == 11) {
                 lastPrefetchedNextIndex = nextIndex
-                if (com.akshay.musicplayer.data.remote.stream.OnlineStreamExtractor.getCachedStreamUrl(vid) != null) {
+                val cachedUrl = com.akshay.musicplayer.data.remote.stream.OnlineStreamExtractor.getCachedStreamUrl(vid)
+                if (cachedUrl != null) {
                     Log.d("MUESO_QUEUE", "Stream URL already cached for next track at index $nextIndex: ${nextTrack.title} ($vid)")
+                    mediaPlayerController.prepareNextOnlineTrack(nextIndex, nextTrack, cachedUrl)
                     return
                 }
                 activeNextStreamJob?.cancel()
                 activeNextStreamJob = viewModelScope.launch(Dispatchers.IO) {
                     delay(600) // Debounce rapid skips to avoid HTTP 429
                     Log.d("MUESO_QUEUE", "Warming stream URL for next track at index $nextIndex: ${nextTrack.title} ($vid)")
-                    onlineRepository.resolveStreamUrl(vid, com.akshay.musicplayer.AppContainer.getContext())
+                    val streamUrl = onlineRepository.resolveStreamUrl(vid, com.akshay.musicplayer.AppContainer.getContext())
+                    if (streamUrl.isNotBlank() && streamUrl.startsWith("http")) {
+                        withContext(Dispatchers.Main) {
+                            mediaPlayerController.prepareNextOnlineTrack(nextIndex, nextTrack, streamUrl)
+                        }
+                    }
                 }
             }
         }
     }
 
     private fun checkNearEndPrefetch(currentIndex: Int, currentPositionMs: Long, durationMs: Long) {
-        val nextIndex = currentIndex + 1
-        if (nextIndex !in currentTracks.indices) return
+        if (_repeatMode.value == Player.REPEAT_MODE_ONE) return
+        val nextIndex = when {
+            currentIndex + 1 in currentTracks.indices -> currentIndex + 1
+            _repeatMode.value == Player.REPEAT_MODE_ALL && currentTracks.size > 1 -> 0
+            else -> return
+        }
         if (lastPrefetchedNextIndex == nextIndex) return
 
         // Do not prefetch if current playback is buffering or if network is disconnected, preventing bandwidth contention

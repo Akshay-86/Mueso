@@ -21,12 +21,23 @@ import android.provider.MediaStore
 import android.util.Log
 import android.util.Size
 import androidx.core.content.ContextCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import coil.ImageLoader
 import coil.request.ImageRequest
 import com.akshay.musicplayer.data.remote.OnlineMusicRepository
@@ -98,6 +109,21 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
     private var pendingNetworkRetryPosMs: Long = 0L
     private var networkRetryJob: Job? = null
     private var bufferingWatchdogJob: Job? = null
+    private var nearEndPrefetchJob: Job? = null
+    private var stagedNextTrackId: Long? = null
+
+    // Dual-player equal-power crossfade state (Main-thread only)
+    private var standbyPlayer: ExoPlayer? = null
+    private var standbyArmedTrackId: Long? = null
+    private var standbyArmedQueueIndex: Int = -1
+    private var standbyArmedUri: String? = null
+    private var standbyReady: Boolean = false
+    private var isCrossfading: Boolean = false
+    private var isCrossfadeHandingOff: Boolean = false
+    private var crossfadeTargetTrackId: Long? = null
+    private var crossfadeTargetQueueIndex: Int = -1
+    private var crossfadeOverlapMs: Long = 0L
+    private var crossfadeJob: Job? = null
 
     private val networkRestoredListener: () -> Unit = {
         mainHandler.post {
@@ -267,6 +293,13 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
                 return
             }
 
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && oldId != null && oldId != newId) {
+                if (com.akshay.musicplayer.media.service.MediaSessionBridge.shouldStopAfterTrack?.invoke(oldId) == true) {
+                    Log.i("MUESO_SLEEP", "Sleep timer after song triggered on gapless transition from trackId=$oldId. Pausing.")
+                    pause()
+                }
+            }
+
             currentTrackId = newId
             Log.d("MUESO_SYNC", "ExoPlayer onMediaItemTransition: oldId=$oldId, newId=$currentTrackId, reason=$reason")
             val newIndex = tracksQueue.indexOfFirst { it.id == newId }
@@ -279,10 +312,33 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
                     return
                 }
             }
+            if (isPlayingDirectOnline) {
+                mediaController?.let { controller ->
+                    val curIdx = controller.currentMediaItemIndex
+                    if (curIdx > 0) {
+                        controller.removeMediaItems(0, curIdx)
+                    }
+                }
+            }
             if (oldId != newId) {
                 lastPositionTrackId = newId
-                lastValidPositionMs = 0L
+                if (!isCrossfadeHandingOff) {
+                    lastValidPositionMs = 0L
+                }
                 pendingNetworkRetryPosMs = 0L
+                if (isPlayingDirectOnline) {
+                    stagedNextTrackId = null
+                    trackErrorRetryCount = 0
+                    lastErrorTrackId = null
+                    val transitionedTrack = tracksQueue.firstOrNull { it.id == newId }
+                    if (transitionedTrack != null) {
+                        currentOnlineTrack = transitionedTrack
+                    }
+                    mediaItem.localConfiguration?.uri?.toString()?.let { uriStr ->
+                        updateActiveAudioFormatForDirectStream(uriStr)
+                    }
+                    notifyQueueOrCommandsChanged()
+                }
                 val currentTrack = tracksQueue.firstOrNull { it.id == currentTrackId }
                 if (currentTrack != null) {
                     updateArtworkForCurrentTrack(currentTrack)
@@ -862,21 +918,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
         return "Phone Speaker"
     }
 
-    private fun playDirectOnlineStreamInExoPlayer(
-        track: TrackEntity,
-        streamUrl: String,
-        startPositionMs: Long = 0L,
-        autoPlay: Boolean = true
-    ) {
-        isPlayingOnline = false
-        isPlayingDirectOnline = true
-        currentOnlineTrack = track
-        currentTrackId = track.id
-        com.akshay.musicplayer.media.service.MediaSessionBridge.isOnlinePlaying = false
-        ytPlayerManager.pause()
-        mediaController?.volume = 1f
-
-        Log.i("MUESO_STREAM", "playDirectOnlineStreamInExoPlayer: streamUrl=${streamUrl.take(60)}..., startPos=${startPositionMs}ms, autoPlay=$autoPlay, controller.volume=${mediaController?.volume}")
+    private fun buildDirectOnlineMediaItem(track: TrackEntity, streamUrl: String): MediaItem {
         val videoId = onlineRepo.extractVideoId(track).ifBlank { track.filePath.removePrefix("online:") }
         val itag = Uri.parse(streamUrl).getQueryParameter("itag") ?: "audio"
         val customKey = if (videoId.isNotBlank()) "yt_${videoId}_${itag}" else streamUrl
@@ -892,7 +934,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
             mediaItemBuilder.setMimeType(MimeTypes.AUDIO_WEBM)
         }
 
-        val mediaItem = mediaItemBuilder
+        return mediaItemBuilder
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(track.title)
@@ -904,7 +946,91 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
                     .build()
             )
             .build()
+    }
 
+    private fun updateActiveAudioFormatForDirectStream(streamUrl: String) {
+        val isOpus = streamUrl.contains("webm", ignoreCase = true) || streamUrl.contains("opus", ignoreCase = true)
+        _activeAudioFormat.value = com.akshay.musicplayer.domain.models.ActiveAudioFormat(
+            codec = if (isOpus) "OPUS" else "AAC",
+            bitDepth = 16,
+            sampleRateHz = 44100,
+            bitrateKbps = if (isOpus) 160 else 130,
+            isLossless = false,
+            isHiRes = false,
+            sourceName = "YouTube Music",
+            audioOutputDevice = getActiveOutputDeviceName(),
+            isBitPerfect = false
+        )
+    }
+
+    private fun clearStagedNextMediaItems() {
+        stagedNextTrackId = null
+        nearEndPrefetchJob?.cancel()
+        cancelCrossfade(releasePlayer = false)
+        if (isPlayingDirectOnline) {
+            mediaController?.let { controller ->
+                val nextIdx = controller.currentMediaItemIndex + 1
+                if (nextIdx in 1 until controller.mediaItemCount) {
+                    controller.removeMediaItems(nextIdx, controller.mediaItemCount)
+                }
+            }
+        }
+    }
+
+    override fun prepareNextOnlineTrack(nextIndex: Int, track: TrackEntity, streamUrl: String) {
+        if (!isPlayingDirectOnline || isPlayingOnline) return
+        if (getRepeatMode() == Player.REPEAT_MODE_ONE) return
+        if (streamUrl.isBlank() || !streamUrl.startsWith("http")) return
+        if (tracksQueue.getOrNull(nextIndex)?.id != track.id) return
+        if (track.id == currentTrackId) return
+        if (stagedNextTrackId == track.id) return
+
+        val action: () -> Unit = {
+            mediaController?.let { controller ->
+                if (isPlayingDirectOnline &&
+                    getRepeatMode() != Player.REPEAT_MODE_ONE &&
+                    tracksQueue.getOrNull(nextIndex)?.id == track.id &&
+                    stagedNextTrackId != track.id
+                ) {
+                    val curIdx = controller.currentMediaItemIndex
+                    if (curIdx >= 0) {
+                        val trailingStart = curIdx + 1
+                        if (trailingStart < controller.mediaItemCount) {
+                            controller.removeMediaItems(trailingStart, controller.mediaItemCount)
+                        }
+                        controller.addMediaItem(buildDirectOnlineMediaItem(track, streamUrl))
+                        stagedNextTrackId = track.id
+                        Log.i("MUESO_STREAM", "Staged next online MediaItem in ExoPlayer for gapless transition: '${track.title}' (index=$nextIndex)")
+                    }
+                }
+            }
+        }
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action()
+        } else {
+            mainHandler.post(action)
+        }
+    }
+
+    private fun playDirectOnlineStreamInExoPlayer(
+        track: TrackEntity,
+        streamUrl: String,
+        startPositionMs: Long = 0L,
+        autoPlay: Boolean = true
+    ) {
+        isPlayingOnline = false
+        isPlayingDirectOnline = true
+        stagedNextTrackId = null
+        nearEndPrefetchJob?.cancel()
+        currentOnlineTrack = track
+        currentTrackId = track.id
+        com.akshay.musicplayer.media.service.MediaSessionBridge.isOnlinePlaying = false
+        ytPlayerManager.pause()
+        mediaController?.volume = 1f
+
+        Log.i("MUESO_STREAM", "playDirectOnlineStreamInExoPlayer: streamUrl=${streamUrl.take(60)}..., startPos=${startPositionMs}ms, autoPlay=$autoPlay, controller.volume=${mediaController?.volume}")
+        val mediaItem = buildDirectOnlineMediaItem(track, streamUrl)
         val effectiveDuration = track.duration.coerceAtLeast(0L)
 
         val action: () -> Unit = {
@@ -935,18 +1061,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
             pendingRestore = action
         }
 
-        val isOpus = streamUrl.contains("webm", ignoreCase = true) || streamUrl.contains("opus", ignoreCase = true)
-        _activeAudioFormat.value = com.akshay.musicplayer.domain.models.ActiveAudioFormat(
-            codec = if (isOpus) "OPUS" else "AAC",
-            bitDepth = 16,
-            sampleRateHz = 44100,
-            bitrateKbps = if (isOpus) 160 else 130,
-            isLossless = false,
-            isHiRes = false,
-            sourceName = "YouTube Music",
-            audioOutputDevice = getActiveOutputDeviceName(),
-            isBitPerfect = false
-        )
+        updateActiveAudioFormatForDirectStream(streamUrl)
     }
 
     private fun restoreViaOnlineYouTubePlayer(track: TrackEntity, startPositionMs: Long) {
@@ -1271,22 +1386,60 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
             return
         }
 
+        if (isCrossfading) {
+            Log.i("MUESO_CROSSFADE", "Track ended during active crossfade; completing handoff to trackId=$crossfadeTargetTrackId")
+            completeCrossfadeHandoff()
+            return
+        }
+
         if (isPlayingDirectOnline) {
             com.akshay.musicplayer.media.service.MediaSessionBridge.isTransitioningOrBuffering = true
             pendingTrackEndedRunnable?.let { mainHandler.removeCallbacks(it) }
-            val r = Runnable {
-                if (isPlayingDirectOnline) {
-                    if (getRepeatMode() == Player.REPEAT_MODE_ONE) {
-                        Log.i("MUESO_REPEAT", "REPEAT_MODE_ONE active: replaying current online track index $currentQueueIndex")
-                        seekToIndex(currentQueueIndex)
-                    } else if (currentTrackId == endedTrackId && mediaController?.isPlaying == false) {
-                        Log.i("MUESO_SYNC", "Executing autonomous queue progression for next track in background...")
-                        seekToNext()
-                    }
+            pendingTrackEndedRunnable = null
+            if (getRepeatMode() == Player.REPEAT_MODE_ONE) {
+                Log.i("MUESO_REPEAT", "REPEAT_MODE_ONE active: replaying current online track index $currentQueueIndex")
+                seekToIndex(currentQueueIndex)
+            } else if (currentTrackId == endedTrackId && mediaController?.isPlaying == false) {
+                Log.i("MUESO_SYNC", "Executing immediate queue progression for next track without dropping foreground...")
+                seekToNext()
+            }
+        }
+    }
+
+    private fun maybePrefetchNextOnlineTrack(curPos: Long, dur: Long, isBuffering: Boolean) {
+        if (!isPlayingDirectOnline || isPlayingOnline || isBuffering) return
+        if (getRepeatMode() == Player.REPEAT_MODE_ONE) return
+        if (dur <= 10_000L) return
+        val prefs = context.getSharedPreferences("mueso_prefs", Context.MODE_PRIVATE)
+        val crossfadeLeadMs = if (prefs.getBoolean("crossfade_enabled", false)) {
+            prefs.getInt("crossfade_seconds", 5).coerceIn(1, 12) * 1000L + 15_000L
+        } else {
+            0L
+        }
+        val prefetchWindowMs = maxOf(30_000L, crossfadeLeadMs)
+        val isNearEnd = curPos >= (dur - prefetchWindowMs) || curPos >= (dur * 0.85).toLong()
+        if (!isNearEnd) return
+        if (!com.akshay.musicplayer.data.remote.NetworkMonitor.isConnected()) return
+
+        val nextIndex = when {
+            currentQueueIndex + 1 in tracksQueue.indices -> currentQueueIndex + 1
+            getRepeatMode() == Player.REPEAT_MODE_ALL && tracksQueue.size > 1 -> 0
+            else -> return
+        }
+        val nextTrack = tracksQueue[nextIndex]
+        if (!isOnlineTrack(nextTrack) || stagedNextTrackId == nextTrack.id) return
+        if (nearEndPrefetchJob?.isActive == true) return
+
+        val vid = onlineRepo.extractVideoId(nextTrack).ifBlank { nextTrack.filePath.removePrefix("online:") }
+        if (vid.isBlank() || vid.length != 11) return
+
+        nearEndPrefetchJob = scope.launch(Dispatchers.IO) {
+            val streamUrl = onlineRepo.resolveStreamUrl(vid, context)
+            if (streamUrl.isNotBlank() && streamUrl.startsWith("http")) {
+                withContext(Dispatchers.Main) {
+                    prepareNextOnlineTrack(nextIndex, nextTrack, streamUrl)
                 }
             }
-            pendingTrackEndedRunnable = r
-            mainHandler.postDelayed(r, if (getRepeatMode() == Player.REPEAT_MODE_ONE) 300L else 500L)
         }
     }
 
@@ -1320,35 +1473,381 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
             if (dur > 0L && currentOnlineTrack != null && currentOnlineTrack?.id == currentTrackId && currentOnlineTrack?.duration != dur) {
                 currentOnlineTrack = currentOnlineTrack?.copy(duration = dur)
             }
+            if (isCurrentTrackItem) {
+                maybePrefetchNextOnlineTrack(effectivePos, dur, isBuffering)
+            }
             applyCrossfadeIfEnabled(controller, curPos, dur)
         }
     }
 
+    private fun getOrCreateStandbyPlayer(): ExoPlayer {
+        standbyPlayer?.let { return it }
+        val okHttpClient = okhttp3.OkHttpClient.Builder()
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val urlStr = req.url.toString()
+                val builder = req.newBuilder()
+                if (urlStr.contains("googlevideo.com")) {
+                    val isMobile = urlStr.contains("c=IOS") || urlStr.contains("c=ANDROID") || (!urlStr.contains("c=WEB") && !urlStr.contains("c=TVHTML5"))
+                    val ua = when {
+                        urlStr.contains("c=IOS") -> "com.google.ios.youtube/20.11.6 (iPhone10,4; U; CPU iOS 16_7_7 like Mac OS X)"
+                        urlStr.contains("c=ANDROID") -> "com.google.android.youtube/21.03.36(Linux; U; Android 16; en_US; SM-S908E Build/TP1A.220624.014) gzip"
+                        else -> "com.google.ios.youtube/20.11.6 (iPhone10,4; U; CPU iOS 16_7_7 like Mac OS X)"
+                    }
+                    builder.header("User-Agent", ua)
+                    if (isMobile) {
+                        builder.removeHeader("Origin")
+                        builder.removeHeader("Referer")
+                    }
+                    if (req.header("Range") == null) {
+                        builder.header("Range", "bytes=0-")
+                    }
+                }
+                chain.proceed(builder.build())
+            }
+            .build()
+
+        val httpFactory = OkHttpDataSource.Factory(okHttpClient)
+        val cacheFactory = CacheDataSource.Factory()
+            .setCache(MediaCacheManager.getCache(context))
+            .setUpstreamDataSourceFactory(httpFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val dataSourceFactory = DefaultDataSource.Factory(context, cacheFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, ClearDrmExtractorsFactory())
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 60_000, 500, 1_500)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+
+        return ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
+            // Crucial: handleAudioFocus = false so standby never steals focus from MusicPlayerService
+            .setAudioAttributes(audioAttributes, false)
+            .build()
+            .also { player ->
+                player.addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        standbyReady = (playbackState == Player.STATE_READY)
+                    }
+
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        Log.w("MUESO_CROSSFADE", "Standby player error (${error.errorCodeName}); falling back to normal transition")
+                        cancelCrossfade(releasePlayer = false)
+                    }
+                })
+                standbyPlayer = player
+            }
+    }
+
+    private fun releaseStandbyPlayer() {
+        standbyPlayer?.let { player ->
+            try {
+                player.stop()
+                player.clearMediaItems()
+                player.release()
+            } catch (e: Exception) {
+                Log.w("MUESO_CROSSFADE", "Error releasing standby player", e)
+            }
+        }
+        standbyPlayer = null
+        standbyArmedTrackId = null
+        standbyArmedQueueIndex = -1
+        standbyArmedUri = null
+        standbyReady = false
+    }
+
+    private fun cancelCrossfade(releasePlayer: Boolean = false) {
+        crossfadeJob?.cancel()
+        crossfadeJob = null
+        val wasActive = isCrossfading || isCrossfadeHandingOff
+        isCrossfading = false
+        isCrossfadeHandingOff = false
+        crossfadeTargetTrackId = null
+        crossfadeTargetQueueIndex = -1
+        crossfadeOverlapMs = 0L
+
+        if (releasePlayer) {
+            releaseStandbyPlayer()
+        } else {
+            standbyPlayer?.let { player ->
+                try {
+                    player.pause()
+                    player.stop()
+                    player.clearMediaItems()
+                    player.volume = 0f
+                } catch (_: Exception) {}
+            }
+            standbyArmedTrackId = null
+            standbyArmedQueueIndex = -1
+            standbyArmedUri = null
+            standbyReady = false
+        }
+
+        if (wasActive) {
+            mediaController?.let { controller ->
+                if (controller.volume < 1.0f) controller.volume = 1.0f
+            }
+        }
+    }
+
+    private fun resolveNextCrossfadeCandidate(controller: MediaController): Triple<Int, TrackEntity, MediaItem>? {
+        if (getRepeatMode() == Player.REPEAT_MODE_ONE) return null
+
+        if (isPlayingDirectOnline) {
+            val nextQueueIdx = when {
+                currentQueueIndex + 1 in tracksQueue.indices -> currentQueueIndex + 1
+                getRepeatMode() == Player.REPEAT_MODE_ALL && tracksQueue.size > 1 -> 0
+                else -> return null
+            }
+            val nextTrack = tracksQueue[nextQueueIdx]
+            if (nextTrack.id == currentTrackId) return null
+            val curIdx = controller.currentMediaItemIndex
+            val stagedIdx = curIdx + 1
+            if (stagedIdx !in 1 until controller.mediaItemCount) return null
+            val stagedItem = controller.getMediaItemAt(stagedIdx)
+            if (stagedItem.mediaId != nextTrack.id.toString()) return null
+            return Triple(nextQueueIdx, nextTrack, stagedItem)
+        } else {
+            val nextControllerIdx = controller.nextMediaItemIndex
+            if (nextControllerIdx == C.INDEX_UNSET || nextControllerIdx !in 0 until controller.mediaItemCount) return null
+            val nextItem = controller.getMediaItemAt(nextControllerIdx)
+            val nextId = nextItem.mediaId.toLongOrNull() ?: return null
+            if (nextId == currentTrackId) return null
+            val nextQueueIdx = tracksQueue.indexOfFirst { it.id == nextId }
+            if (nextQueueIdx !in tracksQueue.indices) return null
+            val nextTrack = tracksQueue[nextQueueIdx]
+            // Local ExoPlayer queue uses silence placeholders for online tracks; don't crossfade into silence
+            if (isOnlineTrack(nextTrack)) return null
+            return Triple(nextQueueIdx, nextTrack, nextItem)
+        }
+    }
+
+    private fun armStandbyForNextTrack(nextQueueIdx: Int, nextTrack: TrackEntity, mediaItem: MediaItem) {
+        val uriStr = mediaItem.localConfiguration?.uri?.toString() ?: return
+        if (standbyArmedTrackId == nextTrack.id && standbyArmedUri == uriStr && standbyPlayer != null) {
+            return
+        }
+        val player = getOrCreateStandbyPlayer()
+        standbyReady = false
+        standbyArmedTrackId = nextTrack.id
+        standbyArmedQueueIndex = nextQueueIdx
+        standbyArmedUri = uriStr
+        player.playWhenReady = false
+        player.volume = 0f
+        player.setMediaItem(mediaItem, 0L)
+        player.prepare()
+        Log.d("MUESO_CROSSFADE", "Armed standby player for '${nextTrack.title}' (index=$nextQueueIdx)")
+    }
+
+    private fun startCrossfade(
+        controller: MediaController,
+        nextTrack: TrackEntity,
+        nextQueueIdx: Int,
+        fadeMs: Long,
+        remainingMs: Long
+    ) {
+        val standby = standbyPlayer ?: return
+        val standbyDur = standby.duration
+        val overlapMs = minOf(
+            fadeMs,
+            remainingMs,
+            standbyDur.takeIf { it > 0L }?.div(3) ?: fadeMs
+        ).coerceAtLeast(CROSSFADE_MIN_OVERLAP_MS)
+
+        isCrossfading = true
+        crossfadeTargetTrackId = nextTrack.id
+        crossfadeTargetQueueIndex = nextQueueIdx
+        crossfadeOverlapMs = overlapMs
+
+        standby.volume = 0f
+        standby.play()
+        Log.i("MUESO_CROSSFADE", "Starting ${overlapMs}ms equal-power crossfade into '${nextTrack.title}'")
+
+        crossfadeJob?.cancel()
+        crossfadeJob = scope.launch(Dispatchers.Main) {
+            while (isActive && isCrossfading) {
+                val activeController = mediaController ?: break
+                val activeStandby = standbyPlayer ?: break
+
+                if (activeController.playbackState == Player.STATE_ENDED) {
+                    completeCrossfadeHandoff()
+                    break
+                }
+
+                if (!activeController.playWhenReady) {
+                    if (activeStandby.isPlaying) activeStandby.pause()
+                    delay(CROSSFADE_TICK_MS)
+                    continue
+                } else if (!activeStandby.isPlaying && activeStandby.playbackState == Player.STATE_READY) {
+                    activeStandby.play()
+                }
+
+                val standbyPos = activeStandby.currentPosition.coerceAtLeast(0L)
+                val progress = (standbyPos.toFloat() / overlapMs.toFloat()).coerceIn(0f, 1f)
+                val outGain = cos(progress * CROSSFADE_HALF_PI)
+                val inGain = sin(progress * CROSSFADE_HALF_PI)
+                val sum = outGain + inGain
+                val headroom = if (sum <= 1f) 1f else 1f / sum
+
+                activeController.volume = (outGain * headroom).coerceIn(0f, 1f)
+                activeStandby.volume = (inGain * headroom).coerceIn(0f, 1f)
+
+                if (progress >= 1f) {
+                    completeCrossfadeHandoff()
+                    break
+                }
+                delay(CROSSFADE_TICK_MS)
+            }
+        }
+    }
+
+    private fun completeCrossfadeHandoff() {
+        if (!isCrossfading || isCrossfadeHandingOff) return
+        val controller = mediaController
+        val standby = standbyPlayer
+        val targetId = crossfadeTargetTrackId
+        val targetQueueIdx = crossfadeTargetQueueIndex
+
+        if (controller == null || standby == null || targetId == null || targetQueueIdx !in tracksQueue.indices) {
+            cancelCrossfade(releasePlayer = false)
+            return
+        }
+
+        isCrossfading = false
+        isCrossfadeHandingOff = true
+        val handOffPos = standby.currentPosition.coerceAtLeast(0L)
+        val targetTrack = tracksQueue[targetQueueIdx]
+
+        val controllerTargetIdx = if (isPlayingDirectOnline) {
+            val idx = controller.currentMediaItemIndex + 1
+            if (idx in 1 until controller.mediaItemCount && controller.getMediaItemAt(idx).mediaId == targetId.toString()) idx else -1
+        } else {
+            val nextIdx = controller.nextMediaItemIndex
+            if (nextIdx != C.INDEX_UNSET && nextIdx in 0 until controller.mediaItemCount && controller.getMediaItemAt(nextIdx).mediaId == targetId.toString()) {
+                nextIdx
+            } else if (targetQueueIdx in 0 until controller.mediaItemCount && controller.getMediaItemAt(targetQueueIdx).mediaId == targetId.toString()) {
+                targetQueueIdx
+            } else {
+                -1
+            }
+        }
+
+        if (controllerTargetIdx == -1) {
+            Log.w("MUESO_CROSSFADE", "Handoff target not found in MediaController; cancelling crossfade")
+            cancelCrossfade(releasePlayer = false)
+            return
+        }
+
+        currentQueueIndex = targetQueueIdx
+        currentTrackId = targetId
+        lastPositionTrackId = targetId
+        lastValidPositionMs = handOffPos
+        pendingNetworkRetryPosMs = 0L
+        if (isPlayingDirectOnline) {
+            stagedNextTrackId = null
+            trackErrorRetryCount = 0
+            lastErrorTrackId = null
+            currentOnlineTrack = targetTrack
+            controller.getMediaItemAt(controllerTargetIdx).localConfiguration?.uri?.toString()?.let { uriStr ->
+                updateActiveAudioFormatForDirectStream(uriStr)
+            }
+        }
+
+        controller.volume = 1f
+        controller.seekTo(controllerTargetIdx, handOffPos)
+        controller.play()
+
+        updateArtworkForCurrentTrack(targetTrack)
+        notifyQueueOrCommandsChanged()
+        updatePlaybackState()
+
+        scope.launch(Dispatchers.Main) {
+            // Keep standby audible briefly until MediaController reaches READY at handOffPos
+            var waited = 0L
+            while (waited < 160L && isCrossfadeHandingOff) {
+                if (controller.playbackState == Player.STATE_READY && controller.isPlaying) break
+                delay(20L)
+                waited += 20L
+            }
+            if (isCrossfadeHandingOff) {
+                isCrossfadeHandingOff = false
+                crossfadeTargetTrackId = null
+                crossfadeTargetQueueIndex = -1
+                crossfadeOverlapMs = 0L
+                standby.pause()
+                standby.stop()
+                standby.clearMediaItems()
+                standby.volume = 0f
+                standbyArmedTrackId = null
+                standbyArmedQueueIndex = -1
+                standbyArmedUri = null
+                standbyReady = false
+                Log.i("MUESO_CROSSFADE", "Crossfade handoff complete at ${handOffPos}ms for '${targetTrack.title}'")
+            }
+        }
+    }
+
     private fun applyCrossfadeIfEnabled(controller: MediaController, curPos: Long, dur: Long) {
-        if (dur <= 0L) return
+        if (isCrossfading || isCrossfadeHandingOff) return
+
         val prefs = context.getSharedPreferences("mueso_prefs", Context.MODE_PRIVATE)
         val crossfadeEnabled = prefs.getBoolean("crossfade_enabled", false)
-        if (!crossfadeEnabled) {
+        val isBitPerfect = prefs.getBoolean("bit_perfect_mode", false)
+        if (!crossfadeEnabled || isBitPerfect || isPlayingOnline) {
+            if (standbyPlayer != null) cancelCrossfade(releasePlayer = true)
             if (controller.volume < 1.0f) controller.volume = 1.0f
             return
         }
-        val crossfadeSec = prefs.getInt("crossfade_seconds", 3).coerceIn(1, 12)
-        val fadeMs = crossfadeSec * 1000L
-        val remainingMs = dur - curPos
 
-        if (curPos < fadeMs) {
-            val vol = (curPos.toFloat() / fadeMs).coerceIn(0.1f, 1.0f)
-            controller.volume = vol
-        } else if (remainingMs in 0..fadeMs) {
-            val vol = (remainingMs.toFloat() / fadeMs).coerceIn(0.05f, 1.0f)
-            controller.volume = vol
-        } else {
+        if (dur <= 0L || !controller.isPlaying || getRepeatMode() == Player.REPEAT_MODE_ONE) {
             if (controller.volume < 1.0f) controller.volume = 1.0f
+            return
+        }
+
+        val crossfadeSec = prefs.getInt("crossfade_seconds", 5).coerceIn(1, 12)
+        val fadeMs = minOf(crossfadeSec * 1000L, dur / 3)
+        if (fadeMs < CROSSFADE_MIN_OVERLAP_MS) {
+            if (controller.volume < 1.0f) controller.volume = 1.0f
+            return
+        }
+
+        val remainingMs = dur - curPos
+        if (remainingMs <= 0L) return
+
+        val candidate = resolveNextCrossfadeCandidate(controller)
+        if (candidate == null) {
+            if (standbyArmedTrackId != null) cancelCrossfade(releasePlayer = false)
+            if (controller.volume < 1.0f) controller.volume = 1.0f
+            return
+        }
+
+        val (nextQueueIdx, nextTrack, nextMediaItem) = candidate
+        if (remainingMs <= fadeMs + CROSSFADE_ARM_LEAD_MS) {
+            armStandbyForNextTrack(nextQueueIdx, nextTrack, nextMediaItem)
+        }
+
+        if (remainingMs in CROSSFADE_MIN_OVERLAP_MS..fadeMs &&
+            standbyArmedTrackId == nextTrack.id &&
+            standbyReady
+        ) {
+            startCrossfade(controller, nextTrack, nextQueueIdx, fadeMs, remainingMs)
+        } else if (controller.volume < 1.0f) {
+            controller.volume = 1.0f
         }
     }
 
     override fun setPlaylistAndPlay(tracks: List<TrackEntity>, startIndex: Int) {
         if (tracks.isEmpty()) return
+        cancelCrossfade(releasePlayer = false)
         startServiceIfForeground()
         fallbackJob?.cancel()
         trackErrorRetryCount = 0
@@ -1492,6 +1991,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
 
     override fun restoreQueue(tracks: List<TrackEntity>, startIndex: Int, startPositionMs: Long) {
         if (tracks.isEmpty()) return
+        cancelCrossfade(releasePlayer = false)
         val track = tracks.getOrNull(startIndex) ?: return
         val isSameTrackAlreadyRestored = currentTrackId == track.id && (isPlayingDirectOnline || isPlayingOnline || isRestoringOnlineTrack)
         tracksQueue = tracks
@@ -1700,6 +2200,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
             val shouldPause = ((controller.playWhenReady && controller.playbackState != Player.STATE_ENDED && controller.playbackState != Player.STATE_IDLE) || controller.isPlaying)
             if (shouldPause) {
                 bufferingWatchdogJob?.cancel()
+                if (isCrossfading) standbyPlayer?.pause()
                 controller.pause()
                 _playbackState.value = _playbackState.value.copy(isPlaying = false, isBuffering = false)
             } else {
@@ -1721,6 +2222,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
                         setPlaylistAndPlay(tracksQueue, currentQueueIndex.coerceIn(tracksQueue.indices))
                     }
                 } else {
+                    if (isCrossfading) standbyPlayer?.play()
                     controller.play()
                     _playbackState.value = _playbackState.value.copy(isPlaying = true)
                 }
@@ -1730,6 +2232,11 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
 
     override fun pause() {
         bufferingWatchdogJob?.cancel()
+        if (isCrossfading) {
+            standbyPlayer?.pause()
+        } else if (isCrossfadeHandingOff) {
+            cancelCrossfade(releasePlayer = false)
+        }
         com.akshay.musicplayer.media.service.MediaSessionBridge.isTransitioningOrBuffering = false
         pendingTrackEndedRunnable?.let {
             mainHandler.removeCallbacks(it)
@@ -1747,6 +2254,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
     }
 
     override fun seekTo(positionMs: Long) {
+        cancelCrossfade(releasePlayer = false)
         if (isPlayingOnline) {
             com.akshay.musicplayer.media.service.MediaSessionBridge.onlinePositionMs = positionMs
             ytPlayerManager.seekTo(positionMs / 1000f)
@@ -1767,6 +2275,9 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
         currentRepeatMode = mode
         if (!isPlayingOnline) {
             mediaController?.repeatMode = mode
+        }
+        if (mode == Player.REPEAT_MODE_ONE) {
+            clearStagedNextMediaItems()
         }
         notifyQueueOrCommandsChanged()
     }
@@ -1794,6 +2305,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
                 currentQueueIndex++
             }
             notifyQueueOrCommandsChanged()
+            clearStagedNextMediaItems()
         }
         if (!isOnlinePlaybackOrQueue() && !tracksQueue.any { isOnlineTrack(it) }) {
             mediaController?.let { controller ->
@@ -1823,6 +2335,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
                 currentQueueIndex = (currentQueueIndex - 1).coerceAtLeast(0)
             }
             notifyQueueOrCommandsChanged()
+            clearStagedNextMediaItems()
         }
         if (!isOnlinePlaybackOrQueue() && !tracksQueue.any { isOnlineTrack(it) }) {
             mediaController?.let { controller ->
@@ -1835,20 +2348,54 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
 
     override fun seekToIndex(index: Int) {
         Log.d("MUESO_SYNC", "seekToIndex: index=$index")
+        cancelCrossfade(releasePlayer = false)
         startServiceIfForeground()
         bufferingWatchdogJob?.cancel()
         fallbackJob?.cancel()
         networkRetryJob?.cancel()
         onlineResolutionJob?.cancel()
+        nearEndPrefetchJob?.cancel()
         isWaitingForNetwork = false
         currentQueueIndex = index
         notifyQueueOrCommandsChanged()
 
         val track = tracksQueue.getOrNull(index)
-        val isTargetOnline = track != null && isOnlineTrack(track)
 
-        // Immediately pause current audio output to prevent audio bleed when skipping to a new track
-        mediaController?.pause()
+        val controller = mediaController
+        val nextStagedIdx = (controller?.currentMediaItemIndex ?: -1) + 1
+        if (track != null && isPlayingDirectOnline && !isPlayingOnline && controller != null &&
+            nextStagedIdx in 1 until controller.mediaItemCount &&
+            controller.getMediaItemAt(nextStagedIdx).mediaId == track.id.toString()
+        ) {
+            Log.i("MUESO_STREAM", "seekToIndex: Fast-switching to pre-staged next online MediaItem '${track.title}' (index=$index)")
+            val stagedItem = controller.getMediaItemAt(nextStagedIdx)
+            stagedNextTrackId = null
+            trackErrorRetryCount = 0
+            lastErrorTrackId = null
+            currentTrackId = track.id
+            currentOnlineTrack = track
+            lastPositionTrackId = track.id
+            lastValidPositionMs = 0L
+            pendingNetworkRetryPosMs = 0L
+            stagedItem.localConfiguration?.uri?.toString()?.let { uriStr ->
+                updateActiveAudioFormatForDirectStream(uriStr)
+            }
+            controller.seekToNextMediaItem()
+            controller.play()
+            com.akshay.musicplayer.media.service.MediaSessionBridge.isTransitioningOrBuffering = false
+            updateArtworkForCurrentTrack(track)
+            updatePlaybackState()
+            return
+        }
+
+        stagedNextTrackId = null
+
+        // Pause active playback to prevent audio bleed when manually skipping,
+        // but avoid setting playWhenReady=false if ExoPlayer is already in STATE_ENDED
+        // (which would cause MediaSessionService to drop foreground between songs).
+        if (controller != null && controller.playbackState != Player.STATE_ENDED && controller.isPlaying) {
+            controller.pause()
+        }
         ytPlayerManager.pause()
 
         // Keep CPU & Wi-Fi awake during track resolution and handover
@@ -2088,6 +2635,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
         if (fromIndex + 1 in tracksQueue.indices) {
             tracksQueue = tracksQueue.subList(0, fromIndex + 1)
             notifyQueueOrCommandsChanged()
+            clearStagedNextMediaItems()
         }
 
         if (isOnlinePlaybackOrQueue()) return
@@ -2113,6 +2661,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
     }
 
     override fun release() {
+        cancelCrossfade(releasePlayer = true)
         com.akshay.musicplayer.data.remote.NetworkMonitor.removeOnNetworkRestoredListener(networkRestoredListener)
         if (!com.akshay.musicplayer.media.service.MediaSessionBridge.isServiceRunning) {
             com.akshay.musicplayer.media.service.MediaSessionBridge.onNextRequested = null
@@ -2152,6 +2701,11 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
     override fun mediaEvents(): Flow<PlayerEvent> = _mediaEvents
 
     companion object {
+        private const val CROSSFADE_MIN_OVERLAP_MS = 250L
+        private const val CROSSFADE_ARM_LEAD_MS = 12_000L
+        private const val CROSSFADE_TICK_MS = 33L
+        private val CROSSFADE_HALF_PI = (PI / 2.0).toFloat()
+
         @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         private var instance: ExoPlayerController? = null

@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -549,6 +551,9 @@ fun MainScreen(viewModel: PlayerViewModel) {
                 )
             }
 
+            var topBarHeightPx by remember { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+
             if (!shouldHideTopBar) {
                 TopNavigationBarWithSearch(
                     isOnlineActive = isOnlineActive,
@@ -580,11 +585,18 @@ fun MainScreen(viewModel: PlayerViewModel) {
                     googleAccount = googleAccount,
                     hasUnbackedUpChanges = hasUnbackedUpChanges,
                     isBackupInProgress = isBackupInProgress,
-                    modifier = Modifier.align(Alignment.TopCenter)
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .onSizeChanged { topBarHeightPx = it.height }
                 )
             }
 
-            // Floating search results dropdown
+            // Floating search results dropdown anchored strictly below the top search bar
+            val dropdownTopPadding = if (!shouldHideTopBar && topBarHeightPx > 0) {
+                with(density) { topBarHeightPx.toDp() }
+            } else {
+                WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp
+            }
             AnimatedVisibility(
                 visible = isSearchActive && searchQuery.isNotEmpty(),
                 enter = expandVertically(
@@ -597,8 +609,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                 ) + fadeOut(tween(150)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 60.dp)
+                    .padding(top = dropdownTopPadding)
             ) {
                 val results by viewModel.searchResults.collectAsState()
                 val artistResults by viewModel.artistResults.collectAsState()
@@ -633,21 +644,36 @@ fun MainScreen(viewModel: PlayerViewModel) {
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
-                    // Search Category Filter Chips ("All" stays first & default) using M3E ToggleButton
-                    val searchCategories = listOf("All", "Songs", "Albums", "Playlists", "Artists")
-                    LazyRow(
+                    // Search Category Filter Tabs ("All" stays first & default) - all 5 fit cleanly without horizontal scrolling
+                    val searchCategories = listOf(
+                        "All" to 0.70f,
+                        "Songs" to 0.95f,
+                        "Albums" to 1.05f,
+                        "Playlists" to 1.25f,
+                        "Artists" to 1.05f
+                    )
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        items(searchCategories) { cat ->
+                        searchCategories.forEachIndexed { index, (cat, weight) ->
                             val isSelected = cat.equals(searchCategory, ignoreCase = true)
+                            val shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                searchCategories.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            }
                             ToggleButton(
                                 checked = isSelected,
                                 onCheckedChange = { viewModel.setSearchCategory(cat) },
-                                modifier = Modifier.heightIn(min = 48.dp),
+                                modifier = Modifier
+                                    .weight(weight)
+                                    .heightIn(min = 44.dp),
+                                shapes = shapes,
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                                 colors = ToggleButtonDefaults.colors(
                                     containerColor = colorScheme.surfaceContainerHighest,
                                     contentColor = colorScheme.onSurfaceVariant,
@@ -658,10 +684,12 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                 Text(
                                     text = cat,
                                     fontFamily = ActiveAppFontFamily,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    letterSpacing = (-0.1).sp,
-                                    maxLines = 1
+                                    letterSpacing = (-0.2).sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

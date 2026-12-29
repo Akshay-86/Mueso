@@ -599,7 +599,7 @@ fun ClassicPlayerScreen(
                                     .clip(ExpressivePillShape)
                                     .background(colorScheme.secondaryContainer)
                                     .clickable {
-                                        viewModel.openArtistByName(track.artist)
+                                        viewModel.openArtistFromTrack(track)
                                         onCollapseClick()
                                     }
                                     .padding(horizontal = 12.dp, vertical = 5.dp)
@@ -1187,7 +1187,7 @@ fun ClassicPlayerScreen(
             activePlaylistInfo = activePlaylistInfo,
             isPlaylistContext = isPlaylistContext,
             onGoToArtist = {
-                viewModel.openArtistByName(track.artist)
+                viewModel.openArtistFromTrack(track)
                 onCollapseClick()
             },
             onGoToAlbum = {
