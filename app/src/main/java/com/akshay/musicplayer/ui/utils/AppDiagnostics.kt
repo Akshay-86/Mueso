@@ -11,20 +11,61 @@ import java.util.concurrent.Executors
 
 /**
  * Thread-safe diagnostic logger and crash/spec report builder.
- * Maintains an in-memory ring buffer backed by a 64 KB file in app internal storage.
+ * Maintains a deduplicated in-memory ring buffer for warnings/errors and a
+ * lightweight lifecycle/playback breadcrumb buffer, backed by a 64 KB file in internal storage.
  */
 object AppDiagnostics {
     private const val MAX_ENTRIES = 150
+    private const val MAX_BREADCRUMBS = 40
     private const val MAX_FILE_BYTES = 64 * 1024
     private const val LOG_FILE_NAME = "mueso_diag_logs.txt"
 
+    data class RuntimeSnapshot(
+        val layoutMode: String = "unknown",
+        val isYouTubeLoggedIn: Boolean? = null,
+        val hasGuestVisitorData: Boolean? = null,
+        val isNetworkOnline: Boolean? = null,
+        val queueSize: Int? = null,
+        val currentTrackType: String = "none",
+        val playbackState: String = "IDLE",
+        val isPlaying: Boolean? = null
+    )
+
+    private data class DiagEntry(
+        val level: String,
+        val tag: String,
+        val message: String,
+        val throwablePart: String,
+        val lastTimestamp: String,
+        val count: Int = 1
+    ) {
+        fun matches(level: String, tag: String, message: String, throwablePart: String): Boolean {
+            return this.level == level &&
+                this.tag == tag &&
+                this.message == message &&
+                this.throwablePart == throwablePart
+        }
+
+        fun format(): String {
+            val suffix = if (count > 1) " (x$count)" else ""
+            val prefix = if (lastTimestamp.isNotBlank()) "[$lastTimestamp] " else ""
+            return "$prefix$level/$tag: $message$throwablePart$suffix"
+        }
+    }
+
+    private val PERSISTED_LINE_REGEX = Regex("^\\[([^\\]]+)]\\s+([A-Z]+)/([^:]+):\\s*(.*?)(?:\\s+\\(x(\\d+)\\))?$")
+
     private val lock = Any()
     private val fileWriteLock = Any()
-    private val entries = ArrayDeque<String>(MAX_ENTRIES)
+    private val entries = ArrayDeque<DiagEntry>(MAX_ENTRIES)
+    private val breadcrumbs = ArrayDeque<DiagEntry>(MAX_BREADCRUMBS)
     private val timestampFormat = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
     private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "MuesoDiagLogger").apply { isDaemon = true }
     }
+
+    @Volatile
+    private var runtimeSnapshotProvider: (() -> RuntimeSnapshot)? = null
 
     private var initialized = false
     private var logFile: File? = null
@@ -41,18 +82,36 @@ object AppDiagnostics {
 
             if (file.exists()) {
                 try {
-                    val lines = file.readLines(Charsets.UTF_8)
+                    val parsedEntries = mutableListOf<DiagEntry>()
+                    val parsedBreadcrumbs = mutableListOf<DiagEntry>()
+                    file.readLines(Charsets.UTF_8)
                         .asSequence()
                         .map { it.trimEnd() }
                         .filter { it.isNotBlank() }
-                        .toList()
-                    val tail = if (lines.size > MAX_ENTRIES) {
-                        lines.subList(lines.size - MAX_ENTRIES, lines.size)
-                    } else {
-                        lines
-                    }
+                        .forEach { line ->
+                            val parsed = parsePersistedLine(line)
+                            if (parsed.level == "I") {
+                                parsedBreadcrumbs.add(parsed)
+                            } else {
+                                parsedEntries.add(parsed)
+                            }
+                        }
+
                     entries.clear()
-                    entries.addAll(tail)
+                    val entryTail = if (parsedEntries.size > MAX_ENTRIES) {
+                        parsedEntries.subList(parsedEntries.size - MAX_ENTRIES, parsedEntries.size)
+                    } else {
+                        parsedEntries
+                    }
+                    entries.addAll(entryTail)
+
+                    breadcrumbs.clear()
+                    val crumbTail = if (parsedBreadcrumbs.size > MAX_BREADCRUMBS) {
+                        parsedBreadcrumbs.subList(parsedBreadcrumbs.size - MAX_BREADCRUMBS, parsedBreadcrumbs.size)
+                    } else {
+                        parsedBreadcrumbs
+                    }
+                    breadcrumbs.addAll(crumbTail)
                 } catch (_: Exception) {
                     // Ignore corrupted diagnostic log file on startup
                 }
@@ -67,8 +126,12 @@ object AppDiagnostics {
         }
     }
 
+    fun registerRuntimeSnapshotProvider(provider: () -> RuntimeSnapshot) {
+        runtimeSnapshotProvider = provider
+    }
+
     fun logI(tag: String, message: String) {
-        appendEntry("I", tag, message, null)
+        appendBreadcrumb(tag, message)
     }
 
     fun logW(tag: String, message: String, throwable: Throwable? = null) {
@@ -91,7 +154,17 @@ object AppDiagnostics {
             if (entries.isEmpty()) return emptyList()
             val count = minOf(maxLines, entries.size)
             val start = entries.size - count
-            return entries.drop(start)
+            return entries.drop(start).map { it.format() }
+        }
+    }
+
+    fun getRecentBreadcrumbs(maxLines: Int = 30): List<String> {
+        if (maxLines <= 0) return emptyList()
+        synchronized(lock) {
+            if (breadcrumbs.isEmpty()) return emptyList()
+            val count = minOf(maxLines, breadcrumbs.size)
+            val start = breadcrumbs.size - count
+            return breadcrumbs.drop(start).map { it.format() }
         }
     }
 
@@ -99,6 +172,7 @@ object AppDiagnostics {
         val file: File?
         synchronized(lock) {
             entries.clear()
+            breadcrumbs.clear()
             file = logFile
         }
         if (file != null) {
@@ -135,6 +209,8 @@ object AppDiagnostics {
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
         val densityStr = String.format(Locale.US, "%.2f", dm.density)
         val fontScaleStr = String.format(Locale.US, "%.2f", config.fontScale)
+        val snapshot = runCatching { runtimeSnapshotProvider?.invoke() }.getOrNull()
+        val recentCrumbs = getRecentBreadcrumbs(30)
         val recentLogs = getRecentLogs(80)
 
         return buildString {
@@ -158,6 +234,43 @@ object AppDiagnostics {
                 }
             }
             appendLine()
+            appendLine("Runtime & Playback Snapshot:")
+            if (snapshot == null) {
+                appendLine("Unavailable (runtime provider not registered)")
+            } else {
+                val authStr = when (snapshot.isYouTubeLoggedIn) {
+                    true -> "loggedIn=true"
+                    false -> "loggedIn=false"
+                    null -> "loggedIn=unknown"
+                }
+                val visitorStr = when (snapshot.hasGuestVisitorData) {
+                    true -> "guestVisitorData=set"
+                    false -> "guestVisitorData=none"
+                    null -> "guestVisitorData=unknown"
+                }
+                val netStr = when (snapshot.isNetworkOnline) {
+                    true -> "online"
+                    false -> "offline"
+                    null -> "unknown"
+                }
+                val playingStr = snapshot.isPlaying?.toString() ?: "unknown"
+                appendLine("Layout Mode: ${snapshot.layoutMode}")
+                appendLine("YouTube Auth: $authStr, $visitorStr")
+                appendLine("Network: $netStr")
+                appendLine("Queue Size: ${snapshot.queueSize ?: "unknown"}")
+                appendLine("Current Track: ${snapshot.currentTrackType}")
+                appendLine("Playback State: ${snapshot.playbackState} (isPlaying=$playingStr)")
+            }
+            appendLine()
+            appendLine("Lifecycle & Playback Breadcrumbs (${recentCrumbs.size}):")
+            if (recentCrumbs.isEmpty()) {
+                appendLine("No lifecycle breadcrumbs recorded.")
+            } else {
+                recentCrumbs.forEach { line ->
+                    appendLine(line)
+                }
+            }
+            appendLine()
             appendLine("Recent Errors & Warnings (${recentLogs.size}):")
             if (recentLogs.isEmpty()) {
                 appendLine("No warnings or errors recorded.")
@@ -169,16 +282,53 @@ object AppDiagnostics {
         }.trimEnd()
     }
 
+    private fun appendBreadcrumb(tag: String, message: String) {
+        val snapshot: List<String>
+        val file: File?
+        synchronized(lock) {
+            val ts = timestampFormat.format(Date())
+            val cleanTag = sanitizeTag(tag)
+            val cleanMsg = sanitizeMessage(message)
+            val last = breadcrumbs.lastOrNull()
+            if (last != null && last.matches("I", cleanTag, cleanMsg, "")) {
+                breadcrumbs.removeLast()
+                breadcrumbs.addLast(last.copy(lastTimestamp = ts, count = last.count + 1))
+            } else {
+                if (breadcrumbs.size >= MAX_BREADCRUMBS) {
+                    breadcrumbs.removeFirst()
+                }
+                breadcrumbs.addLast(DiagEntry("I", cleanTag, cleanMsg, "", ts, 1))
+            }
+            snapshot = buildPersistedSnapshotLocked()
+            file = logFile
+        }
+        if (file != null) {
+            ioExecutor.execute {
+                writeSnapshotToFile(file, snapshot)
+            }
+        }
+    }
+
     private fun appendEntry(level: String, tag: String, message: String, throwable: Throwable?) {
         val snapshot: List<String>
         val file: File?
         synchronized(lock) {
-            val formatted = formatEntryLocked(level, tag, message, throwable)
-            if (entries.size >= MAX_ENTRIES) {
-                entries.removeFirst()
+            val ts = timestampFormat.format(Date())
+            val cleanTag = sanitizeTag(tag)
+            val cleanMsg = sanitizeMessage(message)
+            val throwablePart = formatThrowablePart(throwable)
+
+            val existingIdx = findMatchingEntryIndexLocked(level, cleanTag, cleanMsg, throwablePart)
+            if (existingIdx >= 0) {
+                val existing = entries.removeAt(existingIdx)
+                entries.addLast(existing.copy(lastTimestamp = ts, count = existing.count + 1))
+            } else {
+                if (entries.size >= MAX_ENTRIES) {
+                    entries.removeFirst()
+                }
+                entries.addLast(DiagEntry(level, cleanTag, cleanMsg, throwablePart, ts, 1))
             }
-            entries.addLast(formatted)
-            snapshot = entries.toList()
+            snapshot = buildPersistedSnapshotLocked()
             file = logFile
         }
         if (file != null) {
@@ -192,17 +342,20 @@ object AppDiagnostics {
         val snapshot: List<String>
         val file: File?
         synchronized(lock) {
-            val formatted = formatEntryLocked(
+            val ts = timestampFormat.format(Date())
+            val entry = DiagEntry(
                 level = "FATAL",
-                tag = "Crash(${thread.name})",
+                tag = sanitizeTag("Crash(${thread.name})"),
                 message = "Uncaught exception",
-                throwable = throwable
+                throwablePart = formatThrowablePart(throwable),
+                lastTimestamp = ts,
+                count = 1
             )
             if (entries.size >= MAX_ENTRIES) {
                 entries.removeFirst()
             }
-            entries.addLast(formatted)
-            snapshot = entries.toList()
+            entries.addLast(entry)
+            snapshot = buildPersistedSnapshotLocked()
             file = logFile
         }
         if (file != null) {
@@ -210,47 +363,88 @@ object AppDiagnostics {
         }
     }
 
-    private fun formatEntryLocked(
+    private fun findMatchingEntryIndexLocked(
         level: String,
         tag: String,
         message: String,
-        throwable: Throwable?
-    ): String {
-        val ts = timestampFormat.format(Date())
-        val cleanTag = tag.replace(Regex("[\\r\\n]+"), " ").trim()
-        val cleanMsg = sanitizeSecrets(message.replace(Regex("[\\r\\n]+"), " ").trim())
-        val throwablePart = if (throwable != null) {
-            val exName = throwable.javaClass.simpleName.ifBlank { "Throwable" }
-            val exMsg = throwable.message
-                ?.replace(Regex("[\\r\\n]+"), " ")
-                ?.trim()
-                ?.let { sanitizeSecrets(it) }
-                ?.take(160)
-            val topFrame = throwable.stackTrace.firstOrNull()?.let { frame ->
-                val simpleClass = frame.className.substringAfterLast('.')
-                "$simpleClass.${frame.methodName}:${frame.lineNumber}"
+        throwablePart: String
+    ): Int {
+        for (i in entries.size - 1 downTo 0) {
+            if (entries[i].matches(level, tag, message, throwablePart)) {
+                return i
             }
-            buildString {
-                append(" | ").append(exName)
-                if (!exMsg.isNullOrBlank()) {
-                    append(": ").append(exMsg)
-                }
-                if (topFrame != null) {
-                    append(" (").append(topFrame).append(")")
-                }
-            }
-        } else {
-            ""
         }
-        return "[$ts] $level/$cleanTag: $cleanMsg$throwablePart"
+        return -1
+    }
+
+    private fun buildPersistedSnapshotLocked(): List<String> {
+        val combined = ArrayList<String>(breadcrumbs.size + entries.size)
+        breadcrumbs.forEach { combined.add(it.format()) }
+        entries.forEach { combined.add(it.format()) }
+        return combined
+    }
+
+    private fun parsePersistedLine(line: String): DiagEntry {
+        val match = PERSISTED_LINE_REGEX.matchEntire(line) ?: return DiagEntry(
+            level = "W",
+            tag = "Persisted",
+            message = sanitizeSecrets(line),
+            throwablePart = "",
+            lastTimestamp = "",
+            count = 1
+        )
+        val ts = match.groupValues[1]
+        val level = match.groupValues[2]
+        val tag = match.groupValues[3].trim()
+        val msg = sanitizeSecrets(match.groupValues[4].trim())
+        val count = match.groupValues[5].toIntOrNull()?.coerceAtLeast(1) ?: 1
+        return DiagEntry(
+            level = level,
+            tag = tag,
+            message = msg,
+            throwablePart = "",
+            lastTimestamp = ts,
+            count = count
+        )
+    }
+
+    private fun sanitizeTag(tag: String): String =
+        tag.replace(Regex("[\\r\\n]+"), " ").trim()
+
+    private fun sanitizeMessage(message: String): String =
+        sanitizeSecrets(message.replace(Regex("[\\r\\n]+"), " ").trim())
+
+    private fun formatThrowablePart(throwable: Throwable?): String {
+        if (throwable == null) return ""
+        val exName = throwable.javaClass.simpleName.ifBlank { "Throwable" }
+        val exMsg = throwable.message
+            ?.replace(Regex("[\\r\\n]+"), " ")
+            ?.trim()
+            ?.let { sanitizeSecrets(it) }
+            ?.take(160)
+        val topFrame = throwable.stackTrace.firstOrNull()?.let { frame ->
+            val simpleClass = frame.className.substringAfterLast('.')
+            "$simpleClass.${frame.methodName}:${frame.lineNumber}"
+        }
+        return buildString {
+            append(" | ").append(exName)
+            if (!exMsg.isNullOrBlank()) {
+                append(": ").append(exMsg)
+            }
+            if (topFrame != null) {
+                append(" (").append(topFrame).append(")")
+            }
+        }
     }
 
     private fun sanitizeSecrets(input: String): String {
         return input
             .replace(Regex("(?i)(SAPISIDHASH\\s+)[^\\s,;\"']+"), "$1[REDACTED]")
             .replace(Regex("(?i)(visitorData=)[^&\\s,;\"']+"), "$1[REDACTED]")
+            .replace(Regex("(?i)(X-Goog-Visitor-Id[:=]\\s*)[^\\s,;\"']+"), "$1[REDACTED]")
             .replace(Regex("(?i)(Authorization[:=]\\s*)[^\\r\\n,;]+"), "$1[REDACTED]")
             .replace(Regex("(?i)(Cookie[:=]\\s*)[^\\r\\n]+"), "$1[REDACTED]")
+            .replace(Regex("(?i)((?:__Secure-[13]P)?APISID=)[^;\\s]+"), "$1[REDACTED]")
     }
 
     private fun writeSnapshotToFile(file: File, snapshot: List<String>) {

@@ -42,4 +42,5 @@ interface MediaPlayerController {
     fun getCurrentQueueIndex(): Int = 0
     fun activeAudioFormat(): StateFlow<com.akshay.musicplayer.domain.models.ActiveAudioFormat>
     fun getOnlinePlayerView(): android.view.View? = null
+    fun getPlaybackStateName(): String = "IDLE"
 }

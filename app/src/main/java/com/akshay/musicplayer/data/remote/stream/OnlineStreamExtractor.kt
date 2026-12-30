@@ -12,6 +12,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.akshay.musicplayer.ui.utils.AppDiagnostics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -162,6 +163,7 @@ object OnlineStreamExtractor {
                 @JavascriptInterface
                 fun onError(id: String, error: String) {
                     Log.w(TAG, "JS resolver error for $id: $error")
+                    AppDiagnostics.logW(TAG, "Stream resolve failed for $id: ${error.take(160)}")
                     val cont = pendingRequests.remove(id)
                     try {
                         cont?.resume(null)
@@ -189,6 +191,7 @@ object OnlineStreamExtractor {
                             WebResourceResponse("application/javascript", "UTF-8", stream)
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to load bundle from assets", e)
+                            AppDiagnostics.logE(TAG, "Failed to load yt_resolver.bundle.js from assets", e)
                             null
                         }
                     }
@@ -202,6 +205,7 @@ object OnlineStreamExtractor {
 
                 override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
                     Log.w(TAG, "Headless resolver WebView render process gone; resetting instance")
+                    AppDiagnostics.logW(TAG, "Headless resolver WebView render process gone (didCrash=${detail?.didCrash()})")
                     try {
                         persistentWebView?.destroy()
                     } catch (_: Exception) {}
@@ -257,6 +261,7 @@ object OnlineStreamExtractor {
             Log.d(TAG, "Persistent headless resolver WebView created and loading bundle")
         } catch (e: Exception) {
             Log.e(TAG, "Error initializing headless resolver WebView", e)
+            AppDiagnostics.logE(TAG, "Error initializing headless resolver WebView", e)
         }
     }
 
@@ -294,19 +299,27 @@ object OnlineStreamExtractor {
 
                 if (persistentWebView == null) {
                     Log.w(TAG, "persistentWebView is null, cannot extract stream for $videoId")
+                    AppDiagnostics.logW(TAG, "Stream resolve aborted for $videoId: persistentWebView is null")
                     return@withContext null
                 }
 
-                withTimeoutOrNull(6000L) {
+                var timedOutOrCancelled = false
+                val result = withTimeoutOrNull(6000L) {
                     suspendCancellableCoroutine { continuation ->
                         pendingRequests[videoId] = continuation
                         continuation.invokeOnCancellation {
-                            pendingRequests.remove(videoId)
+                            if (pendingRequests.remove(videoId) != null) {
+                                timedOutOrCancelled = true
+                            }
                         }
 
                         persistentWebView?.evaluateJavascript("window.resolveTrack('$videoId');", null)
                     }
                 }
+                if (result == null && timedOutOrCancelled) {
+                    AppDiagnostics.logW(TAG, "Stream resolve timed out after 6s for $videoId")
+                }
+                result
             }
         }
     }

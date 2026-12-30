@@ -524,6 +524,7 @@ fun PlayerPageContent(
             val lyricsFetchStatusMap by viewModel.lyricsFetchStatus.collectAsState()
             val trackLyricsStatus = lyricsFetchStatusMap[track.id] ?: com.akshay.musicplayer.ui.viewmodel.LyricsFetchStatus.IDLE
             val lyricsOffsetMs by viewModel.lyricsOffsetMs.collectAsState()
+            val savedUserPlaylistTrackIds by viewModel.savedUserPlaylistTrackIds.collectAsState()
 
             // Center Content: Synchronized Lyrics View OR Spacer
             if (enableLyrics) {
@@ -534,7 +535,7 @@ fun PlayerPageContent(
                     lyricsOffsetMs = lyricsOffsetMs,
                     trackTitle = track.title,
                     trackArtist = track.artist,
-                    isSavedInUserPlaylist = viewModel.isTrackInUserPlaylists(track.id),
+                    isSavedInUserPlaylist = track.id in savedUserPlaylistTrackIds,
                     isExpanded = isLyricsExpanded,
                     onExpandedChange = { isLyricsExpanded = it },
                     onAdjustOffset = { viewModel.adjustLyricsOffset(it) },

@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
 
         com.akshay.musicplayer.ui.utils.AppDiagnostics.init(applicationContext)
+        com.akshay.musicplayer.ui.utils.AppDiagnostics.logI("MUESO_LIFE", "App launch")
         AppContainer.initialize(applicationContext)
         com.akshay.musicplayer.data.remote.stream.OnlineStreamExtractor.init(applicationContext)
 

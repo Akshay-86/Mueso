@@ -85,6 +85,8 @@ import com.akshay.musicplayer.ui.theme.ExpressiveSquircleShape
 import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.expressivePressScale
 import com.akshay.musicplayer.ui.viewmodel.PlayerViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
@@ -146,10 +148,13 @@ fun MainScreen(viewModel: PlayerViewModel) {
         }
     }
 
-    val playbackState by viewModel.playbackState.collectAsState()
+    val activeQueue by viewModel.activeQueue.collectAsState()
+    val currentTrackId by remember(viewModel) {
+        viewModel.playbackState.map { it.currentTrackId }.distinctUntilChanged()
+    }.collectAsState(initial = viewModel.playbackState.value.currentTrackId)
     val activeAudioFormat by viewModel.activeAudioFormat.collectAsState()
-    val currentTrack = remember(playbackState.currentTrackId, viewModel.getQueueTracks()) {
-        viewModel.getQueueTracks().firstOrNull { it.id == playbackState.currentTrackId }
+    val currentTrack = remember(currentTrackId, activeQueue) {
+        activeQueue.firstOrNull { it.id == currentTrackId }
     }
 
     val navigateToPlayer: () -> Unit = {
@@ -394,9 +399,10 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                 exit = androidx.compose.animation.fadeOut(animationSpec = tween(150)) +
                                         androidx.compose.animation.scaleOut(targetScale = 0.88f, transformOrigin = TransformOrigin(0.5f, 0.5f))
                             ) {
+                                val miniPlaybackState by viewModel.playbackState.collectAsState()
                                 DockedMiniPlayer(
                                     track = currentTrack,
-                                    playbackState = playbackState,
+                                    playbackState = miniPlaybackState,
                                     audioFormat = activeAudioFormat,
                                     isDarkMode = isDarkMode,
                                     onExpandClick = { isClassicPlayerExpanded = true },
@@ -518,7 +524,6 @@ fun MainScreen(viewModel: PlayerViewModel) {
                 }
             }
 
-            val activeQueue by viewModel.activeQueue.collectAsState()
             val hasTrackPlaying = activeQueue.isNotEmpty() || currentTrack != null
 
             // Top Navigation Bar with integrated search (hidden when viewing a playlist detail on active page, settings, or full player)
@@ -1409,16 +1414,7 @@ fun TopNavigationBarWithSearch(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .then(
-                                if (googleAccount != null) {
-                                    Modifier.border(
-                                        width = 2.dp,
-                                        color = activeHaloColor,
-                                        shape = CircleShape
-                                    )
-                                } else Modifier
-                            )
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(CircleShape)
                             .clickable(
                                 onClick = onSettingsClick,
@@ -1426,6 +1422,21 @@ fun TopNavigationBarWithSearch(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .then(
+                                    if (googleAccount != null) {
+                                        Modifier.border(
+                                            width = 2.dp,
+                                            color = activeHaloColor,
+                                            shape = CircleShape
+                                        )
+                                    } else Modifier
+                                )
+                                .clip(CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
                         if (googleAccount?.photoUrl != null) {
                             coil.compose.AsyncImage(
                                 model = googleAccount.photoUrl,
@@ -1441,6 +1452,7 @@ fun TopNavigationBarWithSearch(
                                 tint = if (isPlayerPageNoTrackLightMode) colorScheme.onBackground else colorScheme.primary,
                                 modifier = Modifier.size(24.dp)
                             )
+                        }
                         }
                     }
                     Text(

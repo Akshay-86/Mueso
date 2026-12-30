@@ -43,6 +43,7 @@ import coil.request.ImageRequest
 import com.akshay.musicplayer.data.remote.OnlineMusicRepository
 import com.akshay.musicplayer.domain.models.TrackEntity
 import com.akshay.musicplayer.media.service.MusicPlayerService
+import com.akshay.musicplayer.ui.utils.AppDiagnostics
 import com.akshay.musicplayer.ui.state.PlaybackState
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -193,6 +194,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
+            lastKnownExoPlaybackState = playbackState
             if (isPlayingOnline) return
             if (onlineResolutionJob?.isActive == true) {
                 Log.d("MUESO_SYNC", "Ignoring onPlaybackStateChanged($playbackState) while onlineResolutionJob is active")
@@ -359,6 +361,15 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
             val videoId = if (curTrack != null) onlineRepo.extractVideoId(curTrack) else ""
             val isOnlineStream = curTrack != null && (isOnlineTrack(curTrack) || isPlayingDirectOnline) && videoId.isNotBlank()
             val isNetDown = !com.akshay.musicplayer.data.remote.NetworkMonitor.isConnected()
+            val rootCause = generateSequence<Throwable>(error.cause) { it.cause }
+                .lastOrNull()
+                ?.let { "${it.javaClass.simpleName}: ${it.message ?: "no message"}" }
+                ?.take(160)
+            AppDiagnostics.logE(
+                "MUESO_EXO",
+                "Playback error (${if (isOnlineStream) "online:$videoId" else "local"}, net=${!isNetDown}) [${error.errorCodeName}/${error.errorCode}]${if (rootCause != null) " | root=$rootCause" else ""}",
+                error
+            )
 
             // Capture the playback position BEFORE updatePlaybackState() resets it to 0, ONLY if it belongs to the current track
             val controllerMediaItemId = mediaController?.currentMediaItem?.mediaId?.toLongOrNull()
@@ -1378,6 +1389,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
         lastTrackEndedTime = now
         val endedTrackId = currentTrackId
         Log.i("MUESO_SYNC", "ExoPlayer reached STATE_ENDED on trackId=$endedTrackId (isDirectOnline=$isPlayingDirectOnline)")
+        AppDiagnostics.logI("MUESO_PLAY", "Playback ended (trackId=$endedTrackId, directOnline=$isPlayingDirectOnline)")
         scope.launch { _mediaEvents.emit(PlayerEvent.TrackEnded) }
 
         if (com.akshay.musicplayer.media.service.MediaSessionBridge.shouldStopAfterTrack?.invoke(currentTrackId) == true) {
@@ -1443,12 +1455,30 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
         }
     }
 
+    @Volatile
+    private var lastKnownExoPlaybackState: Int = Player.STATE_IDLE
+
+    override fun getPlaybackStateName(): String {
+        if (_playbackState.value.isBuffering) return "BUFFERING"
+        if (isPlayingOnline) {
+            return if (_playbackState.value.isPlaying) "READY" else "IDLE"
+        }
+        return when (lastKnownExoPlaybackState) {
+            Player.STATE_IDLE -> "IDLE"
+            Player.STATE_BUFFERING -> "BUFFERING"
+            Player.STATE_READY -> "READY"
+            Player.STATE_ENDED -> "ENDED"
+            else -> "IDLE"
+        }
+    }
+
     private fun updatePlaybackState() {
         if (isPlayingOnline) return
         if (onlineResolutionJob?.isActive == true) return
 
         val controller = mediaController
         if (controller != null) {
+            lastKnownExoPlaybackState = controller.playbackState
             val controllerMediaItemId = controller.currentMediaItem?.mediaId?.toLongOrNull()
             val isCurrentTrackItem = controllerMediaItemId == currentTrackId
             val curPos = controller.currentPosition
@@ -1541,6 +1571,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
 
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         Log.w("MUESO_CROSSFADE", "Standby player error (${error.errorCodeName}); falling back to normal transition")
+                        AppDiagnostics.logW("MUESO_CROSSFADE", "Standby player error [${error.errorCodeName}/${error.errorCode}]", error)
                         cancelCrossfade(releasePlayer = false)
                     }
                 })
@@ -1866,6 +1897,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
         Log.d("MUESO_SYNC", "ExoPlayer setPlaylistAndPlay: starting at index=$safeIndex, trackId=$currentTrackId, path=${track.filePath.take(30)}")
 
         val isOnline = isOnlineTrack(track)
+        AppDiagnostics.logI("MUESO_PLAY", "Playback started (${if (isOnline) "online" else "local"}, queueSize=${tracks.size}, index=$safeIndex)")
         if (isOnline) {
             val isNetDown = !com.akshay.musicplayer.data.remote.NetworkMonitor.isConnected()
             if (isNetDown) {
@@ -1903,6 +1935,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
                                     handleOnlineTrackNetworkError(track, 0L)
                                 } else {
                                     Log.w("MUESO_STREAM", "Direct stream resolution failed for '${track.title}'. Falling back to YouTube web player.")
+                                    AppDiagnostics.logW("MUESO_STREAM", "Direct stream resolve failed for $videoId; falling back to web player")
                                     playViaOnlineYouTubePlayer(track)
                                 }
                             }
@@ -2005,6 +2038,7 @@ class ExoPlayerController(private val context: Context) : MediaPlayerController 
 
         currentTrackId = track.id
         Log.d("MUESO_RESTORE", "ExoPlayerController.restoreQueue called: totalTracks=${tracks.size}, startIndex=$startIndex, startPositionMs=${startPositionMs}ms, trackId=${track.id}, trackTitle='${track.title}', path='${track.filePath}'")
+        AppDiagnostics.logI("MUESO_RESTORE", "Queue restored (${tracks.size} tracks, startIndex=$startIndex, online=${isOnlineTrack(track)})")
 
         if (isOnlineTrack(track)) {
             // Stage initial playback state immediately so UI has track title, artist and duration

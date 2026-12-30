@@ -1346,6 +1346,9 @@ class PlayerViewModel(
     private val _lyricsOffsetMs = MutableStateFlow(0L)
     val lyricsOffsetMs: StateFlow<Long> = _lyricsOffsetMs.asStateFlow()
 
+    private val _savedUserPlaylistTrackIds = MutableStateFlow<Set<Long>>(emptySet())
+    val savedUserPlaylistTrackIds: StateFlow<Set<Long>> = _savedUserPlaylistTrackIds.asStateFlow()
+
     private val _isResolvingTrack = MutableStateFlow(false)
     val isResolvingTrack: StateFlow<Boolean> = _isResolvingTrack.asStateFlow()
 
@@ -1550,10 +1553,53 @@ class PlayerViewModel(
 
     init {
         onlineRepository.innerTube.settingsManager = settingsManager
+        AppDiagnostics.registerRuntimeSnapshotProvider {
+            val state = _playbackState.value
+            val curId = state.currentTrackId
+            val curTrack = currentTracks.firstOrNull { it.id == curId }
+                ?: _activeQueue.value.firstOrNull { it.id == curId }
+            val trackType = when {
+                curTrack == null -> "none"
+                isOnlineTrack(curTrack) -> "online"
+                else -> "local"
+            }
+            val layoutStr = when (val style = settingsManager.playerLayoutStyle.value) {
+                "dual" -> "dual (Reels + DualRealm)"
+                "reels" -> "reels (DualRealm: off)"
+                else -> style
+            }
+            AppDiagnostics.RuntimeSnapshot(
+                layoutMode = layoutStr,
+                isYouTubeLoggedIn = youtubeAuthManager.isLoggedIn.value,
+                hasGuestVisitorData = !onlineRepository.innerTube.getVisitorData().isNullOrBlank(),
+                isNetworkOnline = com.akshay.musicplayer.data.remote.NetworkMonitor.isConnected(),
+                queueSize = _activeQueue.value.size,
+                currentTrackType = trackType,
+                playbackState = mediaPlayerController.getPlaybackStateName(),
+                isPlaying = state.isPlaying
+            )
+        }
         initRestoredTrackPreview()
         loadLocalTracks()
         observePlaybackState()
         observeMediaEvents()
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(playlistManager.onlinePlaylists, playlistManager.playlists) { online, local ->
+                online to local
+            }.collect { (onlineList, localList) ->
+                val ids = HashSet<Long>()
+                try {
+                    onlineList.forEach { p ->
+                        onlinePlaylistDao.getOnlinePlaylistTracksSync(p.id).forEach { ids.add(it.trackId) }
+                    }
+                    localList.forEach { p ->
+                        playlistDao.getPlaylistTracksSync(p.id).forEach { ids.add(it.trackId) }
+                    }
+                } catch (_: Exception) {
+                }
+                _savedUserPlaylistTrackIds.value = ids
+            }
+        }
         if (!isYouTubeLoggedIn.value) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
@@ -2937,24 +2983,10 @@ class PlayerViewModel(
             return
         }
 
-        // 3. For offline songs: check embedded tags & sidecar .lrc first
         val isOffline = !track.filePath.startsWith("online:") &&
                 !track.filePath.startsWith("http://") &&
                 !track.filePath.startsWith("https://") &&
                 track.filePath.isNotBlank()
-
-        if (isOffline) {
-            val embeddedLyrics = com.akshay.musicplayer.util.EmbeddedLyricsHelper.extractLyrics(track.filePath)
-            if (embeddedLyrics != null && (embeddedLyrics.lines.isNotEmpty() || !embeddedLyrics.rawText.isNullOrBlank())) {
-                lyricsCache[track.id] = embeddedLyrics
-                saveLyricsToCache(track.id, embeddedLyrics)
-                currentTracks = currentTracks.map {
-                    if (it.id == track.id) it.copy(lyrics = embeddedLyrics) else it
-                }
-                _lyricsFetchStatus.value = _lyricsFetchStatus.value + (track.id to LyricsFetchStatus.FOUND)
-                return
-            }
-        }
 
         val currentStatus = _lyricsFetchStatus.value[track.id]
         if (currentStatus == LyricsFetchStatus.FETCHING) return
@@ -2964,6 +2996,20 @@ class PlayerViewModel(
         activeLyricsFetchJob?.cancel()
         activeLyricsFetchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
+                if (isOffline) {
+                    val embeddedLyrics = com.akshay.musicplayer.util.EmbeddedLyricsHelper.extractLyrics(track.filePath)
+                    if (embeddedLyrics != null && (embeddedLyrics.lines.isNotEmpty() || !embeddedLyrics.rawText.isNullOrBlank())) {
+                        withContext(Dispatchers.Main) {
+                            lyricsCache[track.id] = embeddedLyrics
+                            saveLyricsToCache(track.id, embeddedLyrics)
+                            currentTracks = currentTracks.map {
+                                if (it.id == track.id) it.copy(lyrics = embeddedLyrics) else it
+                            }
+                            _lyricsFetchStatus.value = _lyricsFetchStatus.value + (track.id to LyricsFetchStatus.FOUND)
+                        }
+                        return@launch
+                    }
+                }
                 delay(300) // Debounce rapid swiping
                 if (_playbackState.value.currentTrackId != track.id) {
                     _lyricsFetchStatus.value = _lyricsFetchStatus.value - track.id
@@ -3103,6 +3149,8 @@ class PlayerViewModel(
     }
 
     fun isTrackInUserPlaylists(trackId: Long): Boolean {
+        val cached = _savedUserPlaylistTrackIds.value
+        if (cached.isNotEmpty()) return trackId in cached
         return try {
             val onlineList = playlistManager.onlinePlaylists.value
             val inOnline = onlineList.any { p ->
@@ -3181,6 +3229,10 @@ class PlayerViewModel(
         playNextTrack()
     }
 
+    private var last403RecoveryTrackId: Long? = null
+    private var track403RetryCount: Int = 0
+    private var last403RecoveryTimeMs: Long = 0L
+
     private fun observeMediaEvents() {
         viewModelScope.launch {
             mediaPlayerController.mediaEvents().collect { event ->
@@ -3207,11 +3259,23 @@ class PlayerViewModel(
                                              event.message.contains("ConnectException", ignoreCase = true)
 
                         if (is403Error) {
-                            Log.w("MUESO_STREAM", "HTTP 403 detected in error chain. Refreshing stream URL...")
-                            AppDiagnostics.logW("MUESO_STREAM", "HTTP 403 playback error; refreshing stream URL")
                             val currentIdx = currentTracks.indexOfFirst { it.id == _playbackState.value.currentTrackId }
                             if (currentIdx in currentTracks.indices) {
                                 val track = currentTracks[currentIdx]
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (last403RecoveryTrackId != track.id) {
+                                    last403RecoveryTrackId = track.id
+                                    track403RetryCount = 0
+                                    last403RecoveryTimeMs = 0L
+                                }
+                                if (track403RetryCount >= 2 || (now - last403RecoveryTimeMs) < 2000L) {
+                                    Log.w("MUESO_STREAM", "HTTP 403 recovery suppressed for '${track.title}' (retries=$track403RetryCount)")
+                                    return@collect
+                                }
+                                track403RetryCount += 1
+                                last403RecoveryTimeMs = now
+                                Log.w("MUESO_STREAM", "HTTP 403 detected in error chain (attempt $track403RetryCount/2). Refreshing stream URL...")
+                                AppDiagnostics.logW("MUESO_STREAM", "HTTP 403 playback error; refreshing stream URL")
                                 viewModelScope.launch(Dispatchers.IO) {
                                     val refreshedTrack = reResolveTrackStream(track)
                                     if (refreshedTrack.filePath.startsWith("http") && refreshedTrack.filePath != track.filePath) {
@@ -3232,10 +3296,11 @@ class PlayerViewModel(
                                             val targetIdx = currentTracks.indexOfFirst { it.id == track.id }
                                             if (targetIdx in currentTracks.indices) {
                                                 val videoId = onlineRepository.extractVideoId(track)
-                                                if (videoId.isNotBlank()) {
+                                                val fallbackPath = "online:$videoId"
+                                                if (videoId.isNotBlank() && track.filePath != fallbackPath) {
                                                     Log.w("MUESO_STREAM", "Direct stream re-resolve failed for '${track.title}'. Switching to YouTube Player fallback.")
                                                     AppDiagnostics.logW("MUESO_STREAM", "Direct stream re-resolve failed for $videoId; using fallback")
-                                                    val fallbackTrack = track.copy(filePath = "online:$videoId")
+                                                    val fallbackTrack = track.copy(filePath = fallbackPath)
                                                     val list = currentTracks.toMutableList()
                                                     list[targetIdx] = fallbackTrack
                                                     currentTracks = list
