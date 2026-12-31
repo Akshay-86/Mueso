@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -145,6 +146,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -152,6 +154,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -159,10 +163,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -180,7 +188,9 @@ import com.akshay.musicplayer.ui.components.LanguageBadge
 import com.akshay.musicplayer.ui.components.LanguageSelectorBottomSheet
 import com.akshay.musicplayer.ui.components.LocalAppSnackbar
 import com.akshay.musicplayer.ui.components.LocalBottomOverlayPadding
+import com.akshay.musicplayer.ui.components.MarkdownText
 import com.akshay.musicplayer.ui.components.expressiveSegmentedShape
+import com.akshay.musicplayer.ui.components.parseMarkdownBlocks
 import com.akshay.musicplayer.ui.theme.AppFontOption
 import com.akshay.musicplayer.ui.theme.ColorSourceMode
 import com.akshay.musicplayer.ui.theme.ExpressiveClover4Shape
@@ -2181,7 +2191,6 @@ fun SettingsScreen(
                                     val updateDownloadProgress by viewModel.updateDownloadProgress.collectAsState()
                                     val updateStatusMessage by viewModel.updateStatusMessage.collectAsState()
                                     val isUpdateDownloaded by viewModel.isUpdateDownloaded.collectAsState()
-                                    var isNotesExpanded by remember { mutableStateOf(false) }
 
                                     SettingsSectionHeader("Updates & About")
                                     ExpressiveSegmentedGroup {
@@ -2294,56 +2303,10 @@ fun SettingsScreen(
                                                         }
 
                                                         if (!updateInfo!!.releaseNotes.isNullOrBlank()) {
-                                                            val notesScrollState = rememberScrollState()
-                                                            Column(
-                                                                modifier = Modifier
-                                                                    .fillMaxWidth()
-                                                                    .clip(RoundedCornerShape(16.dp))
-                                                                    .background(colorScheme.surfaceContainerHigh)
-                                                                    .padding(12.dp)
-                                                            ) {
-                                                                Text(
-                                                                    text = "What's New in ${updateInfo!!.tagName}:",
-                                                                    color = colorScheme.onSurface,
-                                                                    fontFamily = ActiveAppFontFamily,
-                                                                    fontSize = 12.5.sp,
-                                                                    fontWeight = FontWeight.Bold
-                                                                )
-                                                                Spacer(modifier = Modifier.height(4.dp))
-                                                                Box(
-                                                                    modifier = if (isNotesExpanded) {
-                                                                        Modifier
-                                                                            .fillMaxWidth()
-                                                                            .heightIn(max = 240.dp)
-                                                                            .verticalScroll(notesScrollState)
-                                                                    } else {
-                                                                        Modifier.fillMaxWidth()
-                                                                    }
-                                                                ) {
-                                                                    Text(
-                                                                        text = updateInfo!!.releaseNotes!!.trim(),
-                                                                        color = colorScheme.onSurfaceVariant,
-                                                                        fontFamily = ActiveAppFontFamily,
-                                                                        fontSize = 11.5.sp,
-                                                                        lineHeight = 16.sp,
-                                                                        maxLines = if (isNotesExpanded) Int.MAX_VALUE else 4,
-                                                                        overflow = if (isNotesExpanded) TextOverflow.Clip else TextOverflow.Ellipsis
-                                                                    )
-                                                                }
-                                                                if (updateInfo!!.releaseNotes!!.lines().size > 4 || updateInfo!!.releaseNotes!!.length > 180) {
-                                                                    Spacer(modifier = Modifier.height(4.dp))
-                                                                    Text(
-                                                                        text = if (isNotesExpanded) "Show Less" else "Show Full Description",
-                                                                        color = colorScheme.primary,
-                                                                        fontFamily = ActiveAppFontFamily,
-                                                                        fontSize = 11.5.sp,
-                                                                        fontWeight = FontWeight.Bold,
-                                                                        modifier = Modifier
-                                                                            .clickable { isNotesExpanded = !isNotesExpanded }
-                                                                            .padding(vertical = 4.dp)
-                                                                    )
-                                                                }
-                                                            }
+                                                            ReleaseNotesPreviewCard(
+                                                                title = "What's New in ${updateInfo!!.tagName}:",
+                                                                releaseNotes = updateInfo!!.releaseNotes!!
+                                                            )
                                                         }
 
                                                         if (updateDownloadProgress != null) {
@@ -2431,7 +2394,6 @@ fun SettingsScreen(
                                     val preBuildDownloadProgress by viewModel.preBuildDownloadProgress.collectAsState()
                                     val preBuildStatusMessage by viewModel.preBuildStatusMessage.collectAsState()
                                     val isPreBuildDownloaded by viewModel.isPreBuildDownloaded.collectAsState()
-                                    var isPreBuildNotesExpanded by remember { mutableStateOf(false) }
 
                                     Column(
                                         modifier = Modifier
@@ -2469,56 +2431,10 @@ fun SettingsScreen(
                                                 )
 
                                                 if (!preBuildUpdateInfo?.releaseNotes.isNullOrBlank()) {
-                                                    val preBuildScrollState = rememberScrollState()
-                                                    Column(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clip(RoundedCornerShape(16.dp))
-                                                            .background(colorScheme.surfaceContainerHigh)
-                                                            .padding(12.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = "Pre-Build Details:",
-                                                            color = colorScheme.onSurface,
-                                                            fontFamily = ActiveAppFontFamily,
-                                                            fontSize = 12.5.sp,
-                                                            fontWeight = FontWeight.Bold
-                                                        )
-                                                        Spacer(modifier = Modifier.height(4.dp))
-                                                        Box(
-                                                            modifier = if (isPreBuildNotesExpanded) {
-                                                                Modifier
-                                                                    .fillMaxWidth()
-                                                                    .heightIn(max = 240.dp)
-                                                                    .verticalScroll(preBuildScrollState)
-                                                            } else {
-                                                                Modifier.fillMaxWidth()
-                                                            }
-                                                        ) {
-                                                            Text(
-                                                                text = preBuildUpdateInfo!!.releaseNotes!!.trim(),
-                                                                color = colorScheme.onSurfaceVariant,
-                                                                fontFamily = ActiveAppFontFamily,
-                                                                fontSize = 11.5.sp,
-                                                                lineHeight = 16.sp,
-                                                                maxLines = if (isPreBuildNotesExpanded) Int.MAX_VALUE else 4,
-                                                                overflow = if (isPreBuildNotesExpanded) TextOverflow.Clip else TextOverflow.Ellipsis
-                                                            )
-                                                        }
-                                                        if (preBuildUpdateInfo!!.releaseNotes!!.lines().size > 4 || preBuildUpdateInfo!!.releaseNotes!!.length > 180) {
-                                                            Spacer(modifier = Modifier.height(4.dp))
-                                                            Text(
-                                                                text = if (isPreBuildNotesExpanded) "Show Less" else "Show Full Description",
-                                                                color = colorScheme.primary,
-                                                                fontFamily = ActiveAppFontFamily,
-                                                                fontSize = 11.5.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                modifier = Modifier
-                                                                    .clickable { isPreBuildNotesExpanded = !isPreBuildNotesExpanded }
-                                                                    .padding(vertical = 4.dp)
-                                                            )
-                                                        }
-                                                    }
+                                                    ReleaseNotesPreviewCard(
+                                                        title = "Pre-Build Details:",
+                                                        releaseNotes = preBuildUpdateInfo!!.releaseNotes!!
+                                                    )
                                                 }
 
                                                 if (preBuildDownloadProgress != null) {
@@ -4772,4 +4688,119 @@ fun ConfirmClearBackupDialog(
         containerColor = colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(28.dp)
     )
+}
+
+@Composable
+private fun ReleaseNotesPreviewCard(
+    title: String,
+    releaseNotes: String
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val trimmedNotes = remember(releaseNotes) { releaseNotes.trim() }
+    val blocks = remember(trimmedNotes) { parseMarkdownBlocks(trimmedNotes) }
+    if (blocks.isEmpty()) return
+
+    var isExpanded by remember(trimmedNotes) { mutableStateOf(false) }
+    var fullHeightPx by remember(trimmedNotes) { mutableIntStateOf(0) }
+    val collapsedMaxHeight = 96.dp
+    val collapsedMaxPx = with(LocalDensity.current) { collapsedMaxHeight.roundToPx() }
+    val isOverflowing = fullHeightPx > collapsedMaxPx
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colorScheme.surfaceContainerHigh)
+            .padding(12.dp)
+            .animateContentSize()
+    ) {
+        Text(
+            text = title,
+            color = colorScheme.onSurface,
+            fontFamily = ActiveAppFontFamily,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        if (isExpanded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp)
+                    .verticalScroll(scrollState)
+            ) {
+                MarkdownText(
+                    markdown = trimmedNotes,
+                    compact = true,
+                    color = colorScheme.onSurfaceVariant,
+                    headingColor = colorScheme.onSurface,
+                    linkColor = colorScheme.primary
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipToBounds()
+            ) {
+                Layout(
+                    content = {
+                        MarkdownText(
+                            markdown = trimmedNotes,
+                            compact = true,
+                            color = colorScheme.onSurfaceVariant,
+                            headingColor = colorScheme.onSurface,
+                            linkColor = colorScheme.primary,
+                            modifier = Modifier.onSizeChanged { size ->
+                                if (size.height != fullHeightPx) {
+                                    fullHeightPx = size.height
+                                }
+                            }
+                        )
+                    }
+                ) { measurables, constraints ->
+                    val placeable = measurables.first().measure(
+                        constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+                    )
+                    val layoutHeight = placeable.height.coerceAtMost(collapsedMaxPx)
+                    layout(constraints.maxWidth, layoutHeight) {
+                        placeable.placeRelative(0, 0)
+                    }
+                }
+
+                if (isOverflowing) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        colorScheme.surfaceContainerHigh.copy(alpha = 0f),
+                                        colorScheme.surfaceContainerHigh
+                                    )
+                                )
+                            )
+                    )
+                }
+            }
+        }
+
+        if (isOverflowing || isExpanded) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (isExpanded) "Show Less" else "Show Full Description",
+                color = colorScheme.primary,
+                fontFamily = ActiveAppFontFamily,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clickable { isExpanded = !isExpanded }
+                    .padding(vertical = 4.dp)
+            )
+        }
+    }
 }
