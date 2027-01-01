@@ -105,11 +105,32 @@ fun MainScreen(viewModel: PlayerViewModel) {
     var selectedTrackForPlaylist by remember { mutableStateOf<com.akshay.musicplayer.domain.models.TrackEntity?>(null) }
     val onlinePlaylists by viewModel.onlinePlaylists.collectAsState()
     var isSearchActive by remember { mutableStateOf(false) }
+    var returnToSearchAfterOverlay by remember { mutableStateOf(false) }
+    var suppressSearchAutoFocus by remember { mutableStateOf(false) }
     val searchQuery by viewModel.searchQuery.collectAsState()
 
     val selectedArtistPage by viewModel.selectedArtistPage.collectAsState()
     val isLoadingArtistPage by viewModel.isLoadingArtistPage.collectAsState()
     val selectedOnlinePlaylist by viewModel.selectedOnlinePlaylist.collectAsState()
+
+    val hasSearchDetailOverlay = selectedPlaylist != null || selectedArtistPage != null || selectedOnlinePlaylist != null
+    var wasSearchDetailOverlayOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(hasSearchDetailOverlay) {
+        if (wasSearchDetailOverlayOpen && !hasSearchDetailOverlay && returnToSearchAfterOverlay) {
+            returnToSearchAfterOverlay = false
+            suppressSearchAutoFocus = true
+            isSearchActive = true
+        }
+        wasSearchDetailOverlayOpen = hasSearchDetailOverlay
+    }
+
+    val consumeSearchReturnOnPlay: () -> Unit = {
+        if (returnToSearchAfterOverlay) {
+            returnToSearchAfterOverlay = false
+            suppressSearchAutoFocus = false
+            viewModel.setSearchQuery("")
+        }
+    }
 
     var showSettingsScreen by remember { mutableStateOf(false) }
     var showListeningHistory by remember { mutableStateOf(false) }
@@ -194,7 +215,16 @@ fun MainScreen(viewModel: PlayerViewModel) {
         showSettingsScreen = false
     }
 
-    androidx.activity.compose.BackHandler(enabled = isSearchActive && !showListeningHistory) {
+    androidx.activity.compose.BackHandler(
+        enabled = isSearchActive &&
+            !showListeningHistory &&
+            !showSettingsScreen &&
+            !isClassicPlayerExpanded &&
+            selectedPlaylist == null &&
+            selectedArtistPage == null &&
+            selectedOnlinePlaylist == null
+    ) {
+        suppressSearchAutoFocus = false
         isSearchActive = false
     }
 
@@ -541,9 +571,15 @@ fun MainScreen(viewModel: PlayerViewModel) {
                 else -> pagerState.currentPage
             }
 
+            val isSearchOverlayVisible = isSearchActive &&
+                !hasSearchDetailOverlay &&
+                !showSettingsScreen &&
+                !showListeningHistory &&
+                !isClassicPlayerExpanded
+
             // Full-screen scrim when search is active:
             // Tapping outside the floating search dropdown dismisses search UI without clearing the query
-            if (isSearchActive) {
+            if (isSearchOverlayVisible) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -551,6 +587,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                             indication = null,
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         ) {
+                            suppressSearchAutoFocus = false
                             isSearchActive = false
                         }
                 )
@@ -568,8 +605,14 @@ fun MainScreen(viewModel: PlayerViewModel) {
                     currentPage = currentNavPage,
                     isDualMode = isDual,
                     hasTrackPlaying = hasTrackPlaying,
-                    onSearchClick = { isSearchActive = true },
+                    autoFocus = !suppressSearchAutoFocus,
+                    onSearchClick = {
+                        suppressSearchAutoFocus = false
+                        isSearchActive = true
+                    },
                     onSearchClose = {
+                        returnToSearchAfterOverlay = false
+                        suppressSearchAutoFocus = false
                         isSearchActive = false
                         viewModel.setSearchQuery("")
                     },
@@ -603,7 +646,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                 WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 76.dp
             }
             AnimatedVisibility(
-                visible = isSearchActive && searchQuery.isNotEmpty(),
+                visible = isSearchOverlayVisible && searchQuery.isNotEmpty(),
                 enter = expandVertically(
                     animationSpec = tween(250),
                     expandFrom = Alignment.Top
@@ -782,6 +825,8 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                     containerColor = colorScheme.surfaceContainer,
                                                     onClick = {
                                                         viewModel.playTrack(track)
+                                                        returnToSearchAfterOverlay = false
+                                                        suppressSearchAutoFocus = false
                                                         isSearchActive = false
                                                         viewModel.setSearchQuery("")
                                                         navigateToPlayer()
@@ -934,6 +979,8 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                     count = playlistResults.size,
                                                     containerColor = colorScheme.surfaceContainer,
                                                     onClick = {
+                                                        returnToSearchAfterOverlay = true
+                                                        isSearchActive = false
                                                         viewModel.setSelectedOnlinePlaylist(
                                                             SelectedOnlinePlaylist(
                                                                 id = pl.id,
@@ -942,8 +989,6 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                                 artworkUrl = pl.artworkUrl
                                                             )
                                                         )
-                                                        isSearchActive = false
-                                                        viewModel.setSearchQuery("")
                                                     }
                                                 ) {
                                                     Row(
@@ -1029,9 +1074,9 @@ fun MainScreen(viewModel: PlayerViewModel) {
                                                     count = artistResults.size,
                                                     containerColor = colorScheme.surfaceContainer,
                                                     onClick = {
-                                                        viewModel.openArtist(artist.id, artist.name, artist.thumbnailUrl)
+                                                        returnToSearchAfterOverlay = true
                                                         isSearchActive = false
-                                                        viewModel.setSearchQuery("")
+                                                        viewModel.openArtist(artist.id, artist.name, artist.thumbnailUrl)
                                                     }
                                                 ) {
                                                     Row(
@@ -1132,6 +1177,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                         viewModel.setSelectedOnlinePlaylist(pl)
                     },
                     onNavigateToPlayer = {
+                        consumeSearchReturnOnPlay()
                         viewModel.closeArtist()
                         navigateToPlayer()
                     }
@@ -1177,6 +1223,7 @@ fun MainScreen(viewModel: PlayerViewModel) {
                         onBackClick = { viewModel.closeSelectedOnlinePlaylist() },
                         onPlayAllClick = {
                             if (playlistTracks.isNotEmpty()) {
+                                consumeSearchReturnOnPlay()
                                 viewModel.playOnlinePlaylist(playlistTracks, 0, pl)
                                 viewModel.closeSelectedOnlinePlaylist()
                                 navigateToPlayer()
@@ -1184,12 +1231,14 @@ fun MainScreen(viewModel: PlayerViewModel) {
                         },
                         onShuffleClick = {
                             if (playlistTracks.isNotEmpty()) {
+                                consumeSearchReturnOnPlay()
                                 viewModel.playOnlinePlaylist(playlistTracks.shuffled(), 0, pl)
                                 viewModel.closeSelectedOnlinePlaylist()
                                 navigateToPlayer()
                             }
                         },
                         onTrackClick = { idx ->
+                            consumeSearchReturnOnPlay()
                             viewModel.playOnlinePlaylist(playlistTracks, idx, pl)
                             viewModel.closeSelectedOnlinePlaylist()
                             navigateToPlayer()
@@ -1318,6 +1367,7 @@ fun TopNavigationBarWithSearch(
     currentPage: Int = 1,
     isDualMode: Boolean = false,
     hasTrackPlaying: Boolean = false,
+    autoFocus: Boolean = true,
     onSearchClick: () -> Unit,
     onSearchClose: () -> Unit,
     onQueryChange: (String) -> Unit,
@@ -1369,7 +1419,7 @@ fun TopNavigationBarWithSearch(
     }
 
     LaunchedEffect(isSearchActive) {
-        if (isSearchActive) {
+        if (isSearchActive && autoFocus) {
             try { focusRequester.requestFocus() } catch (_: Exception) {}
         }
     }

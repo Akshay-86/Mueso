@@ -1,6 +1,7 @@
 package com.akshay.musicplayer.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -32,16 +34,27 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akshay.musicplayer.ui.theme.ActiveAppFontFamily
 import com.akshay.musicplayer.ui.theme.tabularTextStyle
+import kotlin.math.roundToInt
 
 private const val MAX_INLINE_DEPTH = 8
+private const val MAX_TABLE_COLUMNS = 32
+private const val MAX_TABLE_ROWS = 200
+
+enum class MarkdownTableAlignment {
+    Start,
+    Center,
+    End
+}
 
 sealed interface MarkdownBlock {
     data class Heading(val level: Int, val spans: List<MarkdownSpan>) : MarkdownBlock
@@ -49,6 +62,11 @@ sealed interface MarkdownBlock {
     data class NumberedListItem(val number: String, val indent: Int, val spans: List<MarkdownSpan>) : MarkdownBlock
     data class Blockquote(val spans: List<MarkdownSpan>) : MarkdownBlock
     data class CodeBlock(val language: String?, val code: String) : MarkdownBlock
+    data class Table(
+        val headers: List<List<MarkdownSpan>>,
+        val alignments: List<MarkdownTableAlignment>,
+        val rows: List<List<List<MarkdownSpan>>>
+    ) : MarkdownBlock
     data object HorizontalRule : MarkdownBlock
     data class Paragraph(val spans: List<MarkdownSpan>) : MarkdownBlock
 }
@@ -148,7 +166,15 @@ fun parseMarkdownBlocks(markdown: String): List<MarkdownBlock> {
             continue
         }
 
-        // 5. Bullet list item (-, *, +, •)
+        // 5. GFM pipe table (header row + separator row + one or more body rows)
+        val tableResult = tryParseTable(lines, i)
+        if (tableResult != null) {
+            blocks.add(tableResult.first)
+            i = tableResult.second
+            continue
+        }
+
+        // 6. Bullet list item (-, *, +, •)
         val bullet = parseBulletLine(line)
         if (bullet != null) {
             val (indent, firstContent) = bullet
@@ -162,7 +188,7 @@ fun parseMarkdownBlocks(markdown: String): List<MarkdownBlock> {
             continue
         }
 
-        // 6. Numbered list item (1., 2., ...)
+        // 7. Numbered list item (1., 2., ...)
         val numbered = parseNumberedLine(line)
         if (numbered != null) {
             val (indent, number, firstContent) = numbered
@@ -176,11 +202,11 @@ fun parseMarkdownBlocks(markdown: String): List<MarkdownBlock> {
             continue
         }
 
-        // 7. Paragraph (consume consecutive non-block lines)
+        // 8. Paragraph (consume consecutive non-block lines)
         val paraBuilder = StringBuilder()
         while (i < lines.size) {
             val cur = lines[i]
-            if (cur.isBlank() || (paraBuilder.isNotEmpty() && isBlockStart(cur))) {
+            if (cur.isBlank() || (paraBuilder.isNotEmpty() && (isBlockStart(cur) || isTableStart(lines, i)))) {
                 break
             }
             val hasHardBreak = cur.endsWith("  ") || cur.endsWith("\\")
@@ -353,6 +379,157 @@ private fun parseNumberedLine(line: String): Triple<Int, String, String>? {
     val indent = (spaces / 2).coerceIn(0, 4)
     val content = line.substring(j + 2).trimStart()
     return Triple(indent, number, content)
+}
+
+private fun isTableStart(lines: List<String>, index: Int): Boolean {
+    return tryParseTable(lines, index) != null
+}
+
+private fun tryParseTable(lines: List<String>, startIndex: Int): Pair<MarkdownBlock.Table, Int>? {
+    if (startIndex + 2 >= lines.size) return null
+    val headerCells = splitTableRow(lines[startIndex]) ?: return null
+    if (headerCells.isEmpty() || headerCells.size > MAX_TABLE_COLUMNS) return null
+
+    val alignments = parseTableSeparatorRow(lines[startIndex + 1]) ?: return null
+    if (alignments.size != headerCells.size) return null
+
+    val colCount = headerCells.size
+    val bodyRows = ArrayList<List<List<MarkdownSpan>>>()
+    var j = startIndex + 2
+
+    while (j < lines.size && bodyRows.size < MAX_TABLE_ROWS) {
+        val rowLine = lines[j]
+        if (rowLine.isBlank() || isBlockStart(rowLine)) break
+        val rawCells = splitTableRow(rowLine) ?: break
+        val normalizedRow = ArrayList<List<MarkdownSpan>>(colCount)
+        for (c in 0 until colCount) {
+            val cellText = if (c < rawCells.size) rawCells[c] else ""
+            normalizedRow.add(parseInlineSpans(cellText))
+        }
+        bodyRows.add(normalizedRow)
+        j++
+    }
+
+    if (bodyRows.isEmpty()) return null
+
+    val parsedHeaders = headerCells.map { parseInlineSpans(it) }
+    return MarkdownBlock.Table(
+        headers = parsedHeaders,
+        alignments = alignments,
+        rows = bodyRows
+    ) to j
+}
+
+private fun parseTableSeparatorRow(line: String): List<MarkdownTableAlignment>? {
+    val cells = splitTableRow(line) ?: return null
+    if (cells.isEmpty() || cells.size > MAX_TABLE_COLUMNS) return null
+    val alignments = ArrayList<MarkdownTableAlignment>(cells.size)
+
+    for (cell in cells) {
+        if (cell.isEmpty()) return null
+        val startsWithColon = cell.startsWith(':')
+        val endsWithColon = cell.endsWith(':')
+        val dashStart = if (startsWithColon) 1 else 0
+        val dashEnd = if (endsWithColon) cell.length - 1 else cell.length
+        if (dashEnd <= dashStart) return null
+        for (k in dashStart until dashEnd) {
+            if (cell[k] != '-') return null
+        }
+        val alignment = when {
+            startsWithColon && endsWithColon -> MarkdownTableAlignment.Center
+            endsWithColon -> MarkdownTableAlignment.End
+            else -> MarkdownTableAlignment.Start
+        }
+        alignments.add(alignment)
+    }
+    return alignments
+}
+
+private fun splitTableRow(line: String): List<String>? {
+    val leading = countLeadingSpaces(line, max = 3)
+    if (leading < 0) return null
+    val trimmed = line.substring(leading).trim()
+    if (trimmed.isEmpty() || !trimmed.contains('|')) return null
+
+    val cells = ArrayList<String>()
+    val current = StringBuilder()
+    var foundDelimiter = false
+    var endedWithDelimiter = false
+    var i = 0
+    val len = trimmed.length
+
+    while (i < len) {
+        val ch = trimmed[i]
+        if (ch == '\\') {
+            if (i + 1 < len) {
+                val next = trimmed[i + 1]
+                if (next == '|') {
+                    current.append('|')
+                } else {
+                    current.append('\\').append(next)
+                }
+                i += 2
+            } else {
+                current.append('\\')
+                i++
+            }
+            endedWithDelimiter = false
+            continue
+        }
+        if (ch == '`') {
+            var tickCount = 0
+            while (i + tickCount < len && trimmed[i + tickCount] == '`') tickCount++
+            val closeIdx = findClosingBackticks(trimmed, i + tickCount, tickCount)
+            if (closeIdx != -1) {
+                current.append(trimmed, i, i + tickCount)
+                var k = i + tickCount
+                while (k < closeIdx) {
+                    if (trimmed[k] == '\\' && k + 1 < closeIdx) {
+                        val next = trimmed[k + 1]
+                        if (next == '|') {
+                            current.append('|')
+                        } else {
+                            current.append('\\').append(next)
+                        }
+                        k += 2
+                    } else {
+                        current.append(trimmed[k])
+                        k++
+                    }
+                }
+                current.append(trimmed, closeIdx, closeIdx + tickCount)
+                i = closeIdx + tickCount
+            } else {
+                current.append(trimmed, i, i + tickCount)
+                i += tickCount
+            }
+            endedWithDelimiter = false
+            continue
+        }
+        if (ch == '|') {
+            foundDelimiter = true
+            cells.add(current.toString().trim())
+            current.setLength(0)
+            endedWithDelimiter = true
+            i++
+            continue
+        }
+        current.append(ch)
+        endedWithDelimiter = false
+        i++
+    }
+
+    if (!foundDelimiter) return null
+    cells.add(current.toString().trim())
+
+    if (trimmed.startsWith('|') && cells.isNotEmpty() && cells.first().isEmpty()) {
+        cells.removeAt(0)
+    }
+    if (endedWithDelimiter && cells.isNotEmpty() && cells.last().isEmpty()) {
+        cells.removeAt(cells.lastIndex)
+    }
+    if (cells.isEmpty() || (cells.size == 1 && cells[0].isEmpty())) return null
+    return cells
 }
 
 private fun isListContinuation(line: String): Boolean {
@@ -1028,6 +1205,19 @@ fun MarkdownText(
                     }
                 }
 
+                is MarkdownBlock.Table -> {
+                    MarkdownTable(
+                        table = block,
+                        compact = compact,
+                        baseTextStyle = baseTextStyle,
+                        headingColor = headingColor,
+                        linkColor = linkColor,
+                        codeBackground = codeBackground,
+                        codeColor = codeColor,
+                        codeFontSize = codeFontSize
+                    )
+                }
+
                 MarkdownBlock.HorizontalRule -> {
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 2.dp),
@@ -1035,6 +1225,239 @@ fun MarkdownText(
                         color = colorScheme.outlineVariant.copy(alpha = 0.65f)
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkdownTable(
+    table: MarkdownBlock.Table,
+    compact: Boolean,
+    baseTextStyle: TextStyle,
+    headingColor: Color,
+    linkColor: Color,
+    codeBackground: Color,
+    codeColor: Color,
+    codeFontSize: TextUnit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val colCount = table.headers.size
+    val rowCount = 1 + table.rows.size
+    if (colCount == 0 || rowCount <= 1) return
+
+    val cellTexts = remember(table, linkColor, codeBackground, codeColor, codeFontSize) {
+        val allRows = ArrayList<List<AnnotatedString>>(rowCount)
+        allRows.add(
+            table.headers.map { spans ->
+                buildMarkdownAnnotatedString(spans, linkColor, codeBackground, codeColor, codeFontSize)
+            }
+        )
+        for (row in table.rows) {
+            allRows.add(
+                List(colCount) { c ->
+                    val spans = if (c < row.size) row[c] else emptyList()
+                    buildMarkdownAnnotatedString(spans, linkColor, codeBackground, codeColor, codeFontSize)
+                }
+            )
+        }
+        allRows
+    }
+
+    val shape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
+    val containerColor = colorScheme.surfaceContainerLowest
+    val headerBgColor = colorScheme.surfaceContainerHigh
+    val altRowBgColor = colorScheme.surfaceContainer.copy(alpha = 0.55f)
+    val borderColor = colorScheme.outlineVariant.copy(alpha = 0.65f)
+    val dividerColor = colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val headerDividerColor = colorScheme.outlineVariant.copy(alpha = 0.9f)
+
+    val cellPadH = if (compact) 9.dp else 12.dp
+    val cellPadV = if (compact) 6.dp else 8.dp
+    val minColWidth = if (compact) 56.dp else 68.dp
+    val maxColWidth = if (compact) 180.dp else 240.dp
+    val cellFontSize = if (compact) 11.sp else 13.sp
+    val cellLineHeight = if (compact) 15.sp else 18.sp
+
+    val headerBaseStyle = baseTextStyle.copy(
+        fontSize = cellFontSize,
+        lineHeight = cellLineHeight,
+        fontWeight = FontWeight.Bold,
+        color = headingColor
+    )
+    val bodyBaseStyle = baseTextStyle.copy(
+        fontSize = cellFontSize,
+        lineHeight = cellLineHeight
+    )
+
+    val scrollState = rememberScrollState()
+
+    Layout(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(containerColor)
+            .border(1.dp, borderColor, shape)
+            .horizontalScroll(scrollState),
+        content = {
+            // 1. Row backgrounds (rowCount)
+            for (r in 0 until rowCount) {
+                val rowBg = when {
+                    r == 0 -> headerBgColor
+                    r % 2 == 0 -> altRowBgColor
+                    else -> Color.Transparent
+                }
+                Box(modifier = Modifier.background(rowBg))
+            }
+
+            // 2. Cells (rowCount * colCount)
+            for (r in 0 until rowCount) {
+                val isHeader = r == 0
+                val rowTexts = cellTexts[r]
+                val styleForRow = if (isHeader) headerBaseStyle else bodyBaseStyle
+                for (c in 0 until colCount) {
+                    val alignment = when (table.alignments.getOrElse(c) { MarkdownTableAlignment.Start }) {
+                        MarkdownTableAlignment.Start -> TextAlign.Start
+                        MarkdownTableAlignment.Center -> TextAlign.Center
+                        MarkdownTableAlignment.End -> TextAlign.End
+                    }
+                    Box(
+                        modifier = Modifier.padding(horizontal = cellPadH, vertical = cellPadV)
+                    ) {
+                        Text(
+                            text = rowTexts[c],
+                            style = styleForRow.copy(textAlign = alignment),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            // 3. Horizontal row dividers (rowCount - 1)
+            for (r in 1 until rowCount) {
+                Box(
+                    modifier = Modifier.background(
+                        if (r == 1) headerDividerColor else dividerColor
+                    )
+                )
+            }
+
+            // 4. Vertical column dividers (colCount - 1)
+            for (c in 1 until colCount) {
+                Box(modifier = Modifier.background(dividerColor))
+            }
+        }
+    ) { measurables, constraints ->
+        val dividerPx = 1.dp.roundToPx().coerceAtLeast(1)
+        val minColPx = minColWidth.roundToPx()
+        val maxColPx = maxColWidth.roundToPx().coerceAtLeast(minColPx)
+
+        val bgStart = 0
+        val cellStart = rowCount
+        val hDivStart = cellStart + rowCount * colCount
+        val vDivStart = hDivStart + (rowCount - 1)
+
+        // Compute natural column widths clamped to [minColPx, maxColPx]
+        val colWidths = IntArray(colCount)
+        for (c in 0 until colCount) {
+            var maxIntrinsic = 0
+            for (r in 0 until rowCount) {
+                val m = measurables[cellStart + r * colCount + c]
+                val w = m.maxIntrinsicWidth(Constraints.Infinity)
+                if (w > maxIntrinsic) maxIntrinsic = w
+            }
+            colWidths[c] = maxIntrinsic.coerceIn(minColPx, maxColPx)
+        }
+
+        val totalVDivPx = (colCount - 1) * dividerPx
+        val totalHDivPx = (rowCount - 1) * dividerPx
+        val rawTotalWidth = colWidths.sum() + totalVDivPx
+
+        // Stretch columns proportionally to fill the viewport width when narrower than the container
+        val targetMinWidth = if (constraints.minWidth > 0) constraints.minWidth else 0
+        if (targetMinWidth > rawTotalWidth) {
+            val extra = targetMinWidth - rawTotalWidth
+            val baseSum = colWidths.sum().coerceAtLeast(1)
+            var distributed = 0
+            for (c in 0 until colCount) {
+                val add = if (c == colCount - 1) {
+                    extra - distributed
+                } else {
+                    (extra.toLong() * colWidths[c] / baseSum).toInt()
+                }
+                colWidths[c] += add
+                distributed += add
+            }
+        }
+
+        val totalWidth = colWidths.sum() + totalVDivPx
+
+        // Measure all cells once with exact column width
+        val cellPlaceables = Array(rowCount) { r ->
+            Array(colCount) { c ->
+                measurables[cellStart + r * colCount + c].measure(
+                    Constraints(
+                        minWidth = colWidths[c],
+                        maxWidth = colWidths[c],
+                        minHeight = 0,
+                        maxHeight = Constraints.Infinity
+                    )
+                )
+            }
+        }
+
+        val rowHeights = IntArray(rowCount) { r ->
+            var maxH = 0
+            for (c in 0 until colCount) {
+                val h = cellPlaceables[r][c].height
+                if (h > maxH) maxH = h
+            }
+            maxH
+        }
+
+        val totalHeight = rowHeights.sum() + totalHDivPx
+
+        val bgPlaceables = Array(rowCount) { r ->
+            measurables[bgStart + r].measure(Constraints.fixed(totalWidth, rowHeights[r]))
+        }
+        val hDivPlaceables = Array(rowCount - 1) { idx ->
+            measurables[hDivStart + idx].measure(Constraints.fixed(totalWidth, dividerPx))
+        }
+        val vDivPlaceables = Array(colCount - 1) { idx ->
+            measurables[vDivStart + idx].measure(Constraints.fixed(dividerPx, totalHeight))
+        }
+
+        layout(totalWidth, totalHeight) {
+            var y = 0
+            for (r in 0 until rowCount) {
+                bgPlaceables[r].placeRelative(0, y)
+                y += rowHeights[r]
+                if (r < rowCount - 1) {
+                    hDivPlaceables[r].placeRelative(0, y)
+                    y += dividerPx
+                }
+            }
+
+            var x = 0
+            for (c in 0 until colCount) {
+                x += colWidths[c]
+                if (c < colCount - 1) {
+                    vDivPlaceables[c].placeRelative(x, 0)
+                    x += dividerPx
+                }
+            }
+
+            y = 0
+            for (r in 0 until rowCount) {
+                x = 0
+                val rowH = rowHeights[r]
+                for (c in 0 until colCount) {
+                    val placeable = cellPlaceables[r][c]
+                    val offsetY = ((rowH - placeable.height) / 2f).roundToInt()
+                    placeable.placeRelative(x, y + offsetY)
+                    x += colWidths[c] + dividerPx
+                }
+                y += rowH + dividerPx
             }
         }
     }
