@@ -5,8 +5,10 @@ import com.akshay.musicplayer.ui.utils.AppDiagnostics
 import com.akshay.musicplayer.ui.viewmodel.managers.SettingsManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -306,7 +308,12 @@ class InnerTubeClient(
         AppDiagnostics.logW(TAG, msg)
     }
 
-    private fun recordSearchHttpStatus(code: Int, source: String, errorBody: String? = null) {
+    private fun recordSearchHttpStatus(
+        code: Int,
+        source: String,
+        errorBody: String? = null,
+        userInitiated: Boolean = true
+    ) {
         if (code in 200..299) {
             synchronized(searchCircuitLock) {
                 consecutiveSearch403Count = 0
@@ -316,22 +323,29 @@ class InnerTubeClient(
         }
         if (code == 403 || code == 429) {
             val now = System.currentTimeMillis()
-            val shouldLog: Boolean
+            val alreadyOpen: Boolean
             val cooldownMs: Long
             synchronized(searchCircuitLock) {
-                val alreadyOpen = now < searchCircuitOpenUntilMs
-                consecutiveSearch403Count = (consecutiveSearch403Count + 1).coerceAtMost(4)
-                val shift = (consecutiveSearch403Count - 1).coerceIn(0, 2)
-                cooldownMs = (SEARCH_COOLDOWN_BASE_MS shl shift).coerceAtMost(SEARCH_COOLDOWN_MAX_MS)
-                searchCircuitOpenUntilMs = now + cooldownMs
-                shouldLog = !alreadyOpen
+                alreadyOpen = now < searchCircuitOpenUntilMs
+                if (!alreadyOpen) {
+                    consecutiveSearch403Count = (consecutiveSearch403Count + 1).coerceAtMost(4)
+                    val shift = (consecutiveSearch403Count - 1).coerceIn(0, 2)
+                    cooldownMs = (SEARCH_COOLDOWN_BASE_MS shl shift).coerceAtMost(SEARCH_COOLDOWN_MAX_MS)
+                    searchCircuitOpenUntilMs = now + cooldownMs
+                } else {
+                    cooldownMs = (searchCircuitOpenUntilMs - now).coerceAtLeast(0L)
+                }
             }
-            if (shouldLog) {
-                Log.w(TAG, "$source returned HTTP $code; opening search circuit breaker for ${cooldownMs / 1000}s")
-                logHttpFailure("/search", code, errorBody, "$source, cooldown=${cooldownMs / 1000}s")
+            if (!alreadyOpen) {
+                val originTag = if (userInitiated) "$source (user-initiated)" else source
+                Log.w(TAG, "$originTag returned HTTP $code; opening background search circuit breaker for ${cooldownMs / 1000}s")
+                logHttpFailure("/search", code, errorBody, "$originTag, bgCooldown=${cooldownMs / 1000}s")
+            } else if (userInitiated) {
+                Log.w(TAG, "$source (user-initiated) returned HTTP $code while background circuit breaker is open")
+                logHttpFailure("/search", code, errorBody, "$source (user-initiated)")
             }
-            if (!isLoggedIn()) {
-                // Clear potentially stale/rejected guest visitorData so next session after cooldown can refresh it
+            if (!isLoggedIn() && (!alreadyOpen || userInitiated)) {
+                // Clear potentially stale/rejected guest visitorData so the next request can recover without it
                 setVisitorData(null)
             }
         } else {
@@ -342,12 +356,79 @@ class InnerTubeClient(
 
     private suspend inline fun <T> withSearchGuard(
         defaultValue: T,
+        userInitiated: Boolean = true,
         crossinline block: suspend () -> T
     ): T {
+        if (userInitiated) {
+            return block()
+        }
         if (isSearchCircuitOpen()) return defaultValue
         return searchSemaphore.withPermit {
             if (isSearchCircuitOpen()) return@withPermit defaultValue
             block()
+        }
+    }
+
+    private suspend fun <T> executeCancellable(
+        request: Request,
+        handle: (okhttp3.Response) -> T
+    ): T {
+        val call = httpClient.newCall(request)
+        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause is CancellationException) {
+                call.cancel()
+            }
+        }
+        return try {
+            call.execute().use(handle)
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            throw e
+        } finally {
+            cancelHandle?.dispose()
+        }
+    }
+
+    private suspend fun executeSearchJson(
+        source: String,
+        userInitiated: Boolean,
+        buildPayload: () -> JSONObject
+    ): JSONObject? {
+        val hadGuestVisitor = !isLoggedIn() && !getVisitorData().isNullOrBlank()
+        val request = buildBaseRequest("search", buildPayload())
+        var shouldRetryWithoutVisitor = false
+
+        val firstResult = executeCancellable(request) { response ->
+            if (!response.isSuccessful) {
+                val errBody = response.body?.string()
+                recordSearchHttpStatus(response.code, source, errBody, userInitiated = userInitiated)
+                if (userInitiated && response.code == 403 && hadGuestVisitor) {
+                    shouldRetryWithoutVisitor = true
+                }
+                return@executeCancellable null
+            }
+            recordSearchHttpStatus(response.code, source, userInitiated = userInitiated)
+            val json = JSONObject(response.body?.string() ?: return@executeCancellable null)
+            extractVisitorData(response, json)
+            json
+        }
+        if (firstResult != null || !shouldRetryWithoutVisitor) {
+            return firstResult
+        }
+
+        currentCoroutineContext().ensureActive()
+        setVisitorData(null)
+        val retryRequest = buildBaseRequest("search", buildPayload())
+        return executeCancellable(retryRequest) { response ->
+            if (!response.isSuccessful) {
+                val errBody = response.body?.string()
+                recordSearchHttpStatus(response.code, "$source-retry", errBody, userInitiated = userInitiated)
+                return@executeCancellable null
+            }
+            recordSearchHttpStatus(response.code, "$source-retry", userInitiated = userInitiated)
+            val json = JSONObject(response.body?.string() ?: return@executeCancellable null)
+            extractVisitorData(response, json)
+            json
         }
     }
 
@@ -544,8 +625,8 @@ class InnerTubeClient(
                 }
             }
             val response = chain.proceed(requestBuilder.build())
-            // Dedupe visitorData writes across concurrent responses in guest mode
-            if (!isLoggedIn()) {
+            // Dedupe visitorData writes across concurrent successful responses in guest mode
+            if (response.isSuccessful && !isLoggedIn()) {
                 val headerToken = response.header("X-Goog-Visitor-Id")?.takeIf { it.isNotBlank() }
                     ?: response.header("x-goog-visitor-id")?.takeIf { it.isNotBlank() }
                 if (!headerToken.isNullOrBlank() && headerToken != getVisitorData()) {
@@ -910,34 +991,27 @@ class InnerTubeClient(
     // ==========================================
     // 1. SEARCH
     // ==========================================
-    suspend fun search(query: String, filter: String? = null): List<InnerTubeTrack> = withContext(Dispatchers.IO) {
+    suspend fun search(
+        query: String,
+        filter: String? = null,
+        userInitiated: Boolean = true
+    ): List<InnerTubeTrack> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) return@withContext emptyList()
         ensureActive()
 
-        withSearchGuard(emptyList()) {
-            val payload = JSONObject().apply {
-                put("context", buildContext())
-                put("query", cleanQuery)
-                if (!filter.isNullOrBlank()) {
-                    put("params", filter)
-                }
-            }
-
+        withSearchGuard(emptyList(), userInitiated = userInitiated) {
             try {
-                val request = buildBaseRequest("search", payload)
-                httpClient.newCall(request).execute().use { response ->
-                    ensureActive()
-                    if (!response.isSuccessful) {
-                        val errBody = response.body?.string()
-                        recordSearchHttpStatus(response.code, "Search", errBody)
-                        return@withSearchGuard emptyList()
+                val json = executeSearchJson("Search", userInitiated) {
+                    JSONObject().apply {
+                        put("context", buildContext())
+                        put("query", cleanQuery)
+                        if (!filter.isNullOrBlank()) {
+                            put("params", filter)
+                        }
                     }
-                    recordSearchHttpStatus(response.code, "Search")
-                    val json = JSONObject(response.body?.string() ?: return@withSearchGuard emptyList())
-                    extractVisitorData(response, json)
-                    return@withSearchGuard parseSearchResults(json)
-                }
+                } ?: return@withSearchGuard emptyList()
+                return@withSearchGuard parseSearchResults(json)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "Search failed for query: '$cleanQuery'", e)
@@ -1495,7 +1569,7 @@ class InnerTubeClient(
         // supply pure audio song charts: 'Top Global Songs' and 'Trending Audio Hits'
         if (isSearchCircuitOpen()) return@withContext emptyList()
         val result = mutableListOf<InnerTubeShelf>()
-        val topSongs = searchSongs("Top Global Songs", limit = 25)
+        val topSongs = searchSongs("Top Global Songs", limit = 25, userInitiated = false)
         if (topSongs.isNotEmpty()) {
             result.add(
                 InnerTubeShelf(
@@ -1506,7 +1580,7 @@ class InnerTubeClient(
             )
         }
         if (isSearchCircuitOpen()) return@withContext result
-        val trendingSongs = searchSongs("Trending Audio Hits", limit = 25)
+        val trendingSongs = searchSongs("Trending Audio Hits", limit = 25, userInitiated = false)
         if (trendingSongs.isNotEmpty()) {
             result.add(
                 InnerTubeShelf(
@@ -1526,12 +1600,16 @@ class InnerTubeClient(
      * 2. YouTube video results matching search query (official music videos, lyrical videos)
      * 3. Alike / similar songs and videos below from both YouTube Music and YouTube
      */
-    suspend fun searchSongs(query: String, limit: Int = 30): List<InnerTubeTrack> = withContext(Dispatchers.IO) {
-        if (query.isBlank() || isSearchCircuitOpen()) return@withContext emptyList()
+    suspend fun searchSongs(
+        query: String,
+        limit: Int = 30,
+        userInitiated: Boolean = true
+    ): List<InnerTubeTrack> = withContext(Dispatchers.IO) {
+        if (query.isBlank() || (!userInitiated && isSearchCircuitOpen())) return@withContext emptyList()
         val (filtered, unfiltered) = coroutineScope {
             val filteredDeferred = async {
                 try {
-                    search(query, filter = SONG_SEARCH_FILTER)
+                    search(query, filter = SONG_SEARCH_FILTER, userInitiated = userInitiated)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     Log.w(TAG, "searchSongs filtered search failed for '$query'", e)
@@ -1540,7 +1618,7 @@ class InnerTubeClient(
             }
             val unfilteredDeferred = async {
                 try {
-                    search(query, filter = null)
+                    search(query, filter = null, userInitiated = userInitiated)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     Log.w(TAG, "searchSongs unfiltered search failed for '$query'", e)
@@ -1605,32 +1683,25 @@ class InnerTubeClient(
 
     suspend fun searchTracks(query: String): List<InnerTubeTrack> = searchSongs(query)
 
-    suspend fun searchPlaylists(query: String, filter: String? = null): List<InnerTubePlaylist> = withContext(Dispatchers.IO) {
+    suspend fun searchPlaylists(
+        query: String,
+        filter: String? = null,
+        userInitiated: Boolean = true
+    ): List<InnerTubePlaylist> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) return@withContext emptyList()
         ensureActive()
 
-        withSearchGuard(emptyList()) {
-            val payload = JSONObject().apply {
-                put("context", buildContext())
-                put("query", cleanQuery)
-                put("params", filter ?: PLAYLIST_SEARCH_FILTER)
-            }
-
+        withSearchGuard(emptyList(), userInitiated = userInitiated) {
             try {
-                val request = buildBaseRequest("search", payload)
-                httpClient.newCall(request).execute().use { response ->
-                    ensureActive()
-                    if (!response.isSuccessful) {
-                        val errBody = response.body?.string()
-                        recordSearchHttpStatus(response.code, "searchPlaylists", errBody)
-                        return@withSearchGuard emptyList()
+                val json = executeSearchJson("searchPlaylists", userInitiated) {
+                    JSONObject().apply {
+                        put("context", buildContext())
+                        put("query", cleanQuery)
+                        put("params", filter ?: PLAYLIST_SEARCH_FILTER)
                     }
-                    recordSearchHttpStatus(response.code, "searchPlaylists")
-                    val json = JSONObject(response.body?.string() ?: return@withSearchGuard emptyList())
-                    extractVisitorData(response, json)
-                    return@withSearchGuard parseSearchPlaylists(json)
-                }
+                } ?: return@withSearchGuard emptyList()
+                return@withSearchGuard parseSearchPlaylists(json)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "searchPlaylists failed for query: '$cleanQuery'", e)
@@ -1639,37 +1710,28 @@ class InnerTubeClient(
         }
     }
 
-    suspend fun searchOfficialCardPlaylist(query: String): InnerTubePlaylist? = withContext(Dispatchers.IO) {
+    suspend fun searchOfficialCardPlaylist(
+        query: String,
+        userInitiated: Boolean = false
+    ): InnerTubePlaylist? = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) return@withContext null
         ensureActive()
 
-        withSearchGuard(null) {
-            val payload = JSONObject().apply {
-                put("context", buildContext())
-                put("query", cleanQuery)
-            }
-
+        withSearchGuard(null, userInitiated = userInitiated) {
             try {
-                val request = buildBaseRequest("search", payload)
-                httpClient.newCall(request).execute().use { response ->
-                    ensureActive()
-                    if (!response.isSuccessful) {
-                        val errBody = response.body?.string()
-                        recordSearchHttpStatus(response.code, "searchOfficialCardPlaylist", errBody)
-                        return@withSearchGuard null
+                val json = executeSearchJson("searchOfficialCardPlaylist", userInitiated) {
+                    JSONObject().apply {
+                        put("context", buildContext())
+                        put("query", cleanQuery)
                     }
-                    recordSearchHttpStatus(response.code, "searchOfficialCardPlaylist")
-                    val body = response.body?.string() ?: return@withSearchGuard null
-                    val json = JSONObject(body)
-                    extractVisitorData(response, json)
-                    val cardPlaylist = parseMusicCardShelfPlaylist(json)
-                    if (cardPlaylist != null) return@withSearchGuard cardPlaylist
+                } ?: return@withSearchGuard null
+                val cardPlaylist = parseMusicCardShelfPlaylist(json)
+                if (cardPlaylist != null) return@withSearchGuard cardPlaylist
 
-                    // Fallback: search regular items in the same response for an official RDCLAK / YouTube Music playlist
-                    val allPlaylists = parseSearchPlaylists(json)
-                    return@withSearchGuard allPlaylists.firstOrNull { it.isOfficial } ?: allPlaylists.firstOrNull()
-                }
+                // Fallback: search regular items in the same response for an official RDCLAK / YouTube Music playlist
+                val allPlaylists = parseSearchPlaylists(json)
+                return@withSearchGuard allPlaylists.firstOrNull { it.isOfficial } ?: allPlaylists.firstOrNull()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "searchOfficialCardPlaylist failed for query: '$cleanQuery'", e)
@@ -1685,38 +1747,34 @@ class InnerTubeClient(
             async {
                 ensureActive()
                 if (isSearchCircuitOpen()) return@async null
-                searchOfficialCardPlaylist(query)
+                searchOfficialCardPlaylist(query, userInitiated = false)
             }
         }
         deferreds.mapNotNull { it.await() }
     }
 
-    suspend fun searchAlbums(query: String): List<InnerTubePlaylist> =
-        searchPlaylists(query, filter = ALBUM_SEARCH_FILTER)
+    suspend fun searchAlbums(
+        query: String,
+        userInitiated: Boolean = true
+    ): List<InnerTubePlaylist> =
+        searchPlaylists(query, filter = ALBUM_SEARCH_FILTER, userInitiated = userInitiated)
 
-    suspend fun searchArtists(query: String): List<InnerTubeArtist> = withContext(Dispatchers.IO) {
+    suspend fun searchArtists(
+        query: String,
+        userInitiated: Boolean = true
+    ): List<InnerTubeArtist> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
 
-        withSearchGuard(emptyList()) {
-            val payload = JSONObject().apply {
-                put("context", buildContext())
-                put("query", query)
-                put("params", ARTIST_SEARCH_FILTER)
-            }
-
+        withSearchGuard(emptyList(), userInitiated = userInitiated) {
             try {
-                val request = buildBaseRequest("search", payload)
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        val errBody = response.body?.string()
-                        recordSearchHttpStatus(response.code, "searchArtists", errBody)
-                        return@withSearchGuard emptyList()
+                val json = executeSearchJson("searchArtists", userInitiated) {
+                    JSONObject().apply {
+                        put("context", buildContext())
+                        put("query", query)
+                        put("params", ARTIST_SEARCH_FILTER)
                     }
-                    recordSearchHttpStatus(response.code, "searchArtists")
-                    val json = JSONObject(response.body?.string() ?: return@withSearchGuard emptyList())
-                    extractVisitorData(response, json)
-                    return@withSearchGuard parseSearchArtists(json)
-                }
+                } ?: return@withSearchGuard emptyList()
+                return@withSearchGuard parseSearchArtists(json)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "searchArtists failed for query: '$query'", e)

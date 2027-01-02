@@ -841,7 +841,7 @@ class OnlineMusicRepository {
                     ensureActive()
                     if (innerTube.isSearchCircuitOpen()) return@async emptyList()
                     runCatching {
-                        innerTube.searchPlaylists(q)
+                        innerTube.searchPlaylists(q, userInitiated = false)
                     }.getOrDefault(emptyList())
                 }
             }
@@ -909,9 +909,9 @@ class OnlineMusicRepository {
                 val trendingSongsDeferred = async {
                     ensureActive()
                     runCatching {
-                        val tracks = innerTube.searchSongs("Top 50 $cleanLang Songs", limit = 20)
+                        val tracks = innerTube.searchSongs("Top 50 $cleanLang Songs", limit = 20, userInitiated = false)
                         ensureActive()
-                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Top $cleanLang Songs", limit = 20)
+                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Top $cleanLang Songs", limit = 20, userInitiated = false)
                     }.getOrDefault(emptyList()).filterNot {
                         it.itemType.equals("Video", ignoreCase = true) ||
                         it.title.contains("Official Music Video", ignoreCase = true) ||
@@ -996,7 +996,7 @@ class OnlineMusicRepository {
                     val fetchedAlbums = albumQueries.map { q ->
                         async {
                             ensureActive()
-                            runCatching { innerTube.searchAlbums(q) }.getOrDefault(emptyList())
+                            runCatching { innerTube.searchAlbums(q, userInitiated = false) }.getOrDefault(emptyList())
                         }
                     }.flatMap { it.await() }
 
@@ -1407,48 +1407,48 @@ class OnlineMusicRepository {
                 val langTopSongsDeferred: kotlinx.coroutines.Deferred<List<com.akshay.musicplayer.data.remote.innertube.InnerTubeTrack>>? = if (!isAuto) async {
                     ensureActive()
                     runCatching {
-                        val tracks = innerTube.searchSongs("Top 50 $cleanLang Songs", limit = 25)
+                        val tracks = innerTube.searchSongs("Top 50 $cleanLang Songs", limit = 25, userInitiated = false)
                         ensureActive()
-                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Top $cleanLang Songs", limit = 25)
+                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Top $cleanLang Songs", limit = 25, userInitiated = false)
                     }.getOrDefault(emptyList())
                 } else null
                 val langTrendingDeferred: kotlinx.coroutines.Deferred<List<com.akshay.musicplayer.data.remote.innertube.InnerTubeTrack>>? = if (!isAuto) async {
                     ensureActive()
                     runCatching {
-                        val tracks = innerTube.searchSongs("Trending $cleanLang Audio Hits", limit = 25)
+                        val tracks = innerTube.searchSongs("Trending $cleanLang Audio Hits", limit = 25, userInitiated = false)
                         ensureActive()
-                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Trending $cleanLang Songs", limit = 25)
+                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Trending $cleanLang Songs", limit = 25, userInitiated = false)
                     }.getOrDefault(emptyList())
                 } else null
                 val langViralDeferred: kotlinx.coroutines.Deferred<List<com.akshay.musicplayer.data.remote.innertube.InnerTubeTrack>>? = if (!isAuto) async {
                     ensureActive()
                     runCatching {
-                        val tracks = innerTube.searchSongs("Viral $cleanLang 50", limit = 25)
+                        val tracks = innerTube.searchSongs("Viral $cleanLang 50", limit = 25, userInitiated = false)
                         ensureActive()
-                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Viral 50 $cleanLang", limit = 25)
+                        if (tracks.isNotEmpty() || innerTube.isSearchCircuitOpen()) tracks else innerTube.searchSongs("Viral 50 $cleanLang", limit = 25, userInitiated = false)
                     }.getOrDefault(emptyList())
                 } else null
                 val langPlaylistsChartsDeferred: kotlinx.coroutines.Deferred<List<InnerTubePlaylist>>? = if (!isAuto) async {
                     ensureActive()
-                    runCatching { innerTube.searchPlaylists("$cleanLang Charts") }.getOrDefault(emptyList())
+                    runCatching { innerTube.searchPlaylists("$cleanLang Charts", userInitiated = false) }.getOrDefault(emptyList())
                 } else null
                 val langPlaylistsTop100Deferred: kotlinx.coroutines.Deferred<List<InnerTubePlaylist>>? = if (!isAuto) async {
                     ensureActive()
-                    runCatching { innerTube.searchPlaylists("Top 100 $cleanLang") }.getOrDefault(emptyList())
+                    runCatching { innerTube.searchPlaylists("Top 100 $cleanLang", userInitiated = false) }.getOrDefault(emptyList())
                 } else null
 
                 // 2. National / Global async fetches
                 val topGlobalDeferred = async {
                     ensureActive()
-                    runCatching { innerTube.searchSongs("Top Global Songs", limit = 25) }.getOrDefault(emptyList())
+                    runCatching { innerTube.searchSongs("Top Global Songs", limit = 25, userInitiated = false) }.getOrDefault(emptyList())
                 }
                 val topIndiaDeferred = async {
                     ensureActive()
-                    runCatching { innerTube.searchSongs("Top 50 India", limit = 25) }.getOrDefault(emptyList())
+                    runCatching { innerTube.searchSongs("Top 50 India", limit = 25, userInitiated = false) }.getOrDefault(emptyList())
                 }
                 val chartPlaylistsDeferred = async {
                     ensureActive()
-                    runCatching { innerTube.searchPlaylists("Top Charts") }.getOrDefault(emptyList())
+                    runCatching { innerTube.searchPlaylists("Top Charts", userInitiated = false) }.getOrDefault(emptyList())
                 }
                 val chartsDeferred = async {
                     ensureActive()
@@ -1773,14 +1773,14 @@ class OnlineMusicRepository {
         }
         // Fallback: search pure audio songs
         if (innerTube.isSearchCircuitOpen()) return@withContext emptyList()
-        val fallbackSongs = innerTube.searchSongs("trending audio songs $country", limit = 30)
+        val fallbackSongs = innerTube.searchSongs("trending audio songs $country", limit = 30, userInitiated = false)
             .filterNot { it.itemType.equals("Video", ignoreCase = true) }
             .map { it.toTrackEntity().copy(isVideo = false) }
         if (fallbackSongs.isNotEmpty()) {
             return@withContext fallbackSongs
         }
         if (innerTube.isSearchCircuitOpen()) return@withContext emptyList()
-        return@withContext searchOnlineTracks("trending audio songs $country", category = "songs")
+        return@withContext searchOnlineTracks("trending audio songs $country", category = "songs", userInitiated = false)
             .map { it.copy(isVideo = false) }
     }
 
@@ -1845,14 +1845,14 @@ class OnlineMusicRepository {
             }
         }
         if (innerTube.isSearchCircuitOpen()) return@withContext emptyList()
-        val fallbackSongs = innerTube.searchSongs("top 50 global songs", limit = 30)
+        val fallbackSongs = innerTube.searchSongs("top 50 global songs", limit = 30, userInitiated = false)
             .filterNot { it.itemType.equals("Video", ignoreCase = true) }
             .map { it.toTrackEntity().copy(isVideo = false) }
         if (fallbackSongs.isNotEmpty()) {
             return@withContext fallbackSongs
         }
         if (innerTube.isSearchCircuitOpen()) return@withContext emptyList()
-        return@withContext searchOnlineTracks("top 50 global songs", category = "songs")
+        return@withContext searchOnlineTracks("top 50 global songs", category = "songs", userInitiated = false)
             .map { it.copy(isVideo = false) }
     }
 
@@ -1862,12 +1862,16 @@ class OnlineMusicRepository {
     // ==========================================
     // 2. SEARCH & STREAM RESOLUTION
     // ==========================================
-    suspend fun searchOnlineTracks(query: String, category: String = "All"): List<TrackEntity> = withContext(Dispatchers.IO) {
+    suspend fun searchOnlineTracks(
+        query: String,
+        category: String = "All",
+        userInitiated: Boolean = true
+    ): List<TrackEntity> = withContext(Dispatchers.IO) {
         if (query.isBlank()) return@withContext emptyList()
         val results = when (category.trim().lowercase()) {
-            "all", "songs", "song" -> innerTube.searchSongs(query)
-            "videos", "video" -> innerTube.search(query, filter = "EgWKAQIQAWoKEAkQBRAKEAMQBA==")
-            else -> innerTube.searchSongs(query)
+            "all", "songs", "song" -> innerTube.searchSongs(query, userInitiated = userInitiated)
+            "videos", "video" -> innerTube.search(query, filter = "EgWKAQIQAWoKEAkQBRAKEAMQBA==", userInitiated = userInitiated)
+            else -> innerTube.searchSongs(query, userInitiated = userInitiated)
         }
         if (results.isNotEmpty()) {
             Log.d(TAG, "Search for '$query' (category: $category) returned ${results.size} tracks via InnerTube")

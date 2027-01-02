@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
@@ -12,7 +13,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.akshay.musicplayer.data.remote.NetworkMonitor
 import com.akshay.musicplayer.ui.utils.AppDiagnostics
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -20,22 +23,42 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.Continuation
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 
 @android.annotation.SuppressLint("StaticFieldLeak")
 object OnlineStreamExtractor {
     private const val TAG = "MUESO_STREAM_EXTRACTOR"
+    private const val COLD_RESOLVE_TIMEOUT_MS = 15_000L
+    private const val WARM_RESOLVE_TIMEOUT_MS = 8_000L
+    private const val BUNDLE_READY_WAIT_STEPS = 50
+    private const val BUNDLE_READY_WAIT_DELAY_MS = 100L
+    private const val FETCH_RETRY_DELAY_MS = 400L
+    private const val WEBVIEW_RESET_COOLDOWN_MS = 30_000L
+
+    private sealed class ResolveAttempt {
+        data class Success(val url: String) : ResolveAttempt()
+        data class Error(val message: String) : ResolveAttempt()
+        data class TimedOut(val timeoutMs: Long) : ResolveAttempt()
+        data object Unavailable : ResolveAttempt()
+    }
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val streamCache = ConcurrentHashMap<String, String>()
     private val resolveMutex = Mutex()
-    private val pendingRequests = ConcurrentHashMap<String, Continuation<String?>>()
+    private val nextRequestId = AtomicLong(0L)
+    private val pendingRequests = ConcurrentHashMap<String, CancellableContinuation<ResolveAttempt>>()
 
     @android.annotation.SuppressLint("StaticFieldLeak")
     private var persistentWebView: WebView? = null
     @Volatile
     private var isBundleLoaded = false
+    @Volatile
+    private var isSessionWarm = false
+    @Volatile
+    private var lastWebViewResetMs = 0L
 
     fun cacheStreamUrl(videoId: String, url: String) {
         if (videoId.isNotBlank() && url.isNotBlank()) {
@@ -118,14 +141,15 @@ object OnlineStreamExtractor {
     }
 
     private fun ensureInitialized(context: Context) {
+        val appContext = context.applicationContext
         if (persistentWebView != null) return
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            mainHandler.post { ensureInitialized(context) }
+            mainHandler.post { ensureInitialized(appContext) }
             return
         }
 
         try {
-            val wv = WebView(context.applicationContext)
+            val wv = WebView(appContext)
             persistentWebView = wv
 
             @android.annotation.SuppressLint("SetJavaScriptEnabled")
@@ -148,25 +172,29 @@ object OnlineStreamExtractor {
                 }
 
                 @JavascriptInterface
-                fun onResolved(id: String, streamUrl: String, mimeType: String) {
+                fun onResolved(id: String, requestId: String, streamUrl: String, mimeType: String) {
                     Log.d(TAG, "JS resolver successfully resolved audio stream for $id (mime=$mimeType)")
                     val clean = cleanStreamUrl(streamUrl)
                     cacheStreamUrl(id, clean)
-                    val cont = pendingRequests.remove(id)
+                    isSessionWarm = true
+                    val cont = pendingRequests.remove(requestId)
                     try {
-                        cont?.resume(clean)
+                        if (cont != null && cont.isActive) {
+                            cont.resume(ResolveAttempt.Success(clean))
+                        }
                     } catch (e: Exception) {
                         Log.w(TAG, "Continuation resume ignored for $id (already completed or cancelled): ${e.message}")
                     }
                 }
 
                 @JavascriptInterface
-                fun onError(id: String, error: String) {
+                fun onError(id: String, requestId: String, error: String) {
                     Log.w(TAG, "JS resolver error for $id: $error")
-                    AppDiagnostics.logW(TAG, "Stream resolve failed for $id: ${error.take(160)}")
-                    val cont = pendingRequests.remove(id)
+                    val cont = pendingRequests.remove(requestId)
                     try {
-                        cont?.resume(null)
+                        if (cont != null && cont.isActive) {
+                            cont.resume(ResolveAttempt.Error(error))
+                        }
                     } catch (e: Exception) {
                         Log.w(TAG, "Continuation resume ignored for $id (already completed or cancelled): ${e.message}")
                     }
@@ -187,7 +215,7 @@ object OnlineStreamExtractor {
                     val reqUrl = request?.url?.toString() ?: return null
                     if (reqUrl.contains("yt_resolver.bundle.js")) {
                         return try {
-                            val stream = context.assets.open("yt_resolver.bundle.js")
+                            val stream = appContext.assets.open("yt_resolver.bundle.js")
                             WebResourceResponse("application/javascript", "UTF-8", stream)
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to load bundle from assets", e)
@@ -204,13 +232,10 @@ object OnlineStreamExtractor {
                 }
 
                 override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
+                    if (view !== persistentWebView) return true
                     Log.w(TAG, "Headless resolver WebView render process gone; resetting instance")
                     AppDiagnostics.logW(TAG, "Headless resolver WebView render process gone (didCrash=${detail?.didCrash()})")
-                    try {
-                        persistentWebView?.destroy()
-                    } catch (_: Exception) {}
-                    persistentWebView = null
-                    isBundleLoaded = false
+                    resetWebView(appContext, reason = "WebView render process gone", reinit = false)
                     return true
                 }
             }
@@ -224,7 +249,7 @@ object OnlineStreamExtractor {
                 </head>
                 <body>
                     <script>
-                        window.resolveTrack = async function(videoId) {
+                        window.resolveTrack = async function(videoId, requestId) {
                             try {
                                 let attempts = 0;
                                 while (!window.YtResolver && attempts < 50) {
@@ -238,12 +263,12 @@ object OnlineStreamExtractor {
                                 const result = await window.YtResolver.resolveDownloadUrl(videoId);
                                 console.log("[YT_RESOLVER] resolved successfully for " + videoId);
                                 if (window.AndroidBridge) {
-                                    window.AndroidBridge.onResolved(videoId, result.url, result.mimeType || "audio/mp4");
+                                    window.AndroidBridge.onResolved(videoId, requestId, result.url, result.mimeType || "audio/mp4");
                                 }
                             } catch (e) {
                                 console.error("[YT_RESOLVER] resolveTrack error: " + (e.stack || e.message || e));
                                 if (window.AndroidBridge) {
-                                    window.AndroidBridge.onError(videoId, e.message || String(e));
+                                    window.AndroidBridge.onError(videoId, requestId, e.message || String(e));
                                 }
                             }
                         };
@@ -265,6 +290,87 @@ object OnlineStreamExtractor {
         }
     }
 
+    private fun failAllPendingRequests(reason: String) {
+        val keys = pendingRequests.keys.toList()
+        for (key in keys) {
+            val cont = pendingRequests.remove(key) ?: continue
+            try {
+                if (cont.isActive) {
+                    cont.resume(ResolveAttempt.Error(reason))
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun resetWebView(appContext: Context, reason: String, reinit: Boolean) {
+        val old = persistentWebView
+        persistentWebView = null
+        isBundleLoaded = false
+        isSessionWarm = false
+        if (old != null) {
+            try {
+                old.stopLoading()
+                old.removeJavascriptInterface("AndroidBridge")
+                old.loadUrl("about:blank")
+                old.destroy()
+            } catch (_: Exception) {}
+        }
+        failAllPendingRequests(reason)
+        if (reinit) {
+            ensureInitialized(appContext)
+        }
+    }
+
+    private fun isTransientFetchError(error: String): Boolean {
+        return error.contains("Failed to fetch", ignoreCase = true) ||
+            error.contains("NetworkError", ignoreCase = true) ||
+            error.contains("YtResolver bundle not loaded", ignoreCase = true)
+    }
+
+    private suspend fun runSingleAttempt(appContext: Context, videoId: String): ResolveAttempt {
+        ensureInitialized(appContext)
+
+        var waitCount = 0
+        while (!isBundleLoaded && waitCount < BUNDLE_READY_WAIT_STEPS) {
+            delay(BUNDLE_READY_WAIT_DELAY_MS)
+            waitCount++
+        }
+
+        val wv = persistentWebView
+        if (wv == null) {
+            Log.w(TAG, "persistentWebView is null, cannot extract stream for $videoId")
+            AppDiagnostics.logW(TAG, "Stream resolve aborted for $videoId: persistentWebView is null")
+            return ResolveAttempt.Unavailable
+        }
+
+        val timeoutMs = if (isSessionWarm) WARM_RESOLVE_TIMEOUT_MS else COLD_RESOLVE_TIMEOUT_MS
+        val requestId = nextRequestId.incrementAndGet().toString()
+        val jsVideoId = JSONObject.quote(videoId)
+        val jsRequestId = JSONObject.quote(requestId)
+
+        return withTimeoutOrNull(timeoutMs) {
+            suspendCancellableCoroutine { continuation ->
+                pendingRequests[requestId] = continuation
+                continuation.invokeOnCancellation {
+                    pendingRequests.remove(requestId)
+                }
+                wv.evaluateJavascript("window.resolveTrack($jsVideoId, $jsRequestId);", null)
+            }
+        } ?: ResolveAttempt.TimedOut(timeoutMs)
+    }
+
+    private fun logFinalFailure(videoId: String, attempt: ResolveAttempt) {
+        when (attempt) {
+            is ResolveAttempt.TimedOut -> {
+                AppDiagnostics.logW(TAG, "Stream resolve timed out after ${attempt.timeoutMs / 1000L}s for $videoId")
+            }
+            is ResolveAttempt.Error -> {
+                AppDiagnostics.logW(TAG, "Stream resolve failed for $videoId: ${attempt.message.take(160)}")
+            }
+            is ResolveAttempt.Success, is ResolveAttempt.Unavailable -> Unit
+        }
+    }
+
     /**
      * Resolves the playable audio stream URL for [videoId].
      * 1. Checks in-memory cache first.
@@ -280,6 +386,8 @@ object OnlineStreamExtractor {
             return cached
         }
 
+        val appContext = context.applicationContext
+
         // 2. Headless WebView extraction via bundled Innertube + BotGuard (one at a time, matching Zuno's withDownloadLock)
         return resolveMutex.withLock {
             val cachedInLock = getCachedStreamUrl(videoId)
@@ -288,38 +396,42 @@ object OnlineStreamExtractor {
             }
 
             withContext(Dispatchers.Main) {
-                ensureInitialized(context)
-
-                // Wait up to 5s if bundle is still loading for the very first time
-                var waitCount = 0
-                while (!isBundleLoaded && waitCount < 50) {
-                    delay(100L)
-                    waitCount++
+                val firstAttempt = runSingleAttempt(appContext, videoId)
+                if (firstAttempt is ResolveAttempt.Success) {
+                    return@withContext firstAttempt.url
                 }
 
-                if (persistentWebView == null) {
-                    Log.w(TAG, "persistentWebView is null, cannot extract stream for $videoId")
-                    AppDiagnostics.logW(TAG, "Stream resolve aborted for $videoId: persistentWebView is null")
+                if (firstAttempt is ResolveAttempt.Error &&
+                    isTransientFetchError(firstAttempt.message) &&
+                    NetworkMonitor.isConnected()
+                ) {
+                    val retryAttempt = if (!isSessionWarm) {
+                        // getYt() in yt_resolver.bundle.js caches a rejected promise forever;
+                        // reset the WebView (cooldown-guarded) so the retry gets a fresh bundle.
+                        val now = SystemClock.elapsedRealtime()
+                        if (lastWebViewResetMs == 0L || now - lastWebViewResetMs >= WEBVIEW_RESET_COOLDOWN_MS) {
+                            lastWebViewResetMs = now
+                            Log.w(TAG, "Resetting headless resolver WebView after cold fetch failure for $videoId: ${firstAttempt.message}")
+                            resetWebView(appContext, reason = "Resetting WebView after fetch failure", reinit = true)
+                            runSingleAttempt(appContext, videoId)
+                        } else {
+                            firstAttempt
+                        }
+                    } else {
+                        Log.w(TAG, "Retrying stream resolve after transient fetch error for $videoId: ${firstAttempt.message}")
+                        delay(FETCH_RETRY_DELAY_MS)
+                        runSingleAttempt(appContext, videoId)
+                    }
+
+                    if (retryAttempt is ResolveAttempt.Success) {
+                        return@withContext retryAttempt.url
+                    }
+                    logFinalFailure(videoId, retryAttempt)
                     return@withContext null
                 }
 
-                var timedOutOrCancelled = false
-                val result = withTimeoutOrNull(6000L) {
-                    suspendCancellableCoroutine { continuation ->
-                        pendingRequests[videoId] = continuation
-                        continuation.invokeOnCancellation {
-                            if (pendingRequests.remove(videoId) != null) {
-                                timedOutOrCancelled = true
-                            }
-                        }
-
-                        persistentWebView?.evaluateJavascript("window.resolveTrack('$videoId');", null)
-                    }
-                }
-                if (result == null && timedOutOrCancelled) {
-                    AppDiagnostics.logW(TAG, "Stream resolve timed out after 6s for $videoId")
-                }
-                result
+                logFinalFailure(videoId, firstAttempt)
+                null
             }
         }
     }

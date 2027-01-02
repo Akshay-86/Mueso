@@ -43,7 +43,7 @@ object AppDiagnostics {
             return this.level == level &&
                 this.tag == tag &&
                 this.message == message &&
-                this.throwablePart == throwablePart
+                normalizeThrowableForDedup(this.throwablePart) == normalizeThrowableForDedup(throwablePart)
         }
 
         fun format(): String {
@@ -54,6 +54,7 @@ object AppDiagnostics {
     }
 
     private val PERSISTED_LINE_REGEX = Regex("^\\[([^\\]]+)]\\s+([A-Z]+)/([^:]+):\\s*(.*?)(?:\\s+\\(x(\\d+)\\))?$")
+    private val STACK_LINE_NUMBER_REGEX = Regex("\\(([A-Za-z0-9_.$<>]+):-?\\d+\\)")
 
     private val lock = Any()
     private val fileWriteLock = Any()
@@ -98,10 +99,28 @@ object AppDiagnostics {
                         }
 
                     entries.clear()
-                    val entryTail = if (parsedEntries.size > MAX_ENTRIES) {
-                        parsedEntries.subList(parsedEntries.size - MAX_ENTRIES, parsedEntries.size)
+                    val dedupedEntries = ArrayList<DiagEntry>()
+                    for (parsed in parsedEntries) {
+                        val existingIdx = dedupedEntries.indexOfLast {
+                            it.matches(parsed.level, parsed.tag, parsed.message, parsed.throwablePart)
+                        }
+                        if (existingIdx >= 0) {
+                            val existing = dedupedEntries.removeAt(existingIdx)
+                            dedupedEntries.add(
+                                existing.copy(
+                                    throwablePart = parsed.throwablePart.ifBlank { existing.throwablePart },
+                                    lastTimestamp = parsed.lastTimestamp.ifBlank { existing.lastTimestamp },
+                                    count = existing.count + parsed.count
+                                )
+                            )
+                        } else {
+                            dedupedEntries.add(parsed)
+                        }
+                    }
+                    val entryTail = if (dedupedEntries.size > MAX_ENTRIES) {
+                        dedupedEntries.subList(dedupedEntries.size - MAX_ENTRIES, dedupedEntries.size)
                     } else {
-                        parsedEntries
+                        dedupedEntries
                     }
                     entries.addAll(entryTail)
 
@@ -158,6 +177,9 @@ object AppDiagnostics {
         }
     }
 
+    internal fun getRecentLogsNewestFirst(maxLines: Int = 80): List<String> =
+        getRecentLogs(maxLines).asReversed()
+
     fun getRecentBreadcrumbs(maxLines: Int = 30): List<String> {
         if (maxLines <= 0) return emptyList()
         synchronized(lock) {
@@ -211,7 +233,7 @@ object AppDiagnostics {
         val fontScaleStr = String.format(Locale.US, "%.2f", config.fontScale)
         val snapshot = runCatching { runtimeSnapshotProvider?.invoke() }.getOrNull()
         val recentCrumbs = getRecentBreadcrumbs(30)
-        val recentLogs = getRecentLogs(80)
+        val recentLogs = getRecentLogsNewestFirst(80)
 
         return buildString {
             appendLine("Mueso Diagnostic Report")
@@ -271,7 +293,7 @@ object AppDiagnostics {
                 }
             }
             appendLine()
-            appendLine("Recent Errors & Warnings (${recentLogs.size}):")
+            appendLine("Recent Errors & Warnings (${recentLogs.size}, newest first):")
             if (recentLogs.isEmpty()) {
                 appendLine("No warnings or errors recorded.")
             } else {
@@ -321,7 +343,13 @@ object AppDiagnostics {
             val existingIdx = findMatchingEntryIndexLocked(level, cleanTag, cleanMsg, throwablePart)
             if (existingIdx >= 0) {
                 val existing = entries.removeAt(existingIdx)
-                entries.addLast(existing.copy(lastTimestamp = ts, count = existing.count + 1))
+                entries.addLast(
+                    existing.copy(
+                        throwablePart = throwablePart.ifBlank { existing.throwablePart },
+                        lastTimestamp = ts,
+                        count = existing.count + 1
+                    )
+                )
             } else {
                 if (entries.size >= MAX_ENTRIES) {
                     entries.removeFirst()
@@ -396,16 +424,24 @@ object AppDiagnostics {
         val ts = match.groupValues[1]
         val level = match.groupValues[2]
         val tag = match.groupValues[3].trim()
-        val msg = sanitizeSecrets(match.groupValues[4].trim())
+        val rawBody = sanitizeSecrets(match.groupValues[4].trim())
+        val sepIdx = rawBody.indexOf(" | ")
+        val msg = if (sepIdx >= 0) rawBody.substring(0, sepIdx) else rawBody
+        val throwablePart = if (sepIdx >= 0) rawBody.substring(sepIdx) else ""
         val count = match.groupValues[5].toIntOrNull()?.coerceAtLeast(1) ?: 1
         return DiagEntry(
             level = level,
             tag = tag,
             message = msg,
-            throwablePart = "",
+            throwablePart = throwablePart,
             lastTimestamp = ts,
             count = count
         )
+    }
+
+    private fun normalizeThrowableForDedup(throwablePart: String): String {
+        if (throwablePart.isBlank()) return ""
+        return STACK_LINE_NUMBER_REGEX.replace(throwablePart, "($1)")
     }
 
     private fun sanitizeTag(tag: String): String =

@@ -58,4 +58,37 @@ class AppDiagnosticsTest {
         assertFalse(entry.contains("Cg999"))
         assertTrue(entry.contains("[REDACTED]"))
     }
+
+    @Test
+    fun collapsesSameThrowableAcrossShiftedStackLineNumbers() {
+        val ex1 = java.net.UnknownHostException("Unable to resolve host \"music.youtube.com\"").apply {
+            stackTrace = arrayOf(StackTraceElement("com.akshay.musicplayer.InnerTubeClient", "search", "InnerTubeClient.kt", 124))
+        }
+        val ex2 = java.net.UnknownHostException("Unable to resolve host \"music.youtube.com\"").apply {
+            stackTrace = arrayOf(StackTraceElement("com.akshay.musicplayer.InnerTubeClient", "search", "InnerTubeClient.kt", 156))
+        }
+
+        AppDiagnostics.logE("MUESO_INNERTUBE", "Search failed", ex1)
+        AppDiagnostics.logE("MUESO_INNERTUBE", "Search failed", ex2)
+
+        assertEquals(1, AppDiagnostics.getLogCount())
+        val logs = AppDiagnostics.getRecentLogs(5)
+        assertEquals(1, logs.size)
+        assertTrue(logs[0].contains("InnerTubeClient.search:156"))
+        assertTrue(logs[0].contains("(x2)"))
+    }
+
+    @Test
+    fun recentLogsNewestFirstReversesOrderForReports() {
+        AppDiagnostics.logW("TAG", "Old 12-30 error")
+        AppDiagnostics.logE("TAG", "New 01-02 error")
+
+        val chronological = AppDiagnostics.getRecentLogs(10)
+        assertTrue(chronological[0].contains("Old 12-30 error"))
+        assertTrue(chronological[1].contains("New 01-02 error"))
+
+        val newestFirst = AppDiagnostics.getRecentLogsNewestFirst(10)
+        assertTrue(newestFirst[0].contains("New 01-02 error"))
+        assertTrue(newestFirst[1].contains("Old 12-30 error"))
+    }
 }
