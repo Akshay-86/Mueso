@@ -253,8 +253,8 @@ fun WelcomeScreen(
             onAction = { audioPermissionLauncher.launch(PermissionHelper.getAudioPermission()) }
         ),
         WelcomeSetupItem(
-            title = "Lockscreen Controls",
-            description = "Media playback controls & lockscreen art",
+            title = "Notifications",
+            description = "Downloads, imports & silent backups",
             icon = Icons.Default.Notifications,
             badgeShape = ExpressiveClover4Shape,
             isGranted = isNotificationGranted,

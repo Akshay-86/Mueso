@@ -2156,8 +2156,8 @@ fun SettingsScreen(
                                             }
                                         ) {
                                             SettingsPermissionRow(
-                                                title = "Lockscreen & Notifications",
-                                                subtitle = if (isNotificationGranted) "Granted • Lockscreen controls & alerts enabled" else "Declined / Not Granted • Tap to enable playback controls",
+                                                title = "Notifications",
+                                                subtitle = if (isNotificationGranted) "Granted • Downloads, imports & silent backups" else "Declined / Not Granted • Tap for downloads, imports & backups",
                                                 icon = Icons.Default.Notifications,
                                                 isGranted = isNotificationGranted,
                                                 grantedLabel = "GRANTED",

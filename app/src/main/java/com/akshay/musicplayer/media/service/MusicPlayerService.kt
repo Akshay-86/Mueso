@@ -198,6 +198,93 @@ class MusicPlayerService : MediaSessionService() {
             .build()
         defaultProvider.setSmallIcon(R.drawable.ic_notification)
 
+        val actionIconBitmapCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+
+        fun rasterizeActionIcon(icon: android.graphics.drawable.Icon): android.graphics.drawable.Icon {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return icon
+            if (icon.type != android.graphics.drawable.Icon.TYPE_RESOURCE) return icon
+            val resPkg = icon.resPackage
+            if (resPkg != packageName) return icon
+
+            val sizePx = (24f * resources.displayMetrics.density).toInt().coerceIn(48, 96)
+            val cacheKey = "$resPkg:${icon.resId}:$sizePx"
+            val bitmap = actionIconBitmapCache[cacheKey] ?: run {
+                val drawable = icon.loadDrawable(this)?.mutate() ?: return icon
+                val bmp = android.graphics.Bitmap.createBitmap(
+                    sizePx,
+                    sizePx,
+                    android.graphics.Bitmap.Config.ARGB_8888
+                )
+                val canvas = android.graphics.Canvas(bmp)
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                drawable.colorFilter = android.graphics.PorterDuffColorFilter(
+                    android.graphics.Color.WHITE,
+                    android.graphics.PorterDuff.Mode.SRC_IN
+                )
+                drawable.draw(canvas)
+                actionIconBitmapCache.putIfAbsent(cacheKey, bmp) ?: bmp
+            }
+            return android.graphics.drawable.Icon.createWithBitmap(bitmap)
+        }
+
+        fun convertNotificationActionsToBitmaps(notif: android.app.Notification) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+            val actions = notif.actions ?: return
+            if (actions.isEmpty()) return
+
+            var changed = false
+            val updated = Array(actions.size) { index ->
+                val action = actions[index]
+                val origIcon = action.getIcon() ?: return@Array action
+                val newIcon = rasterizeActionIcon(origIcon)
+                if (newIcon === origIcon) return@Array action
+
+                changed = true
+                val builder = android.app.Notification.Action.Builder(
+                    newIcon,
+                    action.title,
+                    action.actionIntent
+                )
+                    .addExtras(action.extras)
+                    .setAllowGeneratedReplies(action.allowGeneratedReplies)
+                    .setSemanticAction(action.semanticAction)
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    builder.setContextual(action.isContextual)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    builder.setAuthenticationRequired(action.isAuthenticationRequired)
+                }
+                action.remoteInputs?.forEach { builder.addRemoteInput(it) }
+                builder.build()
+            }
+            if (changed) {
+                notif.actions = updated
+            }
+        }
+
+        fun preparePlaybackNotification(notif: android.app.Notification): android.app.Notification {
+            notif.visibility = android.app.Notification.VISIBILITY_PUBLIC
+            try {
+                // Convert package-scoped resource icons to bitmap icons so SystemUI running under
+                // another user (e.g. ColorOS system clone / secondary user) can render media controls
+                // instead of failing with PackageManager.NameNotFoundException.
+                convertNotificationActionsToBitmaps(notif)
+            } catch (e: Exception) {
+                Log.w("MusicPlayerService", "Could not rasterize notification action icons: ${e.message}")
+            }
+            try {
+                val publicNotif = notif.clone().apply {
+                    publicVersion = null
+                    visibility = android.app.Notification.VISIBILITY_PUBLIC
+                }
+                notif.publicVersion = publicNotif
+            } catch (e: Exception) {
+                Log.w("MusicPlayerService", "Could not clone notification for publicVersion: ${e.message}")
+            }
+            return notif
+        }
+
         val customNotificationProvider = object : androidx.media3.session.MediaNotification.Provider {
             override fun createNotification(
                 mediaSession: MediaSession,
@@ -212,17 +299,7 @@ class MusicPlayerService : MediaSessionService() {
                 val safeCallback = androidx.media3.session.MediaNotification.Provider.Callback { notification ->
                     try {
                         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        val notif = notification.notification
-                        notif.visibility = android.app.Notification.VISIBILITY_PUBLIC
-                        try {
-                            val publicNotif = notif.clone().apply {
-                                publicVersion = null
-                                visibility = android.app.Notification.VISIBILITY_PUBLIC
-                            }
-                            notif.publicVersion = publicNotif
-                        } catch (e: Exception) {
-                            Log.w("MusicPlayerService", "Could not clone notification for publicVersion: ${e.message}")
-                        }
+                        val notif = preparePlaybackNotification(notification.notification)
                         notificationManager.notify(notification.notificationId, notif)
                     } catch (e: Exception) {
                         Log.w("MusicPlayerService", "Failed to update notification with bitmap: ${e.message}")
@@ -235,17 +312,7 @@ class MusicPlayerService : MediaSessionService() {
                     actionFactory,
                     safeCallback
                 )
-                val notif = mediaNotification.notification
-                notif.visibility = android.app.Notification.VISIBILITY_PUBLIC
-                try {
-                    val publicNotif = notif.clone().apply {
-                        publicVersion = null
-                        visibility = android.app.Notification.VISIBILITY_PUBLIC
-                    }
-                    notif.publicVersion = publicNotif
-                } catch (e: Exception) {
-                    Log.w("MusicPlayerService", "Could not clone notification for publicVersion: ${e.message}")
-                }
+                preparePlaybackNotification(mediaNotification.notification)
                 return mediaNotification
             }
 
